@@ -1,0 +1,405 @@
+"""Vue métier de la collection : éditions, tomes, manquants, suggestions, valeur et statistiques."""
+import json
+import math
+import re
+import unicodedata
+from collections import Counter, defaultdict
+
+from . import db, timeutil
+
+STATUS_LABELS = {
+    "terminee": "Terminée",
+    "en_cours": "En cours",
+    "arret": "Arrêt de commercialisation",
+    "inachevee": "Inachevée",
+}
+
+
+def edition_status(edition):
+    if edition["commercial_stop"]:
+        return "arret"
+    if edition["not_finished"]:
+        return "inachevee"
+    if edition["last_volume_number"] is not None:
+        return "terminee"
+    return "en_cours"
+
+
+def normalize(text):
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+def franchise_key(title):
+    """« Saint Seiya - Les Chevaliers… » -> « saint seiya » ; sert à rapprocher les séries d'un même univers."""
+    head = re.split(r"\s[-–:]\s|:|\s\(|\sepisode\s", title or "", maxsplit=1, flags=re.I)[0]
+    return normalize(head)
+
+
+def author_label(row):
+    return " ".join(part for part in (row["first_name"], row["name"]) if part) or "?"
+
+
+class Catalog:
+    """Charge en mémoire les tables utiles (quelques milliers de lignes) puis calcule les vues."""
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.settings = db.all_settings(connection)
+        self.today = timeutil.today()
+        q = connection.execute
+        self.types = {r["id"]: r["title"] for r in q("SELECT * FROM types")}
+        self.kinds = {r["id"]: r["title"] for r in q("SELECT * FROM kinds")}
+        self.publishers = {r["id"]: r["title"] for r in q("SELECT * FROM publishers")}
+        self.jobs = {r["id"]: r["title"] for r in q("SELECT * FROM jobs")}
+        self.authors = {r["id"]: author_label(r) for r in q("SELECT * FROM authors")}
+        self.series = {r["id"]: dict(r) for r in q("SELECT * FROM series")}
+        self.editions = {r["id"]: dict(r) for r in q("SELECT * FROM editions")}
+        self.follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM follows")}
+        self.possessions = {r["volume_id"]: r["created_at"] for r in q("SELECT * FROM possessions")}
+        self.edition_prices = {r["edition_id"]: r["unit_price"] for r in q("SELECT * FROM edition_prices")}
+        self.dismissed = {(r["kind"], r["ref_id"]) for r in q("SELECT * FROM dismissed")}
+        self.todo_refs = {(r["kind"], r["ref_id"]) for r in q("SELECT kind, ref_id FROM todos WHERE ref_id IS NOT NULL")}
+        self.volumes_by_edition = defaultdict(list)
+        self.volumes = {}
+        for r in q("SELECT * FROM volumes ORDER BY number"):
+            row = dict(r)
+            self.volumes[row["id"]] = row
+            self.volumes_by_edition[row["edition_id"]].append(row)
+        self.prices = defaultdict(dict)
+        for r in q("SELECT * FROM prices WHERE price IS NOT NULL AND status='ok'"):
+            best = self.prices[r["volume_id"]].get(r["condition"])
+            if best is None or r["price"] < best["price"]:
+                self.prices[r["volume_id"]][r["condition"]] = dict(r)
+        self.series_authors = defaultdict(list)
+        self.author_series = defaultdict(set)
+        self.task_jobs = {}
+        for r in q("SELECT * FROM tasks"):
+            job = self.jobs.get(r["job_id"], "")
+            self.series_authors[r["series_id"]].append((r["author_id"], job))
+            self.author_series[r["author_id"]].add(r["series_id"])
+            self.task_jobs[(r["author_id"], r["series_id"])] = job
+        owned_editions = {v["edition_id"] for vid, v in self.volumes.items() if vid in self.possessions}
+        self.collection_editions = set(self.follows) | owned_editions
+        self.collection_series = {self.editions[e]["series_id"] for e in self.collection_editions if e in self.editions}
+
+    # ---- prix ----------------------------------------------------------
+    def unit_price(self, edition):
+        if edition["id"] in self.edition_prices:
+            return self.edition_prices[edition["id"]], "manuel"
+        title = normalize(edition.get("title"))
+        if any(normalize(k) in title for k in self.settings["special_keywords"] if normalize(k)):
+            return float(self.settings["price_special"]), "édition spéciale"
+        series = self.series.get(edition["series_id"], {})
+        type_title = self.types.get(series.get("type_id"))
+        by_type = self.settings["price_by_type"]
+        if type_title in by_type:
+            return float(by_type[type_title]), "prix moyen " + type_title
+        return float(self.settings["price_default"]), "prix moyen"
+
+    def volume_price(self, volume, edition):
+        found = self.prices.get(volume["id"], {})
+        if "neuf" in found:
+            new, source = found["neuf"]["price"], found["neuf"]["shop"]
+        else:
+            new, source = self.unit_price(edition)
+        used = found["occasion"]["price"] if "occasion" in found else round(new * float(self.settings["used_ratio"]), 2)
+        return new, used, source
+
+    # ---- éditions & tomes ---------------------------------------------
+    def series_meta(self, series_id):
+        series = self.series.get(series_id, {})
+        kinds = json.loads(series["kinds_ids"]) if series.get("kinds_ids") else []
+        authors = []
+        for author_id, job in self.series_authors.get(series_id, []):
+            label = self.authors.get(author_id)
+            if label and label not in authors:
+                authors.append(label)
+        return {
+            "series": series.get("title") or "?",
+            "type": self.types.get(series.get("type_id"), "?"),
+            "kinds": sorted(self.kinds[k] for k in kinds if k in self.kinds),
+            "authors": authors,
+            "adult": bool(series.get("adult")),
+        }
+
+    def edition_view(self, edition_id):
+        edition = self.editions[edition_id]
+        meta = self.series_meta(edition["series_id"])
+        volumes = self.volumes_by_edition.get(edition_id, [])
+        owned = [v for v in volumes if v["id"] in self.possessions]
+        released = [v for v in volumes if v["release_date"] and v["release_date"] <= self.today and not v["not_sold"]]
+        upcoming = [v for v in volumes if v["release_date"] and v["release_date"] > self.today]
+        missing = [v for v in released if v["id"] not in self.possessions]
+        value_new = value_used = 0.0
+        for v in owned:
+            new, used, _ = self.volume_price(v, edition)
+            value_new += new
+            value_used += used
+        missing_cost = sum(self.volume_price(v, edition)[0] for v in missing)
+        unit, unit_source = self.unit_price(edition)
+        acquired = sorted(self.possessions[v["id"]] for v in owned if self.possessions[v["id"]])
+        cover = next((v["image_url"] for v in volumes if v["image_url"]), None)
+        total = edition["volumes_count"] or len(volumes)
+        status = edition_status(edition)
+        following = self.follows.get(edition_id)
+        return {
+            "id": edition_id,
+            "series_id": edition["series_id"],
+            **meta,
+            "edition": edition.get("title") or "Édition simple",
+            "publisher": self.publishers.get(edition["publisher_id"], "?"),
+            "status": status,
+            "status_label": STATUS_LABELS[status],
+            "following": "suivie" if following else ("abandonnée" if following is False else "non suivie"),
+            "owned": len(owned),
+            "released": len(released),
+            "total": total,
+            "missing": len(missing),
+            "upcoming": len(upcoming),
+            "complete": bool(released) and not missing,
+            "completion": round(100 * len(owned) / len(released)) if released else 0,
+            "unit_price": unit,
+            "unit_price_source": unit_source,
+            "value_new": round(value_new, 2),
+            "value_used": round(value_used, 2),
+            "missing_cost": round(missing_cost, 2),
+            "popularity": edition["follow_count"] or 0,
+            "cover": cover,
+            "first_acquired": acquired[0][:10] if acquired else None,
+            "last_acquired": acquired[-1][:10] if acquired else None,
+            "next_release": upcoming[0]["release_date"] if upcoming else None,
+        }
+
+    def volume_view(self, volume, edition_view):
+        edition = self.editions[volume["edition_id"]]
+        new, used, source = self.volume_price(volume, edition)
+        owned = volume["id"] in self.possessions
+        if owned:
+            state = "possede"
+        elif volume["release_date"] and volume["release_date"] > self.today:
+            state = "a_paraitre"
+        elif self.follows.get(volume["edition_id"]):
+            state = "manquant"
+        else:
+            state = "non_suivi"
+        return {
+            "id": volume["id"],
+            "edition_id": volume["edition_id"],
+            "series": edition_view["series"],
+            "edition": edition_view["edition"],
+            "publisher": edition_view["publisher"],
+            "type": edition_view["type"],
+            "number": volume["number"],
+            "title": volume["title"],
+            "release_date": volume["release_date"],
+            "isbn": volume["isbn"],
+            "asin": volume["asin"],
+            "image": volume["image_url"],
+            "state": state,
+            "acquired_at": (self.possessions.get(volume["id"]) or "")[:10] or None,
+            "price_new": new,
+            "price_used": used,
+            "price_source": source,
+            "popularity": volume["popularity"] or 0,
+            "pages": volume["nb_pages"],
+            "in_todo": ("volume", volume["id"]) in self.todo_refs,
+        }
+
+    def collection(self):
+        editions = {e: self.edition_view(e) for e in self.collection_editions if e in self.editions}
+        volumes = []
+        for edition_id, view in editions.items():
+            for volume in self.volumes_by_edition.get(edition_id, []):
+                volumes.append(self.volume_view(volume, view))
+        return editions, volumes
+
+    # ---- suggestions ---------------------------------------------------
+    def series_card(self, series_id):
+        editions = [e for e in self.editions.values() if e["series_id"] == series_id]
+        if not editions:
+            return None
+        main = max(editions, key=lambda e: e["follow_count"] or 0)
+        volumes = self.volumes_by_edition.get(main["id"], [])
+        return {
+            **self.series_meta(series_id),
+            "publisher": self.publishers.get(main["publisher_id"], "?"),
+            "edition": main.get("title") or "Édition simple",
+            "edition_id": main["id"],
+            "status_label": STATUS_LABELS[edition_status(main)],
+            "total": main["volumes_count"] or len(volumes),
+            "popularity": sum(e["follow_count"] or 0 for e in editions),
+            "cover": next((v["image_url"] for v in volumes if v["image_url"]), None),
+            "cost": round(self.unit_price(main)[0] * (main["volumes_count"] or len(volumes)), 2),
+        }
+
+    def suggestions(self):
+        found = {}
+
+        def add(key, category, card, reason, weight):
+            if card is None or ("suggestion", key) in self.dismissed:
+                return
+            entry = found.setdefault(key, {"id": key, "category": category, **card, "reasons": [], "score": 0})
+            if reason not in entry["reasons"]:
+                entry["reasons"].append(reason)
+                entry["score"] += weight
+
+        owned_titles = {s: self.series[s]["title"] for s in self.collection_series if s in self.series}
+        # 1. Autres séries des mêmes auteurs (ex. Naruto -> Boruto via « Auteur original »).
+        for series_id in self.collection_series:
+            for author_id, _ in self.series_authors.get(series_id, []):
+                for other in self.author_series.get(author_id, ()):
+                    if other in self.collection_series or other not in self.series:
+                        continue
+                    who = self.authors.get(author_id, "?")
+                    job = self.task_jobs.get((author_id, other), "")  # rôle sur la série proposée
+                    add(other, "auteur", self.series_card(other),
+                        f"{who} ({job.lower() or 'auteur'}) — {owned_titles.get(series_id, '?')}", 10)
+        # 2. Même univers : titre contenant la franchise d'une série possédée.
+        keys = {franchise_key(t): t for t in owned_titles.values() if len(franchise_key(t)) >= 5}
+        for series_id, series in self.series.items():
+            if series_id in self.collection_series:
+                continue
+            title = " " + normalize(series["title"]) + " "
+            for key, source in keys.items():
+                if f" {key} " in title:
+                    add(series_id, "univers", self.series_card(series_id), f"Même univers que {source}", 15)
+        # 3. Autres éditions des séries possédées (rééditions, perfect…) : masquées par défaut.
+        for edition in self.editions.values():
+            if edition["id"] in self.collection_editions or edition["series_id"] not in self.collection_series:
+                continue
+            if ("suggestion", edition["id"]) in self.dismissed:
+                continue
+            meta = self.series_meta(edition["series_id"])
+            volumes = self.volumes_by_edition.get(edition["id"], [])
+            parent = edition.get("parent_edition_id") in self.collection_editions
+            found[edition["id"]] = {
+                "id": edition["id"], "category": "liee" if parent else "edition", **meta,
+                "publisher": self.publishers.get(edition["publisher_id"], "?"),
+                "edition": edition.get("title") or "Édition simple", "edition_id": edition["id"],
+                "status_label": STATUS_LABELS[edition_status(edition)],
+                "total": edition["volumes_count"] or len(volumes),
+                "popularity": edition["follow_count"] or 0,
+                "cover": next((v["image_url"] for v in volumes if v["image_url"]), None),
+                "cost": round(self.unit_price(edition)[0] * (edition["volumes_count"] or len(volumes)), 2),
+                "reasons": ["Édition liée à une édition suivie" if parent else "Autre édition d'une série possédée"],
+                "score": 5 if parent else 1,
+            }
+        result = list(found.values())
+        for entry in result:
+            entry["score"] += round(math.log10(1 + entry["popularity"]), 2)
+            entry["in_todo"] = ("suggestion", entry["id"]) in self.todo_refs
+        return sorted(result, key=lambda e: -e["score"])
+
+
+# ---- statistiques -------------------------------------------------------
+def _top(counter, values=None, limit=None):
+    items = counter.most_common(limit)
+    return [{"label": k, "count": v, **({"value": round(values[k], 2)} if values is not None else {})} for k, v in items]
+
+
+def statistics(catalog, editions, volumes):
+    owned = [v for v in volumes if v["state"] == "possede"]
+    followed = [e for e in editions.values() if e["following"] == "suivie"]
+    value_new = sum(v["price_new"] for v in owned)
+    value_used = sum(v["price_used"] for v in owned)
+    missing = [v for v in volumes if v["state"] == "manquant"]
+    upcoming = [v for v in volumes if v["state"] == "a_paraitre" and catalog.follows.get(v["edition_id"])]
+
+    by_pub, pub_value = Counter(), defaultdict(float)
+    by_type, type_value = Counter(), defaultdict(float)
+    by_kind, by_author = Counter(), Counter()
+    for v in owned:
+        e = editions[v["edition_id"]]
+        by_pub[v["publisher"]] += 1
+        pub_value[v["publisher"]] += v["price_new"]
+        by_type[v["type"]] += 1
+        type_value[v["type"]] += v["price_new"]
+        for kind in e["kinds"]:
+            by_kind[kind] += 1
+        for author in e["authors"]:
+            by_author[author] += 1
+
+    months = Counter(v["acquired_at"][:7] for v in owned if v["acquired_at"])
+    cumulative, running = [], 0
+    for month in sorted(months):
+        running += months[month]
+        cumulative.append({"label": month, "count": running})
+    years = Counter(v["release_date"][:4] for v in owned if v["release_date"])
+    last12 = sorted(months)[-12:]
+    now_month = catalog.today[:7]
+    recent = [m for m in months if m > _shift_month(now_month, -12)]
+    status = Counter(e["status_label"] for e in followed)
+    complete = [e for e in followed if e["complete"]]
+    pages = sum(v["pages"] or 0 for v in owned)
+    acquisitions = sorted((v for v in owned if v["acquired_at"]), key=lambda v: v["acquired_at"])
+
+    def edition_row(e, key):
+        return {"label": f'{e["series"]} — {e["edition"]}' if e["edition"] != "Édition simple" else e["series"],
+                "count": e[key]}
+
+    return {
+        "totals": {
+            "volumes": len(owned),
+            "editions": len(followed),
+            "series": len({e["series_id"] for e in editions.values() if e["owned"]}),
+            "boxes": catalog.connection.execute("SELECT COUNT(*) FROM box_possessions").fetchone()[0],
+            "publishers": len(by_pub),
+            "authors": len(by_author),
+            "value_new": round(value_new, 2),
+            "value_used": round(value_used, 2),
+            "average_price": round(value_new / len(owned), 2) if owned else 0,
+            "missing": len(missing),
+            "missing_cost": round(sum(v["price_new"] for v in missing), 2),
+            "upcoming": len(upcoming),
+            "upcoming_cost": round(sum(v["price_new"] for v in upcoming), 2),
+            "complete_editions": len(complete),
+            "completion": round(100 * len(owned) / (len(owned) + len(missing))) if owned else 0,
+            "pages": pages,
+            "shelf_cm": round(len(owned) * 1.6),  # tranche moyenne d'un tankōbon ≈ 1,6 cm
+            "pace_12m": round(sum(months[m] for m in recent) / 12, 1),
+            "best_month": max(months.items(), key=lambda kv: kv[1], default=(None, 0)),
+            "first_acquisition": acquisitions[0]["acquired_at"] if acquisitions else None,
+            "last_acquisition": acquisitions[-1]["acquired_at"] if acquisitions else None,
+            "priced_volumes": sum(1 for v in owned if v["price_source"] in {s["id"] for s in catalog.settings["shops"]}),
+        },
+        "by_publisher": _top(by_pub, pub_value),
+        "by_type": _top(by_type, type_value),
+        "by_kind": _top(by_kind, limit=15),
+        "by_author": _top(by_author, limit=15),
+        "by_status": _top(status),
+        "acquisitions_month": [{"label": m, "count": months[m]} for m in last12],
+        "acquisitions_cumulative": cumulative,
+        "release_years": [{"label": y, "count": years[y]} for y in sorted(years)],
+        "top_series": [edition_row(e, "owned") for e in sorted(editions.values(), key=lambda e: -e["owned"])[:10]],
+        "top_value": [{"label": r["label"], "count": e["value_new"]} for e, r in
+                      ((e, edition_row(e, "value_new")) for e in sorted(editions.values(), key=lambda e: -e["value_new"])[:10])],
+        "most_popular": [edition_row(e, "popularity") for e in sorted(followed, key=lambda e: -e["popularity"])[:10]],
+        "least_popular": [edition_row(e, "popularity") for e in sorted(
+            (e for e in followed if e["owned"]), key=lambda e: e["popularity"])[:10]],
+        "closest_to_complete": [{"label": edition_row(e, "missing")["label"], "count": e["missing"]} for e in sorted(
+            (e for e in followed if e["missing"]), key=lambda e: e["missing"])[:10]],
+    }
+
+
+def _shift_month(month, delta):
+    year, mon = map(int, month.split("-"))
+    index = year * 12 + mon - 1 + delta
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def payload(connection):
+    catalog = Catalog(connection)
+    editions, volumes = catalog.collection()
+    user = db.get_meta(connection, "user")
+    return {
+        "user": json.loads(user) if user else None,
+        "last_sync": db.get_meta(connection, "last_collection_sync"),
+        "last_full_sync": db.get_meta(connection, "last_full_sync"),
+        "today": catalog.today,
+        "settings": catalog.settings,
+        "editions": sorted(editions.values(), key=lambda e: (normalize(e["series"]), e["edition"])),
+        "volumes": volumes,
+        "suggestions": catalog.suggestions(),
+        "stats": statistics(catalog, editions, volumes),
+    }

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16161d">
+  <title>Connexion · MangaCollec Addon</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/assets/manifest.webmanifest">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <img src="/assets/icon.svg" alt="" width="56" height="56">
+    <h1>MangaCollec <span class="accent">Addon</span></h1>
+    <p class="muted">Statistiques, manquants et alertes de votre collection.</p>
+    <form id="login-form">
+      <label>Utilisateur <input name="username" autocomplete="username" required value="admin"></label>
+      <label>Mot de passe <input name="password" type="password" autocomplete="current-password" required autofocus></label>
+      <button class="btn primary" type="submit">Se connecter</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+  <script src="/assets/login.js"></script>
+</body>
+</html>

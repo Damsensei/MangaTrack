@@ -1,0 +1,10 @@
+{
+  "name": "MangaCollec Addon",
+  "short_name": "Mangas",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#16161d",
+  "theme_color": "#16161d",
+  "lang": "fr",
+  "icons": [{ "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

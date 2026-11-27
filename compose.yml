@@ -1,0 +1,55 @@
+name: mangacollec-addon
+services:
+  app:
+    image: mangacollec-addon:local
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      DATA_DIR: /data
+      MANGACOLLEC_USER: ${MANGACOLLEC_USER:?Pseudo MangaCollec requis}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_HASH_FILE: /run/secrets/admin_hash
+      ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      SESSION_SECRET_FILE: /run/secrets/session_secret
+      DISCORD_WEBHOOK_URL_FILE: /run/secrets/discord_webhook
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_DEFAULT_TO: ${MAIL_DEFAULT_TO:-}
+      SYNC_HOUR: ${SYNC_HOUR:-4}
+      NOTIFY_HOUR: ${NOTIFY_HOUR:-9}
+      SYNC_DELAY_SECONDS: ${SYNC_DELAY_SECONDS:-2}
+    volumes:
+      - manga_data:/data
+      # Répertoire privé hors Git, créé par init_secrets.py (fichiers optionnels vides acceptés).
+      - ${MANGACOLLEC_ADDON_SECRETS_DIR:?Configurer le répertoire des secrets}:/run/secrets:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-10020}:8443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-192.168.1.162}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  manga_data:
+  caddy_data:
+  caddy_config:

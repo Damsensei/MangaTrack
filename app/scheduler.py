@@ -1,0 +1,48 @@
+"""Tâches périodiques dans le processus (un seul worker uvicorn) : synchro nocturne et alertes."""
+import logging
+import threading
+
+from . import config, db, notify, sync, timeutil
+
+log = logging.getLogger("mangacollec_addon.scheduler")
+_stop = threading.Event()
+
+
+def tick():
+    now = timeutil.now()
+    today = now.date().isoformat()
+    with db.session() as connection:
+        never_synced = db.get_meta(connection, "last_collection_sync") is None
+        last_sync_day = db.get_meta(connection, "scheduled_sync_day")
+        last_notify_day = db.get_meta(connection, "scheduled_notify_day")
+    if never_synced or (now.hour >= config.SYNC_HOUR and last_sync_day != today):
+        with db.session() as connection:
+            db.set_meta(connection, "scheduled_sync_day", today)
+        sync.run("complet", notifier=notify.notify_new_volumes)
+    if now.hour >= config.NOTIFY_HOUR and last_notify_day != today and not sync.state["running"]:
+        with db.session() as connection:
+            db.set_meta(connection, "scheduled_notify_day", today)
+        try:
+            sent = notify.notify_releases()
+            if sent:
+                log.info("%s alertes de sortie envoyées", sent)
+        except notify.NotifyError:
+            log.exception("Alertes de sortie non envoyées")
+
+
+def _loop():
+    while not _stop.wait(60):
+        try:
+            tick()
+        except Exception:  # noqa: BLE001 - le planificateur ne doit jamais s'arrêter
+            log.exception("Erreur du planificateur")
+
+
+def start():
+    if config.SCHEDULER_ENABLED:
+        _stop.clear()
+        threading.Thread(target=_loop, name="scheduler", daemon=True).start()
+
+
+def stop():
+    _stop.set()

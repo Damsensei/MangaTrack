@@ -1,0 +1,459 @@
+"""MangaCollec Addon : API et interface web."""
+import logging
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from pydantic import BaseModel, Field, field_validator
+
+from . import auth, catalog, config, db, exports, notify, scheduler, shops, sync, timeutil
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+STATIC = Path(__file__).parent / "static"
+PUBLIC_ASSETS = {"style.css", "login.js", "icon.svg", "manifest.webmanifest"}
+PRIVATE_ASSETS = {"app.js", "charts.js"}
+TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if not config.ADMIN_HASH and config.ADMIN_PASSWORD:
+        config.ADMIN_HASH = auth.hash_password(config.ADMIN_PASSWORD)
+    if not config.ADMIN_HASH or not config.SESSION_SECRET:
+        raise RuntimeError("Secrets requis : admin_hash ou admin_password, et session_secret.")
+    with db.session():
+        pass
+    scheduler.start()
+    yield
+    scheduler.stop()
+
+
+app = FastAPI(title="MangaCollec Addon", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.middleware("http")
+async def security(request: Request, call_next):
+    # Les cookies sont SameSite=Strict ; l'en-tête exigé bloque en plus les formulaires cross-site.
+    if (request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD")
+            and request.headers.get("x-requested-with") != "fetch"):
+        return JSONResponse({"detail": "En-tête X-Requested-With manquant."}, status_code=403)
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def client_ip(request: Request):
+    return request.client.host if request.client else "?"
+
+
+def current_user(request: Request):
+    user = auth.read(request.cookies.get(auth.COOKIE))
+    if not user:
+        raise HTTPException(status_code=401, detail="Connexion requise.")
+    return user
+
+
+Auth = Depends(current_user)
+
+
+# ---- pages ------------------------------------------------------------------
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(STATIC / "login.html")
+
+
+class LoginInput(BaseModel):
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=200)
+
+
+@app.post("/api/login")
+def login(values: LoginInput, request: Request):
+    ip = client_ip(request)
+    if auth.throttled(ip):
+        raise HTTPException(status_code=429, detail="Trop d'essais : réessayer dans 15 minutes.")
+    if not auth.verify_password(values.username, values.password):
+        auth.record_failure(ip)
+        raise HTTPException(status_code=401, detail="Identifiants incorrects.")
+    auth.clear_failures(ip)
+    response = JSONResponse({"status": "ok"})
+    response.set_cookie(auth.COOKIE, auth.issue(values.username), max_age=config.SESSION_HOURS * 3600,
+                        httponly=True, secure=config.COOKIE_SECURE, samesite="strict")
+    return response
+
+
+@app.post("/api/logout")
+def logout():
+    response = JSONResponse({"status": "ok"})
+    response.delete_cookie(auth.COOKIE)
+    return response
+
+
+@app.get("/")
+def index(request: Request):
+    if not auth.read(request.cookies.get(auth.COOKIE)):
+        return RedirectResponse("/login", status_code=303)
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/assets/{filename}")
+def asset(filename: str, request: Request):
+    if filename not in PUBLIC_ASSETS | PRIVATE_ASSETS:
+        raise HTTPException(status_code=404)
+    if filename in PRIVATE_ASSETS:
+        current_user(request)
+    return FileResponse(STATIC / filename)
+
+
+# ---- données ------------------------------------------------------------------
+@app.get("/api/data", dependencies=[Auth])
+def data():
+    with db.session() as connection:
+        return catalog.payload(connection)
+
+
+@app.get("/api/status", dependencies=[Auth])
+def status():
+    with db.session() as connection:
+        log = [dict(r) for r in connection.execute("SELECT * FROM sync_log ORDER BY id DESC LIMIT 10")]
+    return {"sync": sync.state, "log": log, "user": config.MANGACOLLEC_USER,
+            "discord": notify.enabled(), "mail": exports.mail_enabled(), "mail_default_to": config.MAIL_DEFAULT_TO}
+
+
+class SyncInput(BaseModel):
+    mode: Literal["rapide", "complet", "force"] = "complet"
+
+
+@app.post("/api/sync", dependencies=[Auth])
+def start_sync(values: SyncInput):
+    if not sync.run_async(values.mode, notifier=notify.notify_new_volumes):
+        raise HTTPException(status_code=409, detail="Une synchronisation est déjà en cours.")
+    return {"status": "started"}
+
+
+# ---- prix et boutiques ----------------------------------------------------------
+def _volume_view(connection, volume_id):
+    data = catalog.Catalog(connection)
+    volume = data.volumes.get(volume_id)
+    if not volume:
+        raise HTTPException(status_code=404, detail="Tome inconnu.")
+    return data.volume_view(volume, data.edition_view(volume["edition_id"])), data.settings["shops"]
+
+
+def _prices(connection, volume_id):
+    return [dict(r) for r in connection.execute("SELECT * FROM prices WHERE volume_id=? ORDER BY price", (volume_id,))]
+
+
+@app.get("/api/volumes/{volume_id}/shops", dependencies=[Auth])
+def volume_shops(volume_id: str):
+    with db.session() as connection:
+        volume, shop_list = _volume_view(connection, volume_id)
+        return {"volume": volume, "links": shops.links(volume, shop_list), "prices": _prices(connection, volume_id)}
+
+
+class PriceCheckInput(BaseModel):
+    volume_ids: list[str] = Field(min_length=1, max_length=15)
+
+
+@app.post("/api/prices/check", dependencies=[Auth])
+def check_prices(values: PriceCheckInput):
+    """Relevé à la demande, limité à 15 tomes par appel pour rester poli avec les boutiques."""
+    results = {}
+    for volume_id in dict.fromkeys(values.volume_ids):
+        with db.session() as connection:
+            volume, shop_list = _volume_view(connection, volume_id)
+        found = [shops.check(link) for link in shops.links(volume, shop_list) if link["auto"]]
+        with db.session() as connection:
+            for item in found:
+                connection.execute(
+                    "INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
+                    (volume_id, item["shop"], item["condition"], item["price"], item["in_stock"],
+                     item["url"], item["status"], item["fetched_at"]))
+            results[volume_id] = _prices(connection, volume_id)
+    return results
+
+
+class EditionPriceInput(BaseModel):
+    unit_price: Optional[float] = Field(default=None, ge=0, le=1000)
+
+
+@app.put("/api/editions/{edition_id}/price", dependencies=[Auth])
+def edition_price(edition_id: str, values: EditionPriceInput):
+    with db.session() as connection:
+        if values.unit_price is None:
+            connection.execute("DELETE FROM edition_prices WHERE edition_id=?", (edition_id,))
+        else:
+            connection.execute("INSERT OR REPLACE INTO edition_prices VALUES(?,?)", (edition_id, values.unit_price))
+    return {"status": "ok"}
+
+
+# ---- à faire --------------------------------------------------------------------
+class TodoInput(BaseModel):
+    kind: Literal["volume", "suggestion", "libre"] = "libre"
+    ref_id: Optional[str] = Field(default=None, max_length=64)
+    label: str = Field(min_length=1, max_length=300)
+    status: Literal[TODO_STATUSES] = "a_acheter"
+    priority: int = Field(default=2, ge=1, le=3)
+    price: Optional[float] = Field(default=None, ge=0, le=10000)
+    shop: Optional[str] = Field(default=None, max_length=100)
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class TodoPatch(BaseModel):
+    label: Optional[str] = Field(default=None, min_length=1, max_length=300)
+    status: Optional[Literal[TODO_STATUSES]] = None
+    priority: Optional[int] = Field(default=None, ge=1, le=3)
+    price: Optional[float] = Field(default=None, ge=0, le=10000)
+    shop: Optional[str] = Field(default=None, max_length=100)
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class TodoBulk(BaseModel):
+    items: list[TodoInput] = Field(min_length=1, max_length=500)
+
+
+def _insert_todo(connection, item):
+    now = timeutil.now_iso()
+    cursor = connection.execute(
+        """INSERT OR IGNORE INTO todos(kind, ref_id, label, status, priority, price, shop, note, created_at, updated_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        (item.kind, item.ref_id if item.kind != "libre" else None, item.label, item.status, item.priority,
+         item.price, item.shop, item.note, now, now))
+    return cursor.rowcount
+
+
+@app.get("/api/todos", dependencies=[Auth])
+def list_todos():
+    with db.session() as connection:
+        return [dict(r) for r in connection.execute("SELECT * FROM todos ORDER BY status='achete', priority, created_at")]
+
+
+@app.post("/api/todos", dependencies=[Auth], status_code=201)
+def add_todo(item: TodoInput):
+    with db.session() as connection:
+        return {"added": _insert_todo(connection, item)}
+
+
+@app.post("/api/todos/bulk", dependencies=[Auth], status_code=201)
+def add_todos(values: TodoBulk):
+    with db.session() as connection:
+        return {"added": sum(_insert_todo(connection, item) for item in values.items)}
+
+
+@app.patch("/api/todos/{todo_id}", dependencies=[Auth])
+def update_todo(todo_id: int, values: TodoPatch):
+    changes = values.model_dump(exclude_unset=True)
+    if not changes:
+        return {"status": "inchangé"}
+    with db.session() as connection:
+        columns = ", ".join(f"{key}=?" for key in changes)
+        cursor = connection.execute(f"UPDATE todos SET {columns}, updated_at=? WHERE id=?",
+                                    [*changes.values(), timeutil.now_iso(), todo_id])
+        if not cursor.rowcount:
+            raise HTTPException(status_code=404)
+    return {"status": "ok"}
+
+
+@app.delete("/api/todos/{todo_id}", dependencies=[Auth])
+def delete_todo(todo_id: int):
+    with db.session() as connection:
+        connection.execute("DELETE FROM todos WHERE id=?", (todo_id,))
+    return {"status": "ok"}
+
+
+# ---- suggestions ------------------------------------------------------------------
+@app.post("/api/suggestions/{ref_id}/dismiss", dependencies=[Auth])
+def dismiss(ref_id: str):
+    with db.session() as connection:
+        connection.execute("INSERT OR IGNORE INTO dismissed VALUES('suggestion', ?)", (ref_id,))
+    return {"status": "ok"}
+
+
+@app.post("/api/suggestions/restore", dependencies=[Auth])
+def restore_suggestions():
+    with db.session() as connection:
+        count = connection.execute("DELETE FROM dismissed WHERE kind='suggestion'").rowcount
+    return {"restored": count}
+
+
+# ---- réglages ------------------------------------------------------------------------
+class ShopInput(BaseModel):
+    id: str = Field(pattern=r"^[a-z0-9_-]{1,40}$")
+    name: str = Field(min_length=1, max_length=60)
+    condition: Literal["neuf", "occasion"]
+    url: str = Field(pattern=r"^https://", max_length=500)
+    auto: bool = False
+
+
+class SettingsInput(BaseModel):
+    price_by_type: Optional[dict[str, float]] = None
+    price_default: Optional[float] = Field(default=None, ge=0, le=1000)
+    price_special: Optional[float] = Field(default=None, ge=0, le=1000)
+    special_keywords: Optional[list[str]] = Field(default=None, max_length=50)
+    used_ratio: Optional[float] = Field(default=None, ge=0, le=2)
+    notify_days_before: Optional[list[int]] = Field(default=None, max_length=10)
+    notify_new_volumes: Optional[bool] = None
+    notify_enabled: Optional[bool] = None
+    upcoming_days: Optional[int] = Field(default=None, ge=1, le=730)
+    shops: Optional[list[ShopInput]] = Field(default=None, max_length=30)
+
+    @field_validator("notify_days_before")
+    @classmethod
+    def days(cls, values):
+        if values is not None and any(v < 0 or v > 60 for v in values):
+            raise ValueError("Jours entre 0 et 60.")
+        return values
+
+
+@app.get("/api/settings", dependencies=[Auth])
+def get_settings():
+    with db.session() as connection:
+        return db.all_settings(connection)
+
+
+@app.put("/api/settings", dependencies=[Auth])
+def put_settings(values: SettingsInput):
+    with db.session() as connection:
+        for key, value in values.model_dump(exclude_none=True).items():
+            db.set_setting(connection, key, value)
+        return db.all_settings(connection)
+
+
+# ---- exports -------------------------------------------------------------------------
+class Column(BaseModel):
+    key: str = Field(max_length=60)
+    label: str = Field(max_length=100)
+    type: Optional[Literal["text", "number", "money", "date"]] = "text"
+
+
+class SheetInput(BaseModel):
+    title: str = Field(min_length=1, max_length=60)
+    columns: list[Column] = Field(min_length=1, max_length=40)
+    rows: list[list] = Field(max_length=20000)
+
+
+class MailInput(BaseModel):
+    to: list[str] = Field(min_length=1, max_length=10)
+    subject: str = Field(default="Liste mangas", max_length=200)
+    message: str = Field(default="", max_length=5000)
+    sheet: Optional[SheetInput] = None
+
+    @field_validator("to")
+    @classmethod
+    def emails(cls, values):
+        for value in values:
+            if not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", value):
+                raise ValueError(f"Adresse invalide : {value}")
+        return values
+
+
+def _filename(title):
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", catalog.normalize(title)).strip("-") or "export"
+    return f"{slug}-{timeutil.today()}.xlsx"
+
+
+def _xlsx(content, filename):
+    return Response(content, media_type=exports.XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.post("/api/export", dependencies=[Auth])
+def export_sheet(sheet: SheetInput):
+    columns = [c.model_dump() for c in sheet.columns]
+    return _xlsx(exports.workbook_bytes([(sheet.title, columns, sheet.rows)]), _filename(sheet.title))
+
+
+def _money(key, label):
+    return {"key": key, "label": label, "type": "money"}
+
+
+def full_workbook():
+    with db.session() as connection:
+        data = catalog.payload(connection)
+        todos = [dict(r) for r in connection.execute("SELECT * FROM todos ORDER BY status, priority")]
+    vol_cols = [{"key": "series", "label": "Série"}, {"key": "edition", "label": "Édition"},
+                {"key": "number", "label": "Tome"}, {"key": "publisher", "label": "Éditeur"},
+                {"key": "release_date", "label": "Sortie"}, {"key": "isbn", "label": "ISBN"},
+                _money("price_new", "Prix neuf"), _money("price_used", "Prix occasion")]
+    volumes = data["volumes"]
+    by_state = lambda state: sorted((v for v in volumes if v["state"] == state),  # noqa: E731
+                                    key=lambda v: (catalog.normalize(v["series"]), v["number"] or 0))
+    following = {e["id"] for e in data["editions"] if e["following"] == "suivie"}
+    sheets = [
+        ("Éditions", [{"key": "series", "label": "Série"}, {"key": "edition", "label": "Édition"},
+                      {"key": "publisher", "label": "Éditeur"}, {"key": "type", "label": "Type"},
+                      {"key": "status_label", "label": "Statut"}, {"key": "following", "label": "Suivi"},
+                      {"key": "owned", "label": "Possédés"}, {"key": "released", "label": "Parus"},
+                      {"key": "missing", "label": "Manquants"}, {"key": "completion", "label": "Complétion %"},
+                      _money("value_new", "Valeur neuf"), _money("missing_cost", "Coût pour compléter")],
+         data["editions"]),
+        ("Tomes possédés", vol_cols + [{"key": "acquired_at", "label": "Ajouté le"}], by_state("possede")),
+        ("Manquants", vol_cols, [v for v in by_state("manquant")]),
+        ("À paraître", vol_cols, sorted((v for v in volumes if v["state"] == "a_paraitre" and v["edition_id"] in following),
+                                        key=lambda v: v["release_date"] or "")),
+        ("Suggestions", [{"key": "series", "label": "Série"}, {"key": "publisher", "label": "Éditeur"},
+                         {"key": "category", "label": "Catégorie"}, {"key": "total", "label": "Tomes"},
+                         {"key": "status_label", "label": "Statut"}, _money("cost", "Coût estimé"),
+                         {"key": "why", "label": "Pourquoi"}],
+         [{**s, "why": " ; ".join(s["reasons"])} for s in data["suggestions"]]),
+        ("À faire", [{"key": "label", "label": "Libellé"}, {"key": "status", "label": "Statut"},
+                     {"key": "priority", "label": "Priorité"}, _money("price", "Prix"),
+                     {"key": "shop", "label": "Boutique"}, {"key": "note", "label": "Note"}], todos),
+    ]
+    return exports.workbook_bytes(sheets)
+
+
+@app.get("/api/export/workbook.xlsx", dependencies=[Auth])
+def export_workbook():
+    return _xlsx(full_workbook(), _filename("collection-mangas"))
+
+
+@app.post("/api/mail", dependencies=[Auth])
+def mail(values: MailInput):
+    if not exports.mail_enabled():
+        raise HTTPException(status_code=400, detail="SMTP non configuré.")
+    if values.sheet:
+        columns = [c.model_dump() for c in values.sheet.columns]
+        content = exports.workbook_bytes([(values.sheet.title, columns, values.sheet.rows)])
+        filename = _filename(values.sheet.title)
+    else:
+        content, filename = full_workbook(), _filename("collection-mangas")
+    body = values.message or "Bonjour,\n\nVoici la liste extraite de ma collection de mangas.\n"
+    try:
+        exports.send_mail(values.to, values.subject, body, filename, content)
+    except Exception as error:  # noqa: BLE001 - message lisible pour l'utilisateur
+        raise HTTPException(status_code=502, detail=f"Envoi impossible : {error}") from error
+    return {"status": "sent"}
+
+
+# ---- notifications ---------------------------------------------------------------------
+@app.post("/api/notify/{action}", dependencies=[Auth])
+def notify_action(action: Literal["test", "releases", "digest"]):
+    if not notify.enabled():
+        raise HTTPException(status_code=400, detail="Webhook Discord non configuré (DISCORD_WEBHOOK_URL_FILE).")
+    try:
+        if action == "test":
+            notify.send_test()
+            return {"sent": 1}
+        if action == "releases":
+            return {"sent": notify.notify_releases()}
+        return {"sent": notify.upcoming_digest()}
+    except notify.NotifyError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error

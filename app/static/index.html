@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16161d">
+  <title>MangaCollec Addon</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/assets/manifest.webmanifest">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#accueil"><img src="/assets/icon.svg" alt="" width="28" height="28"><span>MangaCollec <span class="accent">Addon</span></span></a>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <a href="#accueil" data-view="accueil"><span class="ico">◧</span><span>Accueil</span></a>
+      <a href="#collection" data-view="collection"><span class="ico">▤</span><span>Collection</span></a>
+      <a href="#manquants" data-view="manquants"><span class="ico">◌</span><span>Manquants</span></a>
+      <a href="#sorties" data-view="sorties"><span class="ico">◷</span><span>Sorties</span></a>
+      <a href="#suggestions" data-view="suggestions"><span class="ico">✦</span><span>Idées</span></a>
+      <a href="#todo" data-view="todo"><span class="ico">☑</span><span>À faire</span></a>
+      <a href="#reglages" data-view="reglages"><span class="ico">⚙</span><span>Réglages</span></a>
+    </nav>
+    <div class="sync-chip" id="sync-chip" title="Synchronisation"></div>
+  </header>
+
+  <div class="searchbar" id="searchbar">
+    <input id="search" type="search" placeholder='Rechercher… ex : naruto  editeur:kana  genre:shonen  -statut:terminée' autocomplete="off" enterkeyhint="search">
+    <button class="btn ghost small" id="search-help-btn" type="button" aria-label="Aide recherche">?</button>
+  </div>
+  <div class="search-help" id="search-help" hidden>
+    <p>Mots libres (tous requis), <code>"expression exacte"</code>, exclusion avec <code>-mot</code>.</p>
+    <p>Filtres : <code>editeur:</code> <code>auteur:</code> <code>genre:</code> <code>type:</code> <code>statut:</code> <code>suivi:</code> <code>annee:2024</code> <code>isbn:</code> <code>prix&gt;10</code> <code>tome&lt;5</code></p>
+  </div>
+
+  <main id="view" tabindex="-1"></main>
+
+  <dialog id="dialog"><div id="dialog-body"></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <script src="/assets/charts.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

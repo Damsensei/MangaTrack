@@ -1,0 +1,164 @@
+"""Stockage SQLite : copie locale du catalogue MangaCollec et données propres à l'addon."""
+import json
+import sqlite3
+import threading
+from contextlib import contextmanager
+
+from . import config
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS types (id TEXT PRIMARY KEY, title TEXT);
+CREATE TABLE IF NOT EXISTS kinds (id TEXT PRIMARY KEY, title TEXT);
+CREATE TABLE IF NOT EXISTS publishers (id TEXT PRIMARY KEY, title TEXT, closed INTEGER);
+CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, title TEXT);
+CREATE TABLE IF NOT EXISTS authors (
+    id TEXT PRIMARY KEY, name TEXT, first_name TEXT, fetched_at TEXT
+);
+CREATE TABLE IF NOT EXISTS series (
+    id TEXT PRIMARY KEY, title TEXT, type_id TEXT, adult INTEGER,
+    kinds_ids TEXT, editions_count INTEGER, fetched_at TEXT
+);
+CREATE TABLE IF NOT EXISTS tasks (
+    id TEXT PRIMARY KEY, series_id TEXT, author_id TEXT, job_id TEXT
+);
+CREATE TABLE IF NOT EXISTS editions (
+    id TEXT PRIMARY KEY, series_id TEXT, title TEXT, publisher_id TEXT,
+    parent_edition_id TEXT, volumes_count INTEGER, last_volume_number INTEGER,
+    commercial_stop INTEGER, not_finished INTEGER, follow_count INTEGER
+);
+CREATE TABLE IF NOT EXISTS volumes (
+    id TEXT PRIMARY KEY, edition_id TEXT, number INTEGER, title TEXT,
+    release_date TEXT, isbn TEXT, asin TEXT, image_url TEXT, nb_pages INTEGER,
+    not_sold INTEGER, popularity INTEGER, first_seen TEXT
+);
+CREATE INDEX IF NOT EXISTS volumes_edition ON volumes(edition_id);
+CREATE INDEX IF NOT EXISTS editions_series ON editions(series_id);
+CREATE INDEX IF NOT EXISTS tasks_author ON tasks(author_id);
+
+CREATE TABLE IF NOT EXISTS follows (edition_id TEXT PRIMARY KEY, following INTEGER);
+CREATE TABLE IF NOT EXISTS possessions (volume_id TEXT PRIMARY KEY, created_at TEXT);
+CREATE TABLE IF NOT EXISTS box_possessions (box_id TEXT PRIMARY KEY, created_at TEXT);
+
+CREATE TABLE IF NOT EXISTS prices (
+    volume_id TEXT, shop TEXT, condition TEXT, price REAL, in_stock INTEGER,
+    url TEXT, status TEXT, fetched_at TEXT,
+    PRIMARY KEY (volume_id, shop, condition)
+);
+CREATE TABLE IF NOT EXISTS edition_prices (edition_id TEXT PRIMARY KEY, unit_price REAL);
+
+CREATE TABLE IF NOT EXISTS todos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ref_id TEXT,
+    label TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'a_acheter',
+    priority INTEGER NOT NULL DEFAULT 2, price REAL, shop TEXT, note TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS todos_ref ON todos(kind, ref_id) WHERE ref_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS dismissed (kind TEXT, ref_id TEXT, PRIMARY KEY (kind, ref_id));
+CREATE TABLE IF NOT EXISTS notified (volume_id TEXT, kind TEXT, sent_at TEXT, PRIMARY KEY (volume_id, kind));
+CREATE TABLE IF NOT EXISTS sync_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT, finished_at TEXT,
+    mode TEXT, status TEXT, detail TEXT
+);
+"""
+
+# Prix éditeur moyens constatés en France ; modifiables dans Réglages.
+DEFAULT_SETTINGS = {
+    "price_by_type": {
+        "Manga": 7.20, "Global Manga": 7.95, "Manhwa": 9.95, "Manhua": 9.95,
+        "Roman": 8.50, "BD": 14.50, "Anime Comics": 9.99, "Guidebook": 12.00,
+    },
+    "price_default": 7.50,
+    "price_special": 13.50,
+    "special_keywords": ["perfect", "deluxe", "collector", "ultimate", "kanzenban",
+                         "intégrale", "integrale", "luxe", "master", "full color", "couleur"],
+    "used_ratio": 0.55,
+    "notify_days_before": [7, 0],
+    "notify_new_volumes": True,
+    "notify_enabled": True,
+    "upcoming_days": 90,
+    "shops": [
+        {"id": "amazon", "name": "Amazon", "condition": "neuf",
+         "url": "https://www.amazon.fr/s?k={isbn}", "auto": True},
+        {"id": "fnac", "name": "FNAC", "condition": "neuf",
+         "url": "https://www.fnac.com/SearchResult/ResultList.aspx?Search={isbn}", "auto": True},
+        {"id": "bazardumanga", "name": "Bazar du Manga", "condition": "neuf",
+         "url": "https://www.google.com/search?q=site%3Abazardumanga.com+{isbn}", "auto": False},
+        {"id": "leboncoin", "name": "Leboncoin", "condition": "occasion",
+         "url": "https://www.leboncoin.fr/recherche?text={query}", "auto": False},
+        {"id": "vinted", "name": "Vinted", "condition": "occasion",
+         "url": "https://www.vinted.fr/catalog?search_text={query}", "auto": False},
+    ],
+}
+
+_lock = threading.RLock()
+
+
+def connect():
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(config.DB_PATH, timeout=30, check_same_thread=False)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA foreign_keys=ON")
+    return connection
+
+
+_connection = None
+
+
+@contextmanager
+def session():
+    """Connexion unique partagée, protégée par un verrou (application mono-utilisateur)."""
+    global _connection
+    with _lock:
+        if _connection is None:
+            _connection = connect()
+            _connection.executescript(SCHEMA)
+        try:
+            yield _connection
+            _connection.commit()
+        except Exception:
+            _connection.rollback()
+            raise
+
+
+def reset_for_tests():
+    global _connection
+    with _lock:
+        if _connection is not None:
+            _connection.close()
+        _connection = None
+
+
+def get_setting(connection, key):
+    row = connection.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return json.loads(row["value"]) if row else DEFAULT_SETTINGS.get(key)
+
+
+def all_settings(connection):
+    values = dict(DEFAULT_SETTINGS)
+    for row in connection.execute("SELECT key, value FROM settings"):
+        if row["key"] in DEFAULT_SETTINGS:
+            values[row["key"]] = json.loads(row["value"])
+    return values
+
+
+def set_setting(connection, key, value):
+    connection.execute(
+        "INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, json.dumps(value, ensure_ascii=False)),
+    )
+
+
+def get_meta(connection, key, default=None):
+    row = connection.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_meta(connection, key, value):
+    connection.execute(
+        "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, value),
+    )

@@ -1,0 +1,189 @@
+# Installation et exploitation
+
+Cible de référence : **PROX-DOCKER** (`192.168.1.162`, groupe Ansible `docker_media`),
+port HTTPS **10020**. Toute autre machine Docker convient.
+
+## Prérequis
+
+- Docker Engine avec le plugin Compose ;
+- un profil MangaCollec **public** (vérifier que `https://www.mangacollec.com/user/<pseudo>/collection`
+  s'affiche sans être connecté) ;
+- accès sortant HTTPS vers `www.mangacollec.com` (et Discord, boutiques, SMTP si utilisés).
+
+## Emplacements
+
+| Élément | Chemin |
+| --- | --- |
+| Fichiers de déploiement | `/opt/apps/mangacollec-addon` |
+| Variables non secrètes | `/opt/apps/mangacollec-addon/.env` |
+| Secrets | `/etc/mangacollec-addon` (hors Git, mode 700) |
+| Données (SQLite) | volume Docker `mangacollec-addon_manga_data` |
+| CA locale Caddy | volume `mangacollec-addon_caddy_data` |
+
+## Option A — Ansible / Semaphore (homelab DMS-PROD)
+
+**Aucune intervention sur le serveur.** Le projet est déclaré dans le catalogue sous
+l'identifiant `mangacollec-addon` (type *project*, cible `docker_media`). La tâche
+Semaphore des projets :
+
+1. crée `/etc/mangacollec-addon` et les secrets manquants (mot de passe admin et clé de
+   session aléatoires, une seule fois ; jamais réécrits ensuite) ;
+2. écrit `/opt/apps/mangacollec-addon/settings.env` (réglages non secrets, réécrit à
+   chaque déploiement depuis l'inventaire) — il remplace le `.env` du mode manuel ;
+3. copie les sources, construit l'image, lance `docker compose up` ;
+4. redémarre l'application si un secret a changé, vérifie `https://<hôte>:10020/health`
+   et affiche l'adresse d'accès dans le log (jamais de secret).
+
+### Secrets dans l'environnement Semaphore (recommandé, avant le premier déploiement)
+
+| Variable (secret) | Effet |
+| --- | --- |
+| `MANGACOLLEC_ADMIN_PASSWORD` | mot de passe de connexion ; sinon un mot de passe aléatoire est généré dans `/etc/mangacollec-addon/admin_password` |
+| `MANGACOLLEC_DISCORD_WEBHOOK` | URL du webhook Discord ; absent = pas d'alertes |
+| `MANGACOLLEC_SMTP_PASSWORD` | mot de passe SMTP ; absent = pas d'envoi d'e-mail |
+
+Une valeur définie est réécrite à chaque déploiement : pour changer de mot de passe ou
+de webhook, modifier la variable dans Semaphore puis relancer la tâche.
+
+### Réglages par VM (`inventories/host_vars/<VM>.yml`, optionnel)
+
+| Variable | Défaut |
+| --- | --- |
+| `mangacollec_user` | `dams93` |
+| `mangacollec_https_port` | `10020` |
+| `mangacollec_admin_user` | `admin` |
+| `mangacollec_sync_hour` / `mangacollec_notify_hour` | `4` / `9` |
+| `mangacollec_smtp_host`, `mangacollec_smtp_port`, `mangacollec_smtp_user`, `mangacollec_smtp_from` | vide, `587`, vide, vide |
+| `mangacollec_mail_default_to` | vide |
+
+`SITE_ADDRESS` (adresse du certificat) prend automatiquement l'`ansible_host` de la VM.
+Le déploiement s'arrête si le port HTTPS est déjà pris par un autre service.
+
+En ligne de commande depuis `ANSIBLE/` :
+
+```sh
+ansible-playbook playbooks/docker/projects/mangacollec-addon/install.yml
+```
+
+## Option B — Docker Compose manuel (hors homelab, ou publication GitHub)
+
+```sh
+sudo -i
+cd /opt/apps/mangacollec-addon          # copie de ce dossier (sans .venv, data, secrets)
+
+# 1. Variables non secrètes
+cp .env.example .env
+vi .env                                  # MANGACOLLEC_USER, SITE_ADDRESS, HTTPS_PORT…
+
+# 2. Image
+docker compose build
+
+# 3. Secrets (une seule fois ; refuse d'écraser des secrets existants)
+install -d -m 700 /etc/mangacollec-addon
+docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
+  python init_secrets.py --directory /bootstrap --owner 10001
+
+# 4. Démarrage
+docker compose up -d
+docker compose ps
+```
+
+`init_secrets.py` crée `admin_password`, `admin_hash`, `session_secret` et deux fichiers
+optionnels vides, `discord_webhook` et `smtp_password`. Aucune valeur n'est affichée.
+
+## Premier accès
+
+1. Lire le mot de passe dans un terminal privé :
+   `cat /etc/mangacollec-addon/admin_password`
+2. Ouvrir `https://192.168.1.162:10020`, utilisateur `admin` (ou `ADMIN_USER`).
+3. La première synchronisation complète démarre automatiquement (quelques minutes :
+   une page par série et par auteur, avec une pause de 2 s entre deux pages). La pastille
+   en haut à droite affiche la progression.
+
+### Certificat HTTPS
+
+Caddy utilise une CA locale. Pour supprimer l'avertissement du navigateur, importer sa
+racine sur les postes et téléphones :
+
+```sh
+docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./mangacollec-addon-root.crt
+```
+
+Ne jamais exporter la clé privée de cette CA.
+
+### Changer le mot de passe
+
+```sh
+docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
+  python init_secrets.py --directory /bootstrap --owner 10001 --reset-password
+docker compose restart app
+```
+
+Les sessions ouvertes restent valides jusqu'à expiration ; pour les révoquer toutes,
+remplacer aussi `session_secret` par une nouvelle valeur aléatoire.
+
+## Alertes Discord
+
+1. Discord → salon → *Modifier le salon* → *Intégrations* → *Webhooks* → *Nouveau webhook* → copier l'URL.
+2. Écrire l'URL dans le fichier secret (sans l'afficher dans un terminal partagé) :
+   `install -m 600 -o 10001 /dev/stdin /etc/mangacollec-addon/discord_webhook` puis coller l'URL et Ctrl+D.
+3. `docker compose restart app`, puis **Réglages → Alertes Discord → Tester**.
+
+Envois automatiques, chaque jour à partir de `NOTIFY_HOUR` (9 h par défaut) :
+
+- un rappel *N* jours avant la sortie (par défaut 7 jours, puis le jour J) pour chaque tome
+  **non possédé** d'une édition **suivie**, avec liens Amazon / FNAC / Bazar du Manga ;
+- un message dès qu'une synchronisation découvre un **nouveau tome annoncé** dans une
+  édition suivie.
+
+Chaque alerte n'est envoyée qu'une fois.
+
+## E-mail (optionnel)
+
+Renseigner dans `.env` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_FROM`,
+`MAIL_DEFAULT_TO` (destinataire proposé par défaut) ; mettre le mot de passe SMTP dans
+`/etc/mangacollec-addon/smtp_password`, puis `docker compose up -d`.
+
+Pour Gmail : mot de passe d'application, `smtp.gmail.com`, port 587, STARTTLS.
+Sans SMTP, les boutons « E-mail » téléchargent le fichier Excel pour un envoi manuel.
+
+## Mise à jour
+
+```sh
+docker compose build && docker compose up -d
+```
+
+(ou relancer la tâche Semaphore en mode *Mettre à jour*). Le schéma SQLite est créé
+avec `CREATE TABLE IF NOT EXISTS` : les données existantes sont conservées.
+
+## Sauvegarde et restauration
+
+À sauvegarder ensemble : le volume `mangacollec-addon_manga_data` (liste d'achats, prix
+relevés, réglages, historique des alertes) et `/etc/mangacollec-addon`. Les données
+MangaCollec elles-mêmes se reconstruisent par une synchronisation.
+
+```sh
+docker run --rm -v mangacollec-addon_manga_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/mangacollec-addon-data.tgz -C /data .
+```
+
+Les scripts `DOCKER/backup_docker_volumes.sh` / `restore_docker_volumes.sh` du dépôt
+DMS-PROD s'appliquent aussi à ce volume.
+
+## Supervision
+
+- `GET /health` (sans authentification) renvoie `{"status": "ok"}` ; le conteneur
+  `app` a un healthcheck Docker.
+- Le journal des 10 dernières synchronisations est visible dans **Réglages**.
+- Logs : `docker compose logs -f app`.
+
+## Dépannage
+
+| Symptôme | Cause probable |
+| --- | --- |
+| Synchronisation « erreur : Collection publique introuvable » | pseudo erroné ou profil privé |
+| « Structure de page MangaCollec inattendue » | le site a changé son format : voir [sources-et-limites](sources-et-limites.md) |
+| Éditeur « ? » | page série pas encore lue : attendre la fin de la synchronisation complète |
+| Aucune idée proposée | les pages auteurs n'ont pas encore été lues (synchronisation complète) |
+| Prix « bloqué (anti-robot) » | normal pour certaines boutiques : utiliser le lien |
+| Connexion refusée 429 | 5 échecs en 15 min depuis la même IP : patienter |
