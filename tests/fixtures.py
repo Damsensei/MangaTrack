@@ -50,6 +50,10 @@ BORUTO = series("s-boruto", "Boruto - Naruto Next Generations")
 BORUTO_ED = edition("e-boruto", "s-boruto", 20, follow=5000)
 LOST = series("s-lost", "Saint Seiya - The Lost Canvas")
 LOST_ED = edition("e-lost", "s-lost", 25)
+TYPE_GUIDE = {"id": "t-guide", "title": "Guidebook", "to_display": False}
+DATABOOK = {**series("s-naruto-db", "Naruto - Databook"), "type_id": "t-guide"}
+DATABOOK_ED = edition("e-naruto-db", "s-naruto-db", 1, last=1)
+DATABOOK_VOL = volume("v-ndb", "e-naruto-db", 1, day(-500))
 
 
 def page(store):
@@ -88,11 +92,13 @@ def series_store(sid):
 
 
 def author_store():
-    return {"volumes": table(volume("v-b1", "e-boruto", 1, day(-900))),
-            "editions": table(NARUTO_ED, BORUTO_ED, LOST_ED), "series": table(NARUTO, BORUTO, LOST),
+    return {"volumes": table(volume("v-b1", "e-boruto", 1, day(-900)), DATABOOK_VOL),
+            "editions": table(NARUTO_ED, BORUTO_ED, LOST_ED, DATABOOK_ED), "series": table(NARUTO, BORUTO, LOST, DATABOOK),
+            "types": table(TYPE_MANGA, TYPE_GUIDE),
             "authors": table(KISHIMOTO), "jobs": table(JOB_AUTHOR, JOB_ORIGINAL),
             "tasks": table({"id": "task-n", "author_id": "a-kishi", "job_id": "j-auteur", "series_id": "s-naruto"},
-                           {"id": "task-b", "author_id": "a-kishi", "job_id": "j-orig", "series_id": "s-boruto"})}
+                           {"id": "task-b", "author_id": "a-kishi", "job_id": "j-orig", "series_id": "s-boruto"},
+                           {"id": "task-db", "author_id": "a-kishi", "job_id": "j-auteur", "series_id": "s-naruto-db"})}
 
 
 class FakeClient:

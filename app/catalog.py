@@ -91,6 +91,11 @@ class Catalog:
         self.series_titles = {s: " " + normalize(row["title"]) + " " for s, row in self.series.items()}
         self.series_keys = {s: franchise_key(row["title"]) for s, row in self.series.items()}
         self._related = {}
+        self._done = {}
+        self._universe = {}
+        self.editions_by_series = defaultdict(list)
+        for edition in self.editions.values():
+            self.editions_by_series[edition["series_id"]].append(edition)
 
     # ---- prix ----------------------------------------------------------
     def unit_price(self, edition):
@@ -155,6 +160,51 @@ class Catalog:
         self._related[series_id] = rows[:limit]
         return self._related[series_id]
 
+    # ---- univers : databooks, hors-séries, dérivés --------------------------------
+    def _edition_done(self, edition_id):
+        released = [v for v in self.volumes_by_edition.get(edition_id, [])
+                    if v["release_date"] and v["release_date"] <= self.today and not v["not_sold"]]
+        return bool(released) and all(v["id"] in self.possessions for v in released)
+
+    def series_done(self, series_id):
+        """Série possédée en entier dans au moins une de ses éditions."""
+        if series_id not in self._done:
+            self._done[series_id] = any(self._edition_done(e["id"]) for e in self.editions_by_series.get(series_id, []))
+        return self._done[series_id]
+
+    def extra_kind(self, series_id):
+        series = self.series.get(series_id, {})
+        type_title = self.types.get(series.get("type_id"), "")
+        title = normalize(series.get("title"))
+        for pattern, label in ((r"\bhors serie\b", "Hors-série"), (r"\bdata ?book\b", "Databook"),
+                               (r"\bfan ?book\b", "Fanbook"), (r"\bart ?book\b|\billustrations?\b", "Artbook"),
+                               (r"\bguide\b|\bofficial\b", "Guide")):
+            if re.search(pattern, title):
+                return label
+        return {"Guidebook": "Guide", "Anime Comics": "Anime comics", "Roman": "Roman"}.get(type_title, "Série dérivée")
+
+    def universe(self, series_id):
+        """Autres séries du même univers (titre de franchise commun) exigées pour une collection complète.
+
+        Une série écartée dans Idées (« Pas intéressé ») n'est plus exigée."""
+        if series_id in self._universe:
+            return self._universe[series_id]
+        own_key, own_title = self.series_keys.get(series_id, ""), self.series_titles.get(series_id, "")
+        rows = []
+        for other, title in self.series_titles.items():
+            if other == series_id or ("suggestion", other) in self.dismissed:
+                continue
+            other_key = self.series_keys[other]
+            if (len(own_key) >= 5 and f" {own_key} " in title) or (len(other_key) >= 5 and f" {other_key} " in own_title):
+                # Depuis un extra, la série mère : « Berserk » pour « Berserk - Official Guide Book »,
+                # « Bleach » pour « Bleach 13th Blades » (titre qui commence par le sien).
+                parent = title.strip() == own_key or own_title.strip().startswith(title.strip() + " ")
+                kind = "Série principale" if parent else self.extra_kind(other)
+                rows.append({"series_id": other, "title": self.series[other]["title"], "kind": kind,
+                             "owned": self.owned_by_series.get(other, 0), "complete": self.series_done(other)})
+        self._universe[series_id] = sorted(rows, key=lambda r: (r["complete"], normalize(r["title"])))
+        return self._universe[series_id]
+
     def edition_view(self, edition_id):
         edition = self.editions[edition_id]
         meta = self.series_meta(edition["series_id"])
@@ -204,6 +254,7 @@ class Catalog:
             "last_acquired": acquired[-1][:10] if acquired else None,
             "next_release": upcoming[0]["release_date"] if upcoming else None,
             "related": self.related(edition["series_id"]),
+            "universe": self.universe(edition["series_id"]),
             # Pile à lire : sans saisie, l'édition n'est pas comptée (lecture non suivie).
             "read_upto": read_upto,
             "to_read": len(unread) if read_upto is not None else None,

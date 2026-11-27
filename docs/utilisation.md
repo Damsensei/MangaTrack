@@ -54,6 +54,26 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
   chaque édition (statut, suivi, possédés, valeur), qui ouvre sa fiche.
 - **Suivies / Abandonnées / Toutes** filtre selon le suivi MangaCollec (« abandonnée » =
   édition que vous ne suivez plus).
+- **État de collection** (filtres avec compteurs, badge et bande de couleur sur chaque ligne) :
+
+  | État | Signification |
+  | --- | --- |
+  | ★ **Collection complète** (or) | série finie, tous les tomes **et** tous les extras de son univers : databooks, guides, hors-séries, fanbooks, artbooks, anime comics, romans, séries dérivées |
+  | ✓ **Série complète** (vert) | série finie et tous ses tomes, mais des extras manquent (« 2 extras à trouver ») |
+  | ↻ **À jour** (bleu) | série en cours, tous les tomes parus possédés |
+  | ◌ **Incomplète** (rouge) | au moins un tome paru manquant (« 3 manquants ») |
+
+  Une série à plusieurs éditions est incomplète dès qu'une édition l'est. En mode
+  Éditions et Tomes, seuls les trois derniers états s'appliquent (l'univers concerne la série).
+- **Extras rangés sous leur série** : en mode Séries, « Bleach - Official Bootleg » ou
+  « Bleach 13th Blades » n'ont pas de ligne propre, ils sont comptés dans « Bleach »
+  (badge « +3 extras »). En dépliant la série, la liste **Univers** montre chaque extra :
+  ✓ possédé, ◐ commencé, ○ à trouver (lien MangaCollec). Un extra que vous ne voulez pas
+  (« Pas intéressé » dans Idées) n'est plus exigé pour la collection complète.
+- L'univers est déduit des titres MangaCollec connus (nom de la franchise commun) : un
+  extra au titre très différent n'est pas détecté ; une synchronisation complète lit les
+  pages auteurs et enrichit ce catalogue.
+- Recherche : `etat:complète`, `etat:incomplète`, `etat:"à jour"`.
 - Toucher une ligne ouvre la **fiche** : grille des tomes (vert = possédé, pointillés
   rouges = manquant, orange = à paraître), valeur, coût pour compléter.
 - **Prix unitaire** : remplace le prix moyen pour toute l'édition (utile pour les

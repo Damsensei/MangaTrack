@@ -10,6 +10,9 @@
 - Pile à lire : « lu jusqu'au tome N » par édition, nombre et valeur des tomes non lus.
 - Calendrier des sorties (.ics) sur une adresse secrète révocable.
 - Discord : récapitulatif budget le 1er du mois.
+- États de collection : ★ collection complète (série + databooks, guides, hors-séries,
+  dérivés), ✓ série complète, ↻ à jour, ◌ incomplète ; filtres avec compteurs, badges,
+  bande de couleur ; extras rangés sous leur série principale avec la liste de l'univers.
 
 ## 1.1.0 — 2026-11-27
 

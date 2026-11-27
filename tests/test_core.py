@@ -109,6 +109,32 @@ class SyncAndCatalogTests(DatabaseCase):
         self.assertEqual((suggestions["e-naruto-perfect"]["in_collection"], suggestions["e-naruto-perfect"]["owned_in_series"]), (True, 3))
         self.assertEqual((suggestions["s-boruto"]["in_collection"], suggestions["s-boruto"]["owned_in_series"]), (False, 0))
 
+    def test_universe_extras_for_full_collection(self):
+        self.full_sync()
+        universe = {u["series_id"]: u for u in {e["id"]: e for e in self.payload()["editions"]}["e-naruto"]["universe"]}
+        self.assertEqual(set(universe), {"s-naruto-db", "s-boruto"})
+        self.assertEqual((universe["s-naruto-db"]["kind"], universe["s-naruto-db"]["complete"]), ("Databook", False))
+        self.assertEqual(universe["s-boruto"]["kind"], "Série dérivée")
+        with db.session() as connection:  # databook acheté, Boruto écarté (« Pas intéressé »)
+            connection.execute("INSERT INTO possessions VALUES('v-ndb', '2026-01-01')")
+            connection.execute("INSERT INTO dismissed VALUES('suggestion','s-boruto')")
+        universe = {e["id"]: e for e in self.payload()["editions"]}["e-naruto"]["universe"]
+        self.assertEqual([(u["series_id"], u["complete"]) for u in universe], [("s-naruto-db", True)])
+        with db.session() as connection:  # depuis l'extra, Naruto est la série principale
+            cat = catalog.Catalog(connection)
+            self.assertEqual({u["series_id"]: u["kind"] for u in cat.universe("s-naruto-db")}["s-naruto"], "Série principale")
+            cat.series_titles["tmp"], cat.series_keys["tmp"] = " naruto gaiden ", "naruto gaiden"
+            self.assertEqual({u["series_id"]: u["kind"] for u in cat.universe("tmp")}["s-naruto"], "Série principale")
+
+    def test_extra_kind_from_title(self):
+        self.full_sync()
+        with db.session() as connection:
+            cat = catalog.Catalog(connection)
+            for title, kind in (("One Piece - Hors-série", "Hors-série"), ("Berserk - Official Guide Book", "Guide"),
+                                ("Naruto Fanbook", "Fanbook"), ("Saint Seiya - The Lost Canvas", "Série dérivée")):
+                cat.series["tmp"] = {"title": title, "type_id": "t-manga"}
+                self.assertEqual(cat.extra_kind("tmp"), kind, title)
+
     def test_dismissed_suggestion_disappears(self):
         self.full_sync()
         with db.session() as connection:

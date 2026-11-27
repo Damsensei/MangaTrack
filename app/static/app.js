@@ -4,7 +4,7 @@
 const S = {
   data: null, todos: [], status: null, view: "accueil", tokens: [],
   sort: {}, limits: {}, tables: {}, selected: new Set(),
-  collMode: "series", collFilter: "suivie", expanded: new Set(),
+  collMode: "series", collFilter: "suivie", collState: "tous", expanded: new Set(),
   evo: { grain: "mois", metric: "tomes", hideBulk: false }, journalDays: 15, onlyNew: false,
   shopSearch: { input: "", volume_id: null, data: null, loading: false, pending: false }, suggCats: new Set(["auteur", "univers"]),
   withUpcoming: false, hideAdult: true, polling: null,
@@ -85,13 +85,35 @@ function matches(index, tokens) {
 }
 const filtered = (items) => (S.tokens.length ? items.filter((i) => matches(i._s, S.tokens)) : items);
 
+// État de collection, du point de vue du collectionneur :
+// complète = série finie (terminée, arrêtée, inachevée) et tous les tomes parus possédés ;
+// à jour = série en cours, rien ne manque ; incomplète = au moins un tome paru manquant.
+// Au niveau série, « collection complète » exige aussi tout l'univers : databooks, guides,
+// hors-séries, fanbooks, séries dérivées (séries MangaCollec partageant le nom de la franchise).
+const COLL = {
+  integrale: { cls: "gold", label: "★ Collection complète", rank: -1 },
+  complete: { cls: "good", label: "✓ Série complète", rank: 0 },
+  a_jour: { cls: "info", label: "↻ À jour", rank: 1 },
+  incomplete: { cls: "accent", label: "◌ Incomplète", rank: 2 },
+};
+const collState = (e) => (e.missing > 0 ? "incomplete" : e.status === "en_cours" ? "a_jour" : "complete");
+const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+function collBadge(state, missing, extrasMissing = 0) {
+  let detail = "";
+  if (state === "incomplete") detail = ` · ${plural(missing, "manquant")}`;
+  else if (state === "complete" && extrasMissing) detail = ` · ${plural(extrasMissing, "extra")} à trouver`;
+  return `<span class="badge ${COLL[state].cls}">${COLL[state].label}${detail}</span>`;
+}
+const collSort = (row) => COLL[row.coll].rank * 10000 + (row.missing || 0);
+
 function indexData(data) {
   const editions = Object.fromEntries(data.editions.map((e) => [e.id, e]));
   for (const e of data.editions) {
+    e.coll = collState(e);
     e._s = {
       series: e.series, publisher: e.publisher, authors: e.authors, kinds: e.kinds, type: e.type,
-      status: e.status_label, following: e.following, price: e.unit_price, number: e.owned,
-      text: norm([e.series, e.edition, e.publisher, e.type, e.status_label, e.following, ...e.authors, ...e.kinds].join(" ")),
+      status: e.status_label, following: e.following, price: e.unit_price, number: e.owned, state: COLL[e.coll].label,
+      text: norm([e.series, e.edition, e.publisher, e.type, e.status_label, e.following, COLL[e.coll].label, ...e.authors, ...e.kinds].join(" ")),
     };
   }
   for (const v of data.volumes) {
@@ -150,7 +172,7 @@ function renderTable(container, spec) {
       return `<td data-label="${esc(c.label)}" class="${cls}">${html}</td>`;
     }).join("");
     const check = selectable ? `<td class="select-cell"><input type="checkbox" data-id="${esc(key)}" ${S.selected.has(key) ? "checked" : ""} aria-label="Sélectionner"></td>` : "";
-    return `<tr data-id="${esc(key)}" class="${spec.onRow ? "clickable" : ""}">${check}${cells}</tr>`;
+    return `<tr data-id="${esc(key)}" class="${spec.onRow ? "clickable" : ""} ${spec.rowClass ? spec.rowClass(row) : ""}">${check}${cells}</tr>`;
   }).join("");
   container.innerHTML = rows.length
     ? `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
@@ -280,7 +302,10 @@ function openEdition(id) {
     <div class="dialog-head">${cover(e.cover, "")}
       <div><h2>${esc(e.series)}</h2>
         <p class="muted">${esc(e.edition)} · ${esc(e.publisher)} · ${esc(e.type)}<br>${esc(e.authors.join(", "))}</p>
-        <p><span class="badge">${esc(e.status_label)}</span> <span class="badge ${e.complete ? "good" : "accent"}">${e.owned}/${e.released} possédés</span>
+        <p>${(() => {
+          const s = seriesRows(S.data.editions.filter((x) => x.series_id === e.series_id))[0];
+          return s ? collBadge(s.coll, s.missing, s.extras_missing) : collBadge(e.coll, e.missing);
+        })()} <span class="badge">${esc(e.status_label)}</span> <span class="badge">${e.owned}/${e.released} possédés</span>
            ${e.upcoming ? `<span class="badge warn">${e.upcoming} à paraître</span>` : ""}</p></div>
       <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
     <div class="progress"><span data-w="${e.completion}"></span></div>
@@ -307,7 +332,9 @@ function openEdition(id) {
       ${missing.length ? `<button class="btn primary" data-add-missing>＋ ${missing.length} manquant(s) à la liste</button>` : ""}
       <a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>
     </div>
+    ${universeList(e.universe)}
     ${relatedSection(e)}`);
+  document.querySelectorAll("#dialog .universe [data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
   document.querySelectorAll("[data-vol]").forEach((b) => b.addEventListener("click", () => openVolume(b.dataset.vol)));
   document.querySelectorAll("[data-related-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.relatedEdition)));
   $("#price-form").addEventListener("submit", (ev) => {
@@ -394,13 +421,18 @@ const VIEWS = {};
 
 VIEWS.accueil = (root) => {
   const st = S.data.stats, t = st.totals;
+  const collSeries = foldExtras(seriesRows(S.data.editions.filter((e) => e.following === "suivie")));
+  const collCounts = { total: collSeries.length, integrale: 0, complete: 0, a_jour: 0, incomplete: 0 };
+  collSeries.forEach((s) => collCounts[s.coll]++);
   const upcoming = S.data.volumes.filter((v) => v.state === "a_paraitre" && v.status_label && S.data.editionsById[v.edition_id]?.following === "suivie")
     .sort((a, b) => (a.release_date || "").localeCompare(b.release_date || "")).slice(0, 6);
   root.innerHTML = `
     <div class="tiles">
       <div class="tile hero"><div class="label">Valeur estimée (neuf)</div><div class="value">${eur(t.value_new)}</div><div class="sub">occasion ≈ ${eur(t.value_used)} · ${eur(t.average_price)}/tome</div></div>
       <div class="tile"><div class="label">Tomes</div><div class="value">${fmtN(t.volumes)}</div><div class="sub">${fmtN(t.boxes)} coffret(s) · ≈ ${fmtN(Math.round(t.shelf_cm / 100))} m d'étagère</div></div>
-      <div class="tile"><div class="label">Éditions suivies</div><div class="value">${fmtN(t.editions)}</div><div class="sub">${fmtN(t.series)} séries · ${fmtN(t.complete_editions)} complètes</div></div>
+      <a class="tile tile-link" href="#collection"><div class="label">Séries suivies</div><div class="value">${fmtN(collCounts.total)}</div>
+        <div class="sub coll-sub"><span class="gold-text">★ ${fmtN(collCounts.integrale)} collections complètes</span> · <span class="good">✓ ${fmtN(collCounts.complete)} séries complètes</span> ·
+          <span class="info-text">↻ ${fmtN(collCounts.a_jour)} à jour</span> · <span class="accent">◌ ${fmtN(collCounts.incomplete)} incomplètes</span></div></a>
       <div class="tile"><div class="label">Complétion</div><div class="value">${t.completion} %</div><div class="sub">${fmtN(t.missing)} manquants · ${eur(t.missing_cost)}</div></div>
       <div class="tile"><div class="label">À paraître</div><div class="value">${fmtN(t.upcoming)}</div><div class="sub">budget ${eur(t.upcoming_cost)}</div></div>
       <div class="tile"><div class="label">Rythme</div><div class="value">${String(t.pace_12m).replace(".", ",")}</div><div class="sub">tomes/mois sur 12 mois${t.best_month?.[0] ? ` · record ${monthFr(t.best_month[0])} (${t.best_month[1]})` : ""}</div></div>
@@ -563,6 +595,7 @@ const editionColumns = [
   { key: "edition", label: "Édition", noshow: true },
   { key: "publisher", label: "Éditeur" },
   { key: "type", label: "Type" },
+  { key: "coll", label: "Collection", value: collSort, render: (e) => collBadge(e.coll, e.missing), exportValue: (e) => COLL[e.coll].label.slice(2) },
   { key: "status_label", label: "Statut", render: (e) => `<span class="badge">${esc(e.status_label)}</span>` },
   { key: "owned", label: "Possédés", num: true, render: (e) => `${e.owned}/${e.released}${e.upcoming ? ` <span class="muted">+${e.upcoming}</span>` : ""}`, exportValue: (e) => e.owned },
   { key: "completion", label: "Complétion", num: true, render: (e) => `<div class="progress" title="${e.completion} %"><span data-w="${e.completion}"></span></div>`, exportValue: (e) => e.completion },
@@ -611,13 +644,39 @@ function seriesRows(editions) {
   return [...groups.values()].map((g) => ({
     ...g, publisher: [...g.publishers].join(", "), status_label: [...g.statuses].join(", "),
     completion: g.released ? Math.round((100 * g.owned) / g.released) : 0, count: g.editions.length,
-  }));
+  })).map((g) => {
+    // Une série est incomplète si une de ses éditions l'est, complète si toutes le sont ;
+    // « collection complète » si en plus tous les extras de l'univers sont possédés.
+    const universe = g.editions[0].universe || [];
+    const extrasMissing = universe.filter((u) => !u.complete);
+    let coll = g.editions.some((e) => e.coll === "incomplete") ? "incomplete"
+      : g.editions.every((e) => e.coll === "complete") ? "complete" : "a_jour";
+    if (coll === "complete" && !extrasMissing.length) coll = "integrale";
+    return { ...g, coll, universe, extras_missing: extrasMissing.length };
+  });
 }
+
+// Range les extras (databook, hors-série, guide…) sous leur série principale quand celle-ci
+// est affichée : une seule ligne par univers ; l'extra reste visible dans la ligne dépliée.
+function foldExtras(rows) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const top = [];
+  for (const r of rows) {
+    const parent = (r.universe || []).find((u) => u.kind === "Série principale" && u.series_id !== r.id && byId.has(u.series_id));
+    if (parent) (byId.get(parent.series_id).extra_rows ||= []).push(r);
+    else top.push(r);
+  }
+  return top;
+}
+const withExtras = (rows) => rows.flatMap((r) => [r, ...(r.extra_rows || [])]);
 
 const seriesColumns = [
   { key: "cover", label: "", cover: true, nosort: true, noexport: true, render: (s) => cover(s.cover) },
   { key: "series", label: "Série", primary: true, render: (s) =>
-      `<span class="chevron" aria-hidden="true">${S.expanded.has(s.id) ? "▾" : "▸"}</span> ${esc(s.series)}${s.count > 1 ? ` <span class="badge">${s.count} éditions</span>` : ""}` },
+      `<span class="chevron" aria-hidden="true">${S.expanded.has(s.id) ? "▾" : "▸"}</span> ${esc(s.series)}${s.count > 1 ? ` <span class="badge">${s.count} éditions</span>` : ""}${
+        s.extra_rows?.length ? ` <span class="badge gold">+${plural(s.extra_rows.length, "extra")}</span>` : ""}` },
+  { key: "coll", label: "Collection", value: (s) => collSort(s) + s.extras_missing, render: (s) => collBadge(s.coll, s.missing, s.extras_missing),
+    exportValue: (s) => COLL[s.coll].label.slice(2) + (s.coll === "complete" && s.extras_missing ? ` (${plural(s.extras_missing, "extra")} à trouver)` : "") },
   { key: "publisher", label: "Éditeur" },
   { key: "status_label", label: "Statut", render: (s) => [...s.statuses].map((x) => `<span class="badge">${esc(x)}</span>`).join(" ") },
   { key: "owned", label: "Possédés", num: true, render: (s) => `${s.owned}/${s.released}${s.upcoming ? ` <span class="muted">+${s.upcoming}</span>` : ""}`, exportValue: (s) => s.owned },
@@ -629,11 +688,25 @@ const seriesColumns = [
   { key: "authors", label: "Auteurs", noshow: true, exportValue: (s) => s.authors.join(", ") },
 ];
 
+// Extras de l'univers : possédés (ouvre la fiche) ou à trouver (page MangaCollec).
+function universeList(universe) {
+  if (!universe?.length) return "";
+  const done = universe.filter((u) => u.complete).length;
+  return `<div class="universe"><span class="muted">Univers · ${done}/${universe.length} extras :</span>
+    ${universe.map((u) => {
+      const target = S.data.editions.find((x) => x.series_id === u.series_id);
+      const label = `${u.complete ? "✓" : u.owned ? "◐" : "○"} ${esc(u.title)} <span class="muted">(${esc(u.kind)}${u.owned && !u.complete ? `, ${u.owned} t.` : ""})</span>`;
+      const cls = `extra ${u.complete ? "done" : "todo"}`;
+      return target ? `<button class="${cls}" data-edition="${target.id}">${label}</button>`
+        : `<a class="${cls}" href="${mcLink("series", u.series_id)}" target="_blank" rel="noopener">${label}</a>`;
+    }).join("")}</div>`;
+}
+
 function seriesDetail(s) {
-  return `<div class="sub-list">${s.editions.map((e) => `
+  return `${universeList(s.universe)}<div class="sub-list">${s.editions.map((e) => `
     <button class="sub-item" data-edition="${e.id}">
       ${cover(e.cover)}
-      <span class="sub-text"><strong>${esc(e.edition)}</strong> · ${esc(e.publisher)}<br>
+      <span class="sub-text"><strong>${esc(e.edition)}</strong> · ${esc(e.publisher)} ${collBadge(e.coll, e.missing)}<br>
         <span class="muted">${esc(e.status_label)} · ${esc(e.following)} · ${e.owned}/${e.released}${e.upcoming ? ` (+${e.upcoming} à paraître)` : ""} · ${eur(e.value_new)}</span></span>
       <span class="progress"><span data-w="${e.completion}"></span></span>
     </button>`).join("")}</div>`;
@@ -642,24 +715,39 @@ function seriesDetail(s) {
 VIEWS.collection = (root) => {
   const modes = { series: "Séries", editions: "Éditions", volumes: "Tomes" };
   const filters = { suivie: "Suivies", "abandonnée": "Abandonnées", tous: "Toutes" };
+  const keep = (following) => S.collFilter === "tous" || following === S.collFilter;
+  // Compteurs par état, calculés sur la granularité affichée (séries ou éditions).
+  const base = filtered(S.data.editions.filter((e) => keep(e.following)));
+  const units = S.collMode === "series" ? foldExtras(seriesRows(base)) : base;
+  const counts = { tous: units.length };
+  units.forEach((u) => (counts[u.coll] = (counts[u.coll] || 0) + 1));
+  const states = [["tous", "Toutes", ""],
+    ...(S.collMode === "series" ? [["integrale", COLL.integrale.label, "gold"]] : []),
+    ["complete", S.collMode === "series" ? COLL.complete.label : "✓ Complète", "good"],
+    ["a_jour", COLL.a_jour.label, "info"], ["incomplete", COLL.incomplete.label, "accent"]];
+  if (S.collMode !== "series" && S.collState === "integrale") S.collState = "complete";
   root.innerHTML = `
     <div class="toolbar">
       <div class="chips">${Object.entries(modes).map(([k, l]) => `<button class="chip" data-mode="${k}" aria-pressed="${S.collMode === k}">${l}</button>`).join("")}</div>
       <div class="chips">${Object.entries(filters).map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.collFilter === k}">${l}</button>`).join("")}</div>
       ${tableActions("collection")}
     </div>
+    <div class="chips coll-chips">${states.map(([k, l, cls]) => `<button class="chip coll-chip ${cls}" data-coll="${k}" aria-pressed="${S.collState === k}">${l} <strong>${fmtN(counts[k] || 0)}</strong></button>`).join("")}</div>
     <p class="muted" id="coll-summary"></p>
     <div id="coll-table"></div>`;
   root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { S.collMode = b.dataset.mode; render(); }));
   root.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { S.collFilter = b.dataset.filter; render(); }));
+  root.querySelectorAll("[data-coll]").forEach((b) => b.addEventListener("click", () => { S.collState = b.dataset.coll; render(); }));
   bindTableActions(root);
-  const keep = (following) => S.collFilter === "tous" || following === S.collFilter;
+  const stateOk = (coll) => S.collState === "tous" || coll === S.collState;
+  const rowClass = (row) => `coll-${row.coll}`;
   if (S.collMode === "series") {
-    const rows = seriesRows(filtered(S.data.editions.filter((e) => keep(e.following))));
-    $("#coll-summary").textContent = `${fmtN(rows.length)} séries · ${fmtN(rows.reduce((a, s) => a + s.owned, 0))} tomes · ${eur(rows.reduce((a, s) => a + s.value_new, 0))} — toucher une série pour voir ses éditions`;
+    const rows = units.filter((s) => stateOk(s.coll));
+    const all = withExtras(rows);
+    $("#coll-summary").textContent = `${fmtN(rows.length)} séries (${fmtN(all.length - rows.length)} extras rangés dedans) · ${fmtN(all.reduce((a, s) => a + s.owned, 0))} tomes · ${eur(all.reduce((a, s) => a + s.value_new, 0))} — toucher une série pour voir ses éditions et son univers`;
     const spec = {
       id: "collection", title: "Collection — séries", rows, columns: visible(seriesColumns),
-      defaultSort: { key: "series", dir: 1 },
+      defaultSort: { key: "series", dir: 1 }, rowClass,
       onRow: (id) => { S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); renderTable($("#coll-table"), spec); },
       after: (c) => {
         const byId = Object.fromEntries(rows.map((s) => [s.id, s]));
@@ -675,15 +763,18 @@ VIEWS.collection = (root) => {
     renderTable($("#coll-table"), spec);
     S.tables.collection.columns = withHidden(seriesColumns);
   } else if (S.collMode === "editions") {
-    const rows = filtered(S.data.editions.filter((e) => keep(e.following)));
+    const rows = units.filter((e) => stateOk(e.coll));
     $("#coll-summary").textContent = `${fmtN(rows.length)} éditions · ${fmtN(rows.reduce((a, e) => a + e.owned, 0))} tomes · ${eur(rows.reduce((a, e) => a + e.value_new, 0))}`;
     renderTable($("#coll-table"), {
       id: "collection", title: "Collection — éditions", rows, columns: visible(editionColumns),
-      onRow: openEdition, defaultSort: { key: "series", dir: 1 },
+      onRow: openEdition, defaultSort: { key: "series", dir: 1 }, rowClass,
     });
     S.tables.collection.columns = withHidden(editionColumns);
   } else {
-    const rows = filtered(S.data.volumes.filter((v) => v.state === "possede" && keep(S.data.editionsById[v.edition_id]?.following)));
+    const rows = filtered(S.data.volumes.filter((v) => {
+      const e = S.data.editionsById[v.edition_id];
+      return v.state === "possede" && e && keep(e.following) && stateOk(e.coll);
+    }));
     $("#coll-summary").textContent = `${fmtN(rows.length)} tomes · ${eur(rows.reduce((a, v) => a + v.price_new, 0))}`;
     renderTable($("#coll-table"), {
       id: "collection", title: "Collection — tomes", rows, columns: visible(volumeColumns), onRow: openVolume,

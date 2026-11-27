@@ -189,6 +189,37 @@ td input[type="checkbox"], th input[type="checkbox"] { width: 20px; height: 20px
   .sub-item .progress { width: 60px; }
 }
 
+/* ---- état de collection : collection complète / série complète / à jour / incomplète ---- */
+:root { --info: #2f6db3; --gold: #9a6b00; }
+@media (prefers-color-scheme: dark) { :root { --info: #7fb0ec; --gold: #f0c24b; } }
+.badge.info { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); }
+.badge.gold { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
+.gold-text { color: var(--gold); } .info-text { color: var(--info); }
+.chip.coll-chip[aria-pressed="true"].gold { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); border-color: var(--gold); }
+tbody tr.coll-integrale > td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
+.tile-link { text-decoration: none; color: inherit; display: block; }
+.tile-link:hover { border-color: var(--accent); }
+.coll-sub { line-height: 1.6; }
+.universe { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .25rem 0 .6rem; font-size: .82rem; }
+.extra { font: inherit; text-decoration: none; border-radius: 999px; padding: .2rem .6rem; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.extra.done { border-color: color-mix(in srgb, var(--good) 50%, transparent); }
+.extra.todo { border-style: dashed; }
+.extra:hover { border-color: var(--accent); }
+.coll-chips { margin: -.25rem 0 .6rem; }
+.chip.coll-chip[aria-pressed="true"].good { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); border-color: var(--good); }
+.chip.coll-chip[aria-pressed="true"].info { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); border-color: var(--info); }
+tbody tr.coll-complete > td:first-child { box-shadow: inset 4px 0 0 var(--good); }
+tbody tr.coll-a_jour > td:first-child { box-shadow: inset 4px 0 0 var(--info); }
+tbody tr.coll-incomplete > td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+@media (max-width: 700px) {
+  tbody tr.coll-integrale, tbody tr.coll-complete, tbody tr.coll-a_jour, tbody tr.coll-incomplete { border-left-width: 5px; }
+  tbody tr.coll-integrale { border-left-color: var(--gold); }
+  tbody tr.coll-complete { border-left-color: var(--good); }
+  tbody tr.coll-a_jour { border-left-color: var(--info); }
+  tbody tr.coll-incomplete { border-left-color: var(--accent); }
+  tbody tr[class*="coll-"] > td:first-child { box-shadow: none; }
+}
+
 /* ---- séries dépliables, mangas liés, journal ---- */
 .card.wide { grid-column: 1 / -1; }
 .mt-s { margin-top: .35rem; }
