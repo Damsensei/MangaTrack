@@ -58,6 +58,7 @@ Le détail (certificat, Discord, e-mail, Ansible/Semaphore, sauvegarde) est dans
 - [Architecture](docs/architecture.md) — modules, modèle de données, synchronisation
 - [Sources et limites](docs/sources-et-limites.md) — d'où viennent les données, valorisation, boutiques
 - [Journal des versions](CHANGELOG.md)
+- [Prompt produit](docs/PROMPT-PRODUIT.md) — vision, règles d'ergonomie, demandes et reste à faire (document vivant)
 
 ## Développement
 

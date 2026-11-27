@@ -7,10 +7,20 @@ droite) ; sur ordinateur, en haut. La
 pastille en haut à droite indique la dernière synchronisation (ou sa progression).
 Sur téléphone, « Ajouter à l'écran d'accueil » installe l'application en plein écran.
 
+## Structure des pages
+
+Chaque page : **en-tête** (titre, résumé chiffré, actions Excel / E-mail à droite) →
+**recherche** → **Filtres** (panneau repliable, ouvert par défaut sur ordinateur) →
+contenu. Les filtres en listes (Éditeur, Genre, Type, Parution, Auteur, Suivi…) ne
+proposent que des valeurs présentes, avec leur nombre ; les filtres actifs apparaissent
+en puces « ✕ » au-dessus du contenu, « Tout effacer » les retire. Ils restent appliqués
+en passant de Collection à Manquants ou Sorties.
+
 ## Recherche
 
 La barre de recherche filtre l'écran courant (Collection, Manquants, Sorties, Idées,
-À faire). Tous les termes doivent correspondre ; les accents et la casse sont ignorés.
+Budget). Tous les termes doivent correspondre ; les accents et la casse sont ignorés.
+La syntaxe ci-dessous reste disponible pour aller plus vite (bouton « ? »).
 
 | Syntaxe | Effet | Exemple |
 | --- | --- | --- |
@@ -50,8 +60,12 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
 ## Collection
 
 - **Séries / Éditions / Tomes** : bascule la granularité. En mode **Séries** (par défaut),
-  une ligne regroupe toutes les éditions d'une série ; la toucher la déplie pour afficher
-  chaque édition (statut, suivi, possédés, valeur), qui ouvre sa fiche.
+  une ligne regroupe toutes les éditions d'une série et ses extras.
+- **Fiche série** (toucher une série, ou « ← Série et univers » depuis une édition) :
+  possédés / manquants / à paraître / valeur, puis chaque **édition en grille de tomes**
+  (plein = possédé, pointillé rouge = manquant, pointillé orange = à paraître ; toucher un
+  tome ouvre ses prix), puis l'**univers** : chaque extra ou dérivé possédé avec sa propre
+  grille, et la liste « À trouver » (liens MangaCollec). « ＋ manquants à la liste » en bas.
 - **Suivies / Abandonnées / Toutes** filtre selon le suivi MangaCollec (« abandonnée » =
   édition que vous ne suivez plus).
 - **État de collection** (filtres avec compteurs, badge et bande de couleur sur chaque ligne) :
@@ -85,8 +99,15 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
 
 ## Manquants
 
-Tomes parus non possédés des éditions suivies (« Inclure les tomes à paraître » pour
-élargir). **⚠ épuisement** signale un tome d'une édition en arrêt de commercialisation :
+Tomes parus non possédés des éditions suivies (« Inclure les tomes à paraître » dans les
+Filtres pour élargir).
+
+- **Par série** (par défaut) : une carte par édition avec la grille complète (ce que vous
+  avez et ce qui manque), « Manquent : t. 6–13 », le nombre et le coût, et les actions
+  « Tous à la liste », « Prix du t.N », « Fiche série ». Tri : les plus proches d'être
+  complètes, coût, risque d'épuisement d'abord, alphabétique.
+- **Liste** : un tome par ligne, sélection multiple, relevé de prix par lot.
+- L'export Excel donne toujours la liste des tomes, dans l'ordre affiché. **⚠ épuisement** signale un tome d'une édition en arrêt de commercialisation :
 son stock ne sera pas renouvelé. Cocher des lignes puis :
 
 - **Ajouter à la liste** : crée les éléments dans À faire (sans doublon) ;

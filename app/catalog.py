@@ -7,6 +7,9 @@ from collections import Counter, defaultdict
 
 from . import db, timeutil
 
+# Éditeur pas encore lu (page série non synchronisée) : libellé explicite plutôt que « ? ».
+UNKNOWN_PUBLISHER = "Éditeur inconnu"
+
 STATUS_LABELS = {
     "terminee": "Terminée",
     "en_cours": "En cours",
@@ -232,7 +235,7 @@ class Catalog:
             "series_id": edition["series_id"],
             **meta,
             "edition": edition.get("title") or "Édition simple",
-            "publisher": self.publishers.get(edition["publisher_id"], "?"),
+            "publisher": self.publishers.get(edition["publisher_id"], UNKNOWN_PUBLISHER),
             "status": status,
             "status_label": STATUS_LABELS[status],
             "following": "suivie" if following else ("abandonnée" if following is False else "non suivie"),
@@ -313,7 +316,7 @@ class Catalog:
         volumes = self.volumes_by_edition.get(main["id"], [])
         return {
             **self.series_meta(series_id),
-            "publisher": self.publishers.get(main["publisher_id"], "?"),
+            "publisher": self.publishers.get(main["publisher_id"], UNKNOWN_PUBLISHER),
             "edition": main.get("title") or "Édition simple",
             "edition_id": main["id"],
             "status_label": STATUS_LABELS[edition_status(main)],
@@ -365,7 +368,7 @@ class Catalog:
             parent = edition.get("parent_edition_id") in self.collection_editions
             found[edition["id"]] = {
                 "id": edition["id"], "category": "liee" if parent else "edition", **meta,
-                "publisher": self.publishers.get(edition["publisher_id"], "?"),
+                "publisher": self.publishers.get(edition["publisher_id"], UNKNOWN_PUBLISHER),
                 "edition": edition.get("title") or "Édition simple", "edition_id": edition["id"],
                 "status_label": STATUS_LABELS[edition_status(edition)],
                 "total": edition["volumes_count"] or len(volumes),

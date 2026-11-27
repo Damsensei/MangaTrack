@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 1.3.0 — 2026-11-28
+
+- Structure de page commune : en-tête (titre, résumé, actions), recherche intégrée à la page,
+  panneau **Filtres** en listes déroulantes (éditeur, genre, type, parution, auteur, suivi)
+  avec compteurs et filtres actifs retirables.
+- **Fiche série** au clic : éditions en grilles de tomes, univers (extras et dérivés avec
+  leurs grilles), extras à trouver.
+- **Manquants groupés par série** (par défaut) avec grille, coût, épuisement et tri ; vue liste conservée.
+- Accueil allégé : répartitions et classements regroupés dans deux cartes à sélecteur.
+- « Éditeur inconnu » au lieu de « ? ».
+- `docs/PROMPT-PRODUIT.md` : prompt produit évolutif.
+
 ## 1.2.0 — 2026-11-28
 
 - Onglet « Budget » : budget mensuel, dépenses réelles (date d'achat), commandé, sorties du

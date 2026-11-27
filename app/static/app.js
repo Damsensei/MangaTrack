@@ -4,9 +4,11 @@
 const S = {
   data: null, todos: [], status: null, view: "accueil", tokens: [],
   sort: {}, limits: {}, tables: {}, selected: new Set(),
-  collMode: "series", collFilter: "suivie", collState: "tous", expanded: new Set(),
+  collMode: "series", collFilter: "suivie", collState: "tous",
   evo: { grain: "mois", metric: "tomes", hideBulk: false }, journalDays: 15, onlyNew: false,
-  shopSearch: { input: "", volume_id: null, data: null, loading: false, pending: false }, suggCats: new Set(["auteur", "univers"]),
+  shopSearch: { input: "", volume_id: null, data: null, loading: false, pending: false },
+  facets: {}, filtersOpen: window.matchMedia("(min-width: 861px)").matches,
+  missMode: "groupe", missSort: "peu", home: { rep: "publisher", rank: "top" }, suggCats: new Set(["auteur", "univers"]),
   withUpcoming: false, hideAdult: true, polling: null,
 };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -85,6 +87,67 @@ function matches(index, tokens) {
 }
 const filtered = (items) => (S.tokens.length ? items.filter((i) => matches(i._s, S.tokens)) : items);
 
+// ---------------------------------------------------------------- briques d'interface communes
+// Chaque page : en-tête (titre, résumé, actions) · recherche + filtres · contenu.
+function pageHead(title, subtitle = "", actions = "") {
+  return `<header class="page-head"><div><h1>${title}</h1>${subtitle ? `<p class="muted">${subtitle}</p>` : ""}</div>
+    ${actions ? `<div class="page-actions">${actions}</div>` : ""}</header>`;
+}
+const exportButtons = (id) => `<button class="btn small" data-export="${id}">⤓ Excel</button><button class="btn small" data-mail="${id}">✉ E-mail</button>`;
+const segmented = (name, options, current) => `<div class="segmented" role="group">${options.map(([k, l]) =>
+  `<button type="button" data-${name}="${k}" aria-pressed="${current === k}">${l}</button>`).join("")}</div>`;
+
+// Filtres « listes » : mêmes critères que la syntaxe editeur:/genre:/… sans rien taper.
+const FACETS = [
+  { key: "publisher", label: "Éditeur", get: (x) => x._s.publisher },
+  { key: "kinds", label: "Genre", get: (x) => x._s.kinds },
+  { key: "type", label: "Type", get: (x) => x._s.type },
+  { key: "status", label: "Parution", get: (x) => x._s.status },
+  { key: "authors", label: "Auteur", get: (x) => x._s.authors },
+];
+const facetHas = (f, x, value) => { const v = f.get(x); return Array.isArray(v) ? v.includes(value) : v === value; };
+const facetMatch = (x, except) => Object.entries(S.facets).every(([k, v]) => k === except || facetHas(FACETS.find((f) => f.key === k), x, v));
+
+/* items : éléments déjà filtrés par la recherche (pas par les listes) ; les compteurs de
+   chaque liste tiennent compte des autres listes actives. extra : contrôles propres à la page. */
+function facetPanel(items, extra = "") {
+  const selects = FACETS.map((f) => {
+    const counts = new Map();
+    items.filter((x) => facetMatch(x, f.key)).forEach((x) => {
+      const v = f.get(x);
+      (Array.isArray(v) ? v : [v]).forEach((y) => { if (y && !["?", "—", "Éditeur inconnu"].includes(y)) counts.set(y, (counts.get(y) || 0) + 1); });
+    });
+    const options = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr"));
+    if (!options.length && !S.facets[f.key]) return "";
+    return `<label class="facet"><span>${f.label}</span><select data-facet="${f.key}"><option value="">Tous</option>${options.map(([v, n]) =>
+      `<option value="${esc(v)}" ${S.facets[f.key] === v ? "selected" : ""}>${esc(v)} (${n})</option>`).join("")}</select></label>`;
+  }).join("");
+  const active = Object.entries(S.facets);
+  return `<div class="search-slot"></div>
+    <details class="filters" ${S.filtersOpen ? "open" : ""}><summary>Filtres${active.length ? ` <span class="badge accent">${active.length}</span>` : ""}</summary>
+      <div class="facet-grid">${extra}${selects}</div></details>
+    ${active.length ? `<div class="chips active-filters">${active.map(([k, v]) => `<button class="chip active-filter" data-clear-facet="${k}" aria-label="Retirer le filtre">${esc(FACETS.find((f) => f.key === k).label)} : ${esc(v)} ✕</button>`).join("")}
+      <button class="chip" data-clear-facets>Tout effacer</button></div>` : ""}`;
+}
+function bindFacets(root) {
+  root.querySelectorAll("[data-facet]").forEach((s) => s.addEventListener("change", () => {
+    if (s.value) S.facets[s.dataset.facet] = s.value; else delete S.facets[s.dataset.facet];
+    S.limits = {}; render();
+  }));
+  root.querySelectorAll("[data-clear-facet]").forEach((b) => b.addEventListener("click", () => { delete S.facets[b.dataset.clearFacet]; render(); }));
+  $("[data-clear-facets]", root)?.addEventListener("click", () => { S.facets = {}; render(); });
+  $("details.filters", root)?.addEventListener("toggle", (e) => { S.filtersOpen = e.target.open; });
+}
+
+// Grille de tomes d'une édition : possédé (plein), manquant (pointillés rouges), à paraître.
+function volGrid(editionId, compact = true) {
+  const vols = S.data.volumesByEdition[editionId] || [];
+  if (!vols.length) return '<p class="muted">Tomes non connus (synchronisation complète nécessaire).</p>';
+  return `<div class="vol-grid${compact ? " compact" : ""}">${vols.map((v) =>
+    `<button class="vol ${v.state}" data-vol="${v.id}" title="Tome ${v.number ?? "?"} — ${STATE_LABEL[v.state]} — ${dfr(v.release_date)}">${v.number ?? "?"}</button>`).join("")}</div>`;
+}
+const legend = () => `<div class="legend"><span class="vol possede">1</span> possédé <span class="vol manquant">2</span> manquant <span class="vol a_paraitre">3</span> à paraître</div>`;
+
 // État de collection, du point de vue du collectionneur :
 // complète = série finie (terminée, arrêtée, inachevée) et tous les tomes parus possédés ;
 // à jour = série en cours, rien ne manque ; incomplète = au moins un tome paru manquant.
@@ -134,6 +197,9 @@ function indexData(data) {
     };
   }
   data.editionsById = editions;
+  data.volumesByEdition = {};
+  for (const v of data.volumes) (data.volumesByEdition[v.edition_id] ||= []).push(v);
+  Object.values(data.volumesByEdition).forEach((list) => list.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)));
   data.volumesById = Object.fromEntries(data.volumes.map((v) => [v.id, v]));
 }
 function indexTodos() {
@@ -254,11 +320,6 @@ function mailDialog(id) {
   });
 }
 
-function tableActions(id, extra = "") {
-  return `${extra}<span class="spacer"></span>
-    <button class="btn small" data-export="${id}">⤓ Excel</button>
-    <button class="btn small" data-mail="${id}">✉ E-mail</button>`;
-}
 function bindTableActions(root) {
   root.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => guarded(b, () => exportTable(b.dataset.export))));
   root.querySelectorAll("[data-mail]").forEach((b) => b.addEventListener("click", () => guarded(b, () => mailDialog(b.dataset.mail))));
@@ -329,6 +390,7 @@ function openEdition(id) {
       ${e.read_upto != null ? '<button class="btn small ghost" type="button" data-read-clear>Ne pas suivre</button>' : ""}
     </form>
     <div class="toolbar">
+      <button class="btn ghost" data-open-series="${e.series_id}">← Série et univers</button>
       ${missing.length ? `<button class="btn primary" data-add-missing>＋ ${missing.length} manquant(s) à la liste</button>` : ""}
       <a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>
     </div>
@@ -349,6 +411,7 @@ function openEdition(id) {
     await reload(); openEdition(id);
   }));
   $("[data-add-missing]")?.addEventListener("click", (ev) => guarded(ev.target, () => addVolumesToTodo(missing.map((v) => v.id))));
+  $("[data-open-series]").addEventListener("click", () => openSeries(e.series_id));
   const saveReading = (target, upto) => guarded(target, async () => {
     await send(`/api/editions/${id}/reading`, "PUT", { read_upto: upto });
     await reload(); openEdition(id); toast("Lecture enregistrée.");
@@ -363,6 +426,49 @@ function openEdition(id) {
     saveReading(ev.target, owned.length ? Math.max(...owned) : 0);
   });
   $("[data-read-clear]")?.addEventListener("click", (ev) => saveReading(ev.target, null));
+}
+
+/* Fiche série : tout ce qu'on possède et ce qui manque, d'un coup d'œil —
+   éditions (grilles de tomes), puis l'univers (extras et séries liées) avec leurs grilles. */
+function openSeries(seriesId) {
+  const eds = S.data.editions.filter((e) => e.series_id === seriesId);
+  if (!eds.length) return;
+  const s = seriesRows(eds)[0];
+  const members = (s.universe || []).map((u) => ({ u, eds: S.data.editions.filter((x) => x.series_id === u.series_id) }));
+  const ownedMembers = members.filter((m) => m.eds.length), toFind = members.filter((m) => !m.eds.length);
+  const editionBlock = (e, title = e.edition) => `<div class="ed-block">
+      <div class="ed-head"><strong>${esc(title)}</strong>
+        <span class="muted">${esc(e.publisher)} · ${esc(e.status_label)}${e.following !== "suivie" ? ` · ${esc(e.following)}` : ""}</span>
+        ${collBadge(e.coll, e.missing)}<span class="spacer"></span>
+        <button class="btn small ghost" data-edition="${e.id}">Fiche ›</button></div>
+      ${volGrid(e.id)}</div>`;
+  openDialog(`
+    <div class="dialog-head">${cover(s.cover, "")}
+      <div><h2>${esc(s.series)}</h2>
+        <p class="muted">${esc(s.authors.join(", "))}${s.kinds.length ? `<br>${esc(s.kinds.join(" · "))}` : ""}</p>
+        <p>${collBadge(s.coll, s.missing, s.extras_missing)}</p></div>
+      <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
+    <div class="mini-stats">
+      <span><strong>${s.owned}</strong>/${s.released} possédés</span>
+      <span><strong>${s.missing}</strong> manquant${s.missing > 1 ? "s" : ""}${s.missing ? ` · ${eur(s.missing_cost)}` : ""}</span>
+      <span><strong>${s.upcoming}</strong> à paraître</span>
+      <span>Valeur <strong>${eur(s.value_new)}</strong></span></div>
+    ${legend()}
+    <h3>${plural(s.editions.length, "édition")}</h3>
+    ${s.editions.map((e) => editionBlock(e)).join("")}
+    ${members.length ? `<h3 class="mt">Univers · ${members.filter((m) => m.u.complete).length}/${members.length} complets</h3>
+      ${ownedMembers.map((m) => m.eds.map((e) => editionBlock(e, `${m.u.title}${e.edition !== "Édition simple" ? ` — ${e.edition}` : ""}`)
+        .replace('<span class="spacer"></span>', `<span class="badge">${esc(m.u.kind)}</span><span class="spacer"></span>`)).join("")).join("")}
+      ${toFind.length ? `<div class="to-find"><span class="muted">À trouver :</span>
+        ${toFind.map((m) => `<a class="extra todo" href="${mcLink("series", m.u.series_id)}" target="_blank" rel="noopener">○ ${esc(m.u.title)} <span class="muted">(${esc(m.u.kind)})</span></a>`).join("")}</div>` : ""}` : ""}
+    <div class="toolbar mt">
+      ${s.missing ? `<button class="btn primary" data-series-missing>＋ ${plural(s.missing, "manquant")} à la liste</button>` : ""}
+      <a class="btn" href="${mcLink("series", seriesId)}" target="_blank" rel="noopener">MangaCollec ↗</a></div>`);
+  const body = $("#dialog-body");
+  body.querySelectorAll("[data-vol]").forEach((b) => b.addEventListener("click", () => openVolume(b.dataset.vol)));
+  body.querySelectorAll("[data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
+  $("[data-series-missing]", body)?.addEventListener("click", (e) => guarded(e.target, () =>
+    addVolumesToTodo(S.data.volumes.filter((v) => v.state === "manquant" && s.editions.some((x) => x.id === v.edition_id)).map((v) => v.id))));
 }
 
 const volumeLabel = (v) => `${v.series}${v.edition !== "Édition simple" ? ` (${v.edition})` : ""} — tome ${v.number ?? "?"}`;
@@ -427,6 +533,7 @@ VIEWS.accueil = (root) => {
   const upcoming = S.data.volumes.filter((v) => v.state === "a_paraitre" && v.status_label && S.data.editionsById[v.edition_id]?.following === "suivie")
     .sort((a, b) => (a.release_date || "").localeCompare(b.release_date || "")).slice(0, 6);
   root.innerHTML = `
+    ${pageHead("Tableau de bord", `Collection de ${esc(S.status?.user || "")} · synchronisée le ${dfr(S.data.last_sync)}`)}
     <div class="tiles">
       <div class="tile hero"><div class="label">Valeur estimée (neuf)</div><div class="value">${eur(t.value_new)}</div><div class="sub">occasion ≈ ${eur(t.value_used)} · ${eur(t.average_price)}/tome</div></div>
       <div class="tile"><div class="label">Tomes</div><div class="value">${fmtN(t.volumes)}</div><div class="sub">${fmtN(t.boxes)} coffret(s) · ≈ ${fmtN(Math.round(t.shelf_cm / 100))} m d'étagère</div></div>
@@ -443,41 +550,53 @@ VIEWS.accueil = (root) => {
     </div>
     <div class="grid two">
       <section class="card wide" id="evolution"></section>
-      <section class="card wide" id="journal"></section>
       <section class="card"><h3>Prochaines sorties suivies</h3>${upcoming.length ? upcoming.map((v) => `
         <div class="release" data-vol="${v.id}"><div class="day">${new Date(v.release_date + "T00:00:00").getDate()}<small>${new Date(v.release_date + "T00:00:00").toLocaleDateString("fr-FR", { month: "short" })}</small></div>
         ${cover(v.image)}<div><strong>${esc(v.series)}</strong> t.${v.number}<br><span class="muted">${esc(v.publisher)}</span></div><span class="num">${eur(v.price_new)}</span></div>`).join("") : '<p class="empty">Aucune sortie annoncée.</p>'}
         <p><a href="#sorties">Tout le planning →</a></p></section>
-      <section class="card"><h3>Éditeurs (tomes)</h3><div id="c-pub"></div></section>
-      <section class="card"><h3>Valeur par éditeur</h3><div id="c-pubval"></div></section>
-      <section class="card"><h3>Genres</h3><div id="c-kind"></div></section>
-      <section class="card"><h3>Types</h3><div id="c-type"></div></section>
-      <section class="card"><h3>Auteurs les plus présents</h3><div id="c-author"></div></section>
-      <section class="card"><h3>Statut des éditions suivies</h3><div id="c-status"></div></section>
-      <section class="card"><h3>Plus grosses séries</h3><div id="c-top"></div></section>
-      <section class="card"><h3>Séries les plus valorisées</h3><div id="c-topval"></div></section>
-      <section class="card"><h3>Presque complètes (tomes manquants)</h3><div id="c-close"></div></section>
-      <section class="card"><h3>Tomes possédés par année de parution</h3><div id="c-years"></div></section>
-      <section class="card"><h3>Les plus populaires sur MangaCollec</h3><div id="c-pop"></div></section>
-      <section class="card"><h3>Les plus confidentielles</h3><div id="c-rare"></div></section>
+      <section class="card" id="home-rep"></section>
+      <section class="card" id="home-rank"></section>
+      <section class="card wide" id="journal"></section>
     </div>`;
-  const vols = (v) => `${fmtN(v)} tome${v > 1 ? "s" : ""}`;
   renderEvolution($("#evolution"));
   renderJournal($("#journal"));
-  Charts.hbars($("#c-pub"), st.by_publisher, { fmt: vols, extra: (r) => eur(r.value) });
-  Charts.hbars($("#c-pubval"), [...st.by_publisher].map((r) => ({ ...r, count: r.value })).sort((a, b) => b.count - a.count), { fmt: eur });
-  Charts.hbars($("#c-kind"), st.by_kind, { fmt: vols });
-  Charts.hbars($("#c-type"), st.by_type, { fmt: vols, extra: (r) => eur(r.value) });
-  Charts.hbars($("#c-author"), st.by_author, { fmt: vols });
-  Charts.hbars($("#c-status"), st.by_status, { fmt: (v) => `${v} édition(s)` });
-  Charts.hbars($("#c-top"), st.top_series, { fmt: vols, limit: 10 });
-  Charts.hbars($("#c-topval"), st.top_value, { fmt: eur, limit: 10 });
-  Charts.hbars($("#c-close"), st.closest_to_complete, { fmt: (v) => `${v} manquant(s)`, limit: 10 });
-  Charts.columns($("#c-years"), st.release_years, { fmt: vols });
-  Charts.hbars($("#c-pop"), st.most_popular, { fmt: (v) => `${fmtN(v)} suivis`, limit: 10 });
-  Charts.hbars($("#c-rare"), st.least_popular, { fmt: (v) => `${fmtN(v)} suivis`, limit: 10 });
-  root.querySelectorAll("[data-vol]").forEach((el) => el.addEventListener("click", () => openVolume(el.dataset.vol)));
+  renderHomeCharts();
+  root.querySelectorAll("[data-vol]").forEach((el) => el.addEventListener("click", () =>
+    openSeries(S.data.editionsById[S.data.volumesById[el.dataset.vol].edition_id].series_id)));
 };
+
+// Deux cartes à sélecteur au lieu de douze graphiques : une question à la fois.
+function renderHomeCharts() {
+  const st = S.data.stats;
+  const vols = (v) => `${fmtN(v)} tome${v > 1 ? "s" : ""}`;
+  const REP = {
+    publisher: ["Éditeurs (tomes)", () => Charts.hbars($("#rep-chart"), st.by_publisher, { fmt: vols, extra: (r) => eur(r.value) })],
+    publisher_value: ["Éditeurs (valeur)", () => Charts.hbars($("#rep-chart"), [...st.by_publisher].map((r) => ({ ...r, count: r.value })).sort((a, b) => b.count - a.count), { fmt: eur })],
+    kind: ["Genres", () => Charts.hbars($("#rep-chart"), st.by_kind, { fmt: vols })],
+    type: ["Types", () => Charts.hbars($("#rep-chart"), st.by_type, { fmt: vols, extra: (r) => eur(r.value) })],
+    author: ["Auteurs", () => Charts.hbars($("#rep-chart"), st.by_author, { fmt: vols })],
+    status: ["Statut de parution", () => Charts.hbars($("#rep-chart"), st.by_status, { fmt: (v) => `${v} édition(s)` })],
+    years: ["Année de parution", () => Charts.columns($("#rep-chart"), st.release_years, { fmt: vols })],
+  };
+  const RANK = {
+    top: ["Plus grosses séries", st.top_series, vols],
+    value: ["Plus valorisées", st.top_value, eur],
+    close: ["Presque complètes", st.closest_to_complete, (v) => plural(v, "manquant")],
+    popular: ["Plus populaires (MangaCollec)", st.most_popular, (v) => `${fmtN(v)} suivis`],
+    rare: ["Plus confidentielles", st.least_popular, (v) => `${fmtN(v)} suivis`],
+  };
+  const card = (id, title, options, current, attr) => {
+    $(id).innerHTML = `<div class="card-head"><h3>${title}</h3><select ${attr} aria-label="${title}">${Object.entries(options).map(([k, v]) =>
+      `<option value="${k}" ${current === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></div><div id="${attr.replace("data-", "")}-chart"></div>`;
+  };
+  card("#home-rep", "Répartition", REP, S.home.rep, "data-rep");
+  card("#home-rank", "Classements", RANK, S.home.rank, "data-rank");
+  REP[S.home.rep][1]();
+  const [, items, fmt] = RANK[S.home.rank];
+  Charts.hbars($("#rank-chart"), items, { fmt, limit: 10 });
+  $("[data-rep]").addEventListener("change", (e) => { S.home.rep = e.target.value; renderHomeCharts(); });
+  $("[data-rank]").addEventListener("change", (e) => { S.home.rank = e.target.value; renderHomeCharts(); });
+}
 
 // ---------------------------------------------------------------- évolution des achats
 // Date d'ajout = date d'ajout du tome sur MangaCollec (pas forcément la date d'achat).
@@ -673,7 +792,7 @@ const withExtras = (rows) => rows.flatMap((r) => [r, ...(r.extra_rows || [])]);
 const seriesColumns = [
   { key: "cover", label: "", cover: true, nosort: true, noexport: true, render: (s) => cover(s.cover) },
   { key: "series", label: "Série", primary: true, render: (s) =>
-      `<span class="chevron" aria-hidden="true">${S.expanded.has(s.id) ? "▾" : "▸"}</span> ${esc(s.series)}${s.count > 1 ? ` <span class="badge">${s.count} éditions</span>` : ""}${
+      `${esc(s.series)}${s.count > 1 ? ` <span class="badge">${s.count} éditions</span>` : ""}${
         s.extra_rows?.length ? ` <span class="badge gold">+${plural(s.extra_rows.length, "extra")}</span>` : ""}` },
   { key: "coll", label: "Collection", value: (s) => collSort(s) + s.extras_missing, render: (s) => collBadge(s.coll, s.missing, s.extras_missing),
     exportValue: (s) => COLL[s.coll].label.slice(2) + (s.coll === "complete" && s.extras_missing ? ` (${plural(s.extras_missing, "extra")} à trouver)` : "") },
@@ -702,22 +821,15 @@ function universeList(universe) {
     }).join("")}</div>`;
 }
 
-function seriesDetail(s) {
-  return `${universeList(s.universe)}<div class="sub-list">${s.editions.map((e) => `
-    <button class="sub-item" data-edition="${e.id}">
-      ${cover(e.cover)}
-      <span class="sub-text"><strong>${esc(e.edition)}</strong> · ${esc(e.publisher)} ${collBadge(e.coll, e.missing)}<br>
-        <span class="muted">${esc(e.status_label)} · ${esc(e.following)} · ${e.owned}/${e.released}${e.upcoming ? ` (+${e.upcoming} à paraître)` : ""} · ${eur(e.value_new)}</span></span>
-      <span class="progress"><span data-w="${e.completion}"></span></span>
-    </button>`).join("")}</div>`;
-}
+const followSelect = () => `<label class="facet"><span>Suivi MangaCollec</span><select data-follow>
+  ${[["suivie", "Éditions suivies"], ["abandonnée", "Abandonnées"], ["tous", "Toutes"]].map(([k, l]) => `<option value="${k}" ${S.collFilter === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+const bindFollow = (root) => $("[data-follow]", root)?.addEventListener("change", (e) => { S.collFilter = e.target.value; render(); });
 
 VIEWS.collection = (root) => {
-  const modes = { series: "Séries", editions: "Éditions", volumes: "Tomes" };
-  const filters = { suivie: "Suivies", "abandonnée": "Abandonnées", tous: "Toutes" };
   const keep = (following) => S.collFilter === "tous" || following === S.collFilter;
-  // Compteurs par état, calculés sur la granularité affichée (séries ou éditions).
-  const base = filtered(S.data.editions.filter((e) => keep(e.following)));
+  // Recherche puis listes ; compteurs par état sur la granularité affichée (séries ou éditions).
+  const searched = filtered(S.data.editions.filter((e) => keep(e.following)));
+  const base = searched.filter((e) => facetMatch(e));
   const units = S.collMode === "series" ? foldExtras(seriesRows(base)) : base;
   const counts = { tous: units.length };
   units.forEach((u) => (counts[u.coll] = (counts[u.coll] || 0) + 1));
@@ -727,40 +839,27 @@ VIEWS.collection = (root) => {
     ["a_jour", COLL.a_jour.label, "info"], ["incomplete", COLL.incomplete.label, "accent"]];
   if (S.collMode !== "series" && S.collState === "integrale") S.collState = "complete";
   root.innerHTML = `
-    <div class="toolbar">
-      <div class="chips">${Object.entries(modes).map(([k, l]) => `<button class="chip" data-mode="${k}" aria-pressed="${S.collMode === k}">${l}</button>`).join("")}</div>
-      <div class="chips">${Object.entries(filters).map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.collFilter === k}">${l}</button>`).join("")}</div>
-      ${tableActions("collection")}
-    </div>
+    ${pageHead("Collection", "Ce que vous possédez, série par série.", exportButtons("collection"))}
+    <div class="view-controls">${segmented("mode", [["series", "Séries"], ["editions", "Éditions"], ["volumes", "Tomes"]], S.collMode)}</div>
+    ${facetPanel(searched, followSelect())}
     <div class="chips coll-chips">${states.map(([k, l, cls]) => `<button class="chip coll-chip ${cls}" data-coll="${k}" aria-pressed="${S.collState === k}">${l} <strong>${fmtN(counts[k] || 0)}</strong></button>`).join("")}</div>
     <p class="muted" id="coll-summary"></p>
     <div id="coll-table"></div>`;
   root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { S.collMode = b.dataset.mode; render(); }));
-  root.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { S.collFilter = b.dataset.filter; render(); }));
   root.querySelectorAll("[data-coll]").forEach((b) => b.addEventListener("click", () => { S.collState = b.dataset.coll; render(); }));
+  bindFacets(root);
+  bindFollow(root);
   bindTableActions(root);
   const stateOk = (coll) => S.collState === "tous" || coll === S.collState;
   const rowClass = (row) => `coll-${row.coll}`;
   if (S.collMode === "series") {
     const rows = units.filter((s) => stateOk(s.coll));
     const all = withExtras(rows);
-    $("#coll-summary").textContent = `${fmtN(rows.length)} séries (${fmtN(all.length - rows.length)} extras rangés dedans) · ${fmtN(all.reduce((a, s) => a + s.owned, 0))} tomes · ${eur(all.reduce((a, s) => a + s.value_new, 0))} — toucher une série pour voir ses éditions et son univers`;
-    const spec = {
+    $("#coll-summary").textContent = `${fmtN(rows.length)} séries (+${fmtN(all.length - rows.length)} extras rangés dedans) · ${fmtN(all.reduce((a, s) => a + s.owned, 0))} tomes · ${eur(all.reduce((a, s) => a + s.value_new, 0))} — toucher une série pour sa fiche complète`;
+    renderTable($("#coll-table"), {
       id: "collection", title: "Collection — séries", rows, columns: visible(seriesColumns),
-      defaultSort: { key: "series", dir: 1 }, rowClass,
-      onRow: (id) => { S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); renderTable($("#coll-table"), spec); },
-      after: (c) => {
-        const byId = Object.fromEntries(rows.map((s) => [s.id, s]));
-        c.querySelectorAll("tbody tr[data-id]").forEach((tr) => {
-          if (!S.expanded.has(tr.dataset.id) || !byId[tr.dataset.id]) return;
-          tr.classList.add("open");
-          tr.insertAdjacentHTML("afterend", `<tr class="sub"><td colspan="${spec.columns.length}">${seriesDetail(byId[tr.dataset.id])}</td></tr>`);
-        });
-        Charts.applyWidths(c);
-        c.querySelectorAll("[data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
-      },
-    };
-    renderTable($("#coll-table"), spec);
+      defaultSort: { key: "series", dir: 1 }, rowClass, onRow: openSeries,
+    });
     S.tables.collection.columns = withHidden(seriesColumns);
   } else if (S.collMode === "editions") {
     const rows = units.filter((e) => stateOk(e.coll));
@@ -774,7 +873,7 @@ VIEWS.collection = (root) => {
     const rows = filtered(S.data.volumes.filter((v) => {
       const e = S.data.editionsById[v.edition_id];
       return v.state === "possede" && e && keep(e.following) && stateOk(e.coll);
-    }));
+    })).filter((v) => facetMatch(v));
     $("#coll-summary").textContent = `${fmtN(rows.length)} tomes · ${eur(rows.reduce((a, v) => a + v.price_new, 0))}`;
     renderTable($("#coll-table"), {
       id: "collection", title: "Collection — tomes", rows, columns: visible(volumeColumns), onRow: openVolume,
@@ -784,31 +883,91 @@ VIEWS.collection = (root) => {
   }
 };
 
+const MISS_SORTS = {
+  peu: ["Les plus proches d'être complètes", (a, b) => a.list.length - b.list.length],
+  cout: ["Coût décroissant", (a, b) => b.cost - a.cost],
+  epuisement: ["Risque d'épuisement d'abord", (a, b) => (b.e.status === "arret") - (a.e.status === "arret") || a.list.length - b.list.length],
+  alpha: ["Ordre alphabétique", (a, b) => a.e.series.localeCompare(b.e.series, "fr")],
+};
+
+function missingGroups(rows) {
+  const groups = new Map();
+  rows.forEach((v) => {
+    const g = groups.get(v.edition_id) || { e: S.data.editionsById[v.edition_id], list: [], cost: 0 };
+    g.list.push(v); g.cost += v.price_new;
+    groups.set(v.edition_id, g);
+  });
+  return [...groups.values()].filter((g) => g.e).sort(MISS_SORTS[S.missSort][1]);
+}
+
+function renderMissingGroups(el, rows) {
+  const groups = missingGroups(rows);
+  el.innerHTML = groups.length ? `${legend()}<div class="miss-groups">${groups.slice(0, S.limits.miss || 40).map((g) => {
+    const e = g.e, numbers = g.list.map((v) => v.number);
+    return `<article class="card miss-group coll-${e.coll}">
+      <div class="mg-head">${cover(e.cover)}
+        <div class="mg-title"><button class="linklike" data-series="${e.series_id}"><strong>${esc(e.series)}</strong></button>
+          ${e.edition !== "Édition simple" ? `<span class="muted">· ${esc(e.edition)}</span>` : ""}<br>
+          <span class="muted">${esc(e.publisher)} · ${esc(e.status_label)} · ${e.owned}/${e.released} possédés</span>
+          ${e.status === "arret" ? ' <span class="badge warn">⚠ épuisement</span>' : ""}</div>
+        <div class="mg-cost"><strong>${plural(g.list.length, "tome")}</strong><br>${eur(g.cost)}</div></div>
+      <p class="mg-numbers">Manquent : <strong>t. ${esc(ranges(numbers))}</strong></p>
+      ${volGrid(e.id)}
+      <div class="mg-actions">
+        <button class="btn small primary" data-group-add="${e.id}">＋ ${g.list.length > 1 ? "Tous à la liste" : "À la liste"}</button>
+        <button class="btn small" data-group-compare="${g.list[0].id}">⌕ Prix du t.${g.list[0].number ?? "?"}</button>
+        <button class="btn small ghost" data-series="${e.series_id}">Fiche série ›</button></div>
+    </article>`;
+  }).join("")}</div>
+    ${groups.length > (S.limits.miss || 40) ? '<div class="more"><button class="btn" data-more-miss>Afficher plus</button></div>' : ""}`
+    : '<p class="empty">Aucun tome manquant dans les éditions suivies. 🎉</p>';
+  el.querySelectorAll("[data-vol]").forEach((b) => b.addEventListener("click", () => openVolume(b.dataset.vol)));
+  el.querySelectorAll("[data-series]").forEach((b) => b.addEventListener("click", () => openSeries(b.dataset.series)));
+  el.querySelectorAll("[data-group-add]").forEach((b) => b.addEventListener("click", () => guarded(b, () =>
+    addVolumesToTodo(rows.filter((v) => v.edition_id === b.dataset.groupAdd).map((v) => v.id)))));
+  el.querySelectorAll("[data-group-compare]").forEach((b) => b.addEventListener("click", () => {
+    const v = S.data.volumesById[b.dataset.groupCompare];
+    Object.assign(S.shopSearch, { input: volumeLabel(v), volume_id: v.id, data: null, pending: true });
+    location.hash = "boutiques";
+  }));
+  $("[data-more-miss]", el)?.addEventListener("click", () => { S.limits.miss = (S.limits.miss || 40) + 40; renderMissingGroups(el, rows); });
+}
+
 VIEWS.manquants = (root) => {
   const followed = (v) => S.data.editionsById[v.edition_id]?.following === "suivie";
-  const rows = filtered(S.data.volumes.filter((v) => (v.state === "manquant" || (S.withUpcoming && v.state === "a_paraitre")) && followed(v)));
+  const searched = filtered(S.data.volumes.filter((v) => (v.state === "manquant" || (S.withUpcoming && v.state === "a_paraitre")) && followed(v)));
+  const rows = searched.filter((v) => facetMatch(v));
   const cost = rows.reduce((a, v) => a + v.price_new, 0);
   const editions = new Set(rows.map((v) => v.edition_id)).size;
+  const extra = `<label class="facet"><span>Tri des séries</span><select data-miss-sort ${S.missMode === "liste" ? "disabled" : ""}>
+      ${Object.entries(MISS_SORTS).map(([k, [l]]) => `<option value="${k}" ${S.missSort === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="facet check"><input type="checkbox" data-upcoming ${S.withUpcoming ? "checked" : ""}> Inclure les tomes à paraître</label>`;
   root.innerHTML = `
-    <div class="tiles">
-      <div class="tile hero"><div class="label">Tomes manquants</div><div class="value">${fmtN(rows.length)}</div><div class="sub">${editions} édition(s)</div></div>
-      <div class="tile"><div class="label">Budget neuf</div><div class="value">${eur(cost)}</div></div>
-      <div class="tile"><div class="label">Budget occasion ≈</div><div class="value">${eur(rows.reduce((a, v) => a + v.price_used, 0))}</div></div>
-    </div>
-    <div class="toolbar">
-      <button class="chip" data-upcoming aria-pressed="${S.withUpcoming}">Inclure les tomes à paraître</button>
-      <button class="btn small primary" data-add disabled>＋ Ajouter à la liste</button>
-      <button class="btn small" data-prices disabled>⟳ Relever les prix (≤ 15)</button>
-      ${tableActions("manquants")}
-    </div>
+    ${pageHead("Manquants", `${fmtN(rows.length)} tomes dans ${plural(editions, "édition")} · ${eur(cost)} neuf · ≈ ${eur(rows.reduce((a, v) => a + v.price_used, 0))} occasion`, exportButtons("manquants"))}
+    <div class="view-controls">${segmented("missmode", [["groupe", "Par série"], ["liste", "Liste"]], S.missMode)}
+      ${S.missMode === "liste" ? `<button class="btn small primary" data-add disabled>＋ Ajouter à la liste</button>
+        <button class="btn small" data-prices disabled>⟳ Relever les prix (≤ 15)</button>` : ""}</div>
+    ${facetPanel(searched, extra)}
     <div id="miss-table"></div>`;
+  bindFacets(root);
+  bindTableActions(root);
+  root.querySelectorAll("[data-missmode]").forEach((b) => b.addEventListener("click", () => { S.missMode = b.dataset.missmode; render(); }));
+  $("[data-miss-sort]").addEventListener("change", (e) => { S.missSort = e.target.value; render(); });
+  $("[data-upcoming]").addEventListener("change", (e) => { S.withUpcoming = e.target.checked; render(); });
+  // Export : toujours la liste des tomes, quel que soit l'affichage.
+  const columns = visible(volumeColumns).filter((c) => c.key !== "acquired_at");
+  if (S.missMode === "groupe") {
+    const ordered = missingGroups(rows).flatMap((g) => g.list);
+    S.tables.manquants = { title: "Tomes manquants", columns, rows: ordered };
+    renderMissingGroups($("#miss-table"), rows);
+    return;
+  }
   const update = () => {
     const n = [...S.selected].filter((id) => S.data.volumesById[id]).length;
     $("[data-add]").disabled = !n;
     $("[data-prices]").disabled = !n || n > 15;
     $("[data-add]").textContent = n ? `＋ Ajouter ${n} à la liste` : "＋ Ajouter à la liste";
   };
-  $("[data-upcoming]").addEventListener("click", () => { S.withUpcoming = !S.withUpcoming; render(); });
   $("[data-add]").addEventListener("click", (e) => guarded(e.target, async () => {
     await addVolumesToTodo([...S.selected].filter((id) => S.data.volumesById[id]));
     S.selected.clear(); render();
@@ -818,9 +977,8 @@ VIEWS.manquants = (root) => {
     await send("/api/prices/check", "POST", { volume_ids: [...S.selected].filter((id) => S.data.volumesById[id]) });
     await reload(); toast("Prix mis à jour.");
   }));
-  bindTableActions(root);
   renderTable($("#miss-table"), {
-    id: "manquants", title: "Tomes manquants", rows, columns: visible(volumeColumns).filter((c) => c.key !== "acquired_at"),
+    id: "manquants", title: "Tomes manquants", rows, columns,
     selectable: true, onSelect: update, onRow: openVolume, defaultSort: { key: "series", dir: 1 },
     empty: "Aucun tome manquant dans les éditions suivies. 🎉",
   });
@@ -829,21 +987,25 @@ VIEWS.manquants = (root) => {
 
 VIEWS.sorties = (root) => {
   const horizon = new Date(Date.now() + S.data.settings.upcoming_days * 864e5).toISOString().slice(0, 10);
-  const rows = filtered(S.data.volumes.filter((v) => v.state === "a_paraitre" && S.data.editionsById[v.edition_id]?.following === "suivie" && v.release_date && v.release_date <= horizon))
-    .sort((a, b) => a.release_date.localeCompare(b.release_date));
+  const searched = filtered(S.data.volumes.filter((v) => v.state === "a_paraitre" && S.data.editionsById[v.edition_id]?.following === "suivie" && v.release_date && v.release_date <= horizon));
+  const rows = searched.filter((v) => facetMatch(v)).sort((a, b) => a.release_date.localeCompare(b.release_date));
   const months = {};
   rows.forEach((v) => (months[v.release_date.slice(0, 7)] ||= []).push(v));
   root.innerHTML = `
-    <div class="toolbar"><span class="muted">${fmtN(rows.length)} sorties sur ${S.data.settings.upcoming_days} jours · ${eur(rows.reduce((a, v) => a + v.price_new, 0))}</span>
-      <button class="btn small" data-digest ${S.status?.discord ? "" : "disabled title='Webhook Discord non configuré'"}>Envoyer sur Discord</button>
-      ${tableActions("sorties")}</div>
+    ${pageHead("Sorties", `${fmtN(rows.length)} tomes de vos éditions suivies sur ${S.data.settings.upcoming_days} jours · ${eur(rows.reduce((a, v) => a + v.price_new, 0))}`,
+      `<button class="btn small" data-digest ${S.status?.discord ? "" : "disabled title='Webhook Discord non configuré'"}>Discord</button>${exportButtons("sorties")}`)}
+    ${facetPanel(searched)}
     ${Object.entries(months).map(([m, list]) => `<section class="card month"><h3>${new Date(m + "-01T00:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })} · ${eur(list.reduce((a, v) => a + v.price_new, 0))}</h3>
       ${list.map((v) => `<div class="release"><div class="day">${new Date(v.release_date + "T00:00:00").getDate()}<small>${new Date(v.release_date + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short" })}</small></div>
         ${cover(v.image)}<div><a href="#" data-vol="${v.id}"><strong>${esc(v.series)}</strong> t.${v.number}</a><br><span class="muted">${esc(v.edition !== "Édition simple" ? v.edition + " · " : "")}${esc(v.publisher)} · ${eur(v.price_new)}</span></div>
         <button class="btn small" data-todo="${v.id}" ${S.todos.some((t) => t.kind === "volume" && t.ref_id === v.id) ? "disabled" : ""}>＋</button></div>`).join("")}</section>`).join("") || '<p class="empty">Aucune sortie annoncée pour vos éditions suivies.</p>'}`;
   S.tables.sorties = { title: "Prochaines sorties", columns: volumeColumns.filter((c) => !["acquired_at", "state"].includes(c.key)), rows };
   bindTableActions(root);
-  root.querySelectorAll("[data-vol]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); openVolume(a.dataset.vol); }));
+  bindFacets(root);
+  root.querySelectorAll("[data-vol]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    openSeries(S.data.editionsById[S.data.volumesById[a.dataset.vol].edition_id].series_id);
+  }));
   root.querySelectorAll("[data-todo]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => { await addVolumesToTodo([b.dataset.todo]); b.disabled = true; })));
   $("[data-digest]").addEventListener("click", (e) => guarded(e.target, async () => {
     const r = await send("/api/notify/digest", "POST", {});
@@ -857,13 +1019,12 @@ VIEWS.suggestions = (root) => {
   const counts = {};
   S.data.suggestions.forEach((s) => (counts[s.category] = (counts[s.category] || 0) + 1));
   root.innerHTML = `
-    <div class="toolbar">
-      <div class="chips">${Object.entries(CAT_LABEL).map(([k, l]) => `<button class="chip" data-cat="${k}" aria-pressed="${S.suggCats.has(k)}">${l} (${counts[k] || 0})</button>`).join("")}
-        <button class="chip" data-adult aria-pressed="${S.hideAdult}">Masquer adulte</button>
-        <button class="chip" data-onlynew aria-pressed="${S.onlyNew}">Seulement les séries non commencées</button></div>
-      ${tableActions("suggestions")}
-    </div>
-    <p class="muted">Basé sur les auteurs de vos séries (y compris « auteur original ») et les titres d'un même univers. Les rééditions sont dans « Autres éditions ».</p>
+    ${pageHead("Idées", "Séries des mêmes auteurs (y compris « auteur original ») et du même univers. Les rééditions sont dans « Autres éditions ».", exportButtons("suggestions"))}
+    <div class="search-slot"></div>
+    <div class="chips mt-s">${Object.entries(CAT_LABEL).map(([k, l]) => `<button class="chip" data-cat="${k}" aria-pressed="${S.suggCats.has(k)}">${l} (${counts[k] || 0})</button>`).join("")}
+      <button class="chip" data-adult aria-pressed="${S.hideAdult}">Masquer adulte</button>
+      <button class="chip" data-onlynew aria-pressed="${S.onlyNew}">Seulement les séries non commencées</button></div>
+    <p class="muted">${plural(rows.length, "idée")}</p>
     <div class="cards">${rows.slice(0, S.limits.sugg || 60).map((s) => `
       <article class="card sugg">${cover(s.cover, "")}
         <div><div class="title">${esc(s.series)}</div>
@@ -986,6 +1147,7 @@ VIEWS.boutiques = (root) => {
   const best = data ? data.results.flatMap((r) => r.results.filter((x) => x.price != null && x.match !== false).map((x) => ({ ...x, shop: r.name }))) : [];
   const cheapest = best.length ? best.reduce((a, b) => ((b.total || b.price) < (a.total || a.price) ? b : a)) : null;
   root.innerHTML = `
+    ${pageHead("Comparer les prix", "Par ISBN ou « Série tome N » : aperçu des boutiques qui l'autorisent, liens directs pour les autres.")}
     <form id="shop-form" class="shop-form">
       <input id="shop-q" list="shop-suggest" value="${esc(st.input)}" placeholder="Titre, « One Piece tome 112 » ou ISBN" autocomplete="off" enterkeyhint="search">
       <datalist id="shop-suggest">${[...options.keys()].slice(0, 600).map((k) => `<option value="${esc(k)}"></option>`).join("")}</datalist>
@@ -1130,14 +1292,16 @@ VIEWS.todo = (root) => {
   const rows = filtered(S.todos);
   const open = S.todos.filter((t) => t.status === "a_acheter" || t.status === "commande");
   root.innerHTML = `
+    ${pageHead("Budget", "Ce que vous pouvez dépenser ce mois-ci, et dans quel ordre acheter.")}
     <div id="budget"></div>
-    <h2 class="mt">Liste d'achats <span class="muted">· ${fmtN(open.length)} en cours · ${eur(open.reduce((a, t) => a + (t.price || 0), 0))}</span></h2>
+    <div class="section-head mt"><h2>Liste d'achats <span class="muted">· ${fmtN(open.length)} en cours · ${eur(open.reduce((a, t) => a + (t.price || 0), 0))}</span></h2>
+      <div class="page-actions">${exportButtons("todo")}</div></div>
     <p class="muted">Passer un élément à « Acheté » enregistre la date du jour (modifiable) : le prix saisi compte alors dans les dépenses du mois.</p>
+    <div class="search-slot"></div>
     <form id="todo-form" class="toolbar">
       <input name="label" placeholder="Ajouter un élément libre (ex : coffret One Piece)" required maxlength="300">
       <input name="price" type="number" step="0.01" min="0" placeholder="Prix" aria-label="Prix">
       <button class="btn primary" type="submit">Ajouter</button>
-      ${tableActions("todo")}
     </form>
     <div id="todo-table"></div>`;
   bindTableActions(root);
@@ -1210,6 +1374,7 @@ VIEWS.reglages = (root) => {
   const log = status.log || [];
   const account = status.account || {};
   root.innerHTML = `
+    ${pageHead("Réglages", "Compte, synchronisation, alertes, valorisation, boutiques et données.")}
     <div class="grid two">
       <section class="card"><h2>Compte et intégrations</h2>
         <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGACOLLEC_ADMIN_PASSWORD)" : ""}</p>
@@ -1370,14 +1535,26 @@ VIEWS.reglages = (root) => {
 function render() {
   const view = VIEWS[S.view] ? S.view : "accueil";
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
-  document.body.classList.toggle("no-search", ["accueil", "reglages", "boutiques"].includes(view));
   const root = $("#view");
+  // La recherche est mise de côté avant le rendu (innerHTML la détruirait), puis replacée
+  // dans l'emplacement .search-slot de la page, en gardant le focus et le curseur.
+  const wrap = $("#search-wrap"), input = $("#search");
+  const focused = document.activeElement === input, caret = input.selectionStart;
+  document.body.append(wrap);
+  wrap.hidden = true;
   if (!S.data) { root.innerHTML = '<p class="empty">Chargement…</p>'; return; }
   if (!S.data.volumes.length && view !== "reglages") {
     root.innerHTML = `<div class="empty card"><h2>Première synchronisation</h2><p>${S.status?.sync?.running ? "En cours… les données apparaîtront automatiquement." : "Aucune donnée. Lancez une synchronisation depuis Réglages."}</p></div>`;
     return;
   }
   VIEWS[view](root);
+  Charts.applyWidths(root);
+  const slot = $(".search-slot", root);
+  if (slot) {
+    slot.append(wrap);
+    wrap.hidden = false;
+    if (focused) { input.focus(); input.setSelectionRange(caret, caret); }
+  }
 }
 
 async function reload() {
