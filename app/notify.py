@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from datetime import date, timedelta
 
-from . import catalog as catalog_module, config, db, shops, timeutil
+from . import catalog as catalog_module, config, db, runtime, shops, timeutil
 
 log = logging.getLogger("mangacollec_addon.notify")
 COLOR = 0xE4572E
@@ -16,7 +16,7 @@ class NotifyError(Exception):
 
 
 def enabled(connection=None):
-    if not config.DISCORD_WEBHOOK_URL:
+    if not runtime.discord_webhook():
         return False
     if connection is None:
         return True
@@ -24,10 +24,11 @@ def enabled(connection=None):
 
 
 def post(payload, opener=None):
-    if not config.DISCORD_WEBHOOK_URL:
-        raise NotifyError("Webhook Discord non configuré (DISCORD_WEBHOOK_URL_FILE).")
+    webhook = runtime.discord_webhook()
+    if not webhook:
+        raise NotifyError("Webhook Discord non configuré (Réglages → Compte et intégrations).")
     request = urllib.request.Request(
-        config.DISCORD_WEBHOOK_URL, data=json.dumps(payload).encode(), method="POST",
+        webhook, data=json.dumps(payload).encode(), method="POST",
         headers={"Content-Type": "application/json", "User-Agent": config.USER_AGENT})
     try:
         with (opener or urllib.request.urlopen)(request, timeout=15):

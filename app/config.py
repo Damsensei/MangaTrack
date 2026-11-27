@@ -28,7 +28,8 @@ def _float(name, default):
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 DB_PATH = DATA_DIR / "mangacollec-addon.db"
 
-MANGACOLLEC_USER = os.getenv("MANGACOLLEC_USER", "dams93")
+# Vide = saisi dans l'assistant de première installation.
+MANGACOLLEC_USER = os.getenv("MANGACOLLEC_USER", "")
 MANGACOLLEC_BASE = os.getenv("MANGACOLLEC_BASE", "https://www.mangacollec.com").rstrip("/")
 USER_AGENT = os.getenv("HTTP_USER_AGENT", "MangaCollec-Addon/1.0 (usage personnel, synchronisation lente)")
 SYNC_DELAY_SECONDS = _float("SYNC_DELAY_SECONDS", 2.0)

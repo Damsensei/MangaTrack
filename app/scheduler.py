@@ -2,13 +2,15 @@
 import logging
 import threading
 
-from . import config, db, notify, sync, timeutil
+from . import config, db, notify, runtime, sync, timeutil
 
 log = logging.getLogger("mangacollec_addon.scheduler")
 _stop = threading.Event()
 
 
 def tick():
+    if not runtime.mangacollec_user():
+        return  # première installation pas encore terminée
     now = timeutil.now()
     today = now.date().isoformat()
     with db.session() as connection:

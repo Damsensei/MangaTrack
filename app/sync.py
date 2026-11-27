@@ -10,7 +10,7 @@ import logging
 import threading
 from datetime import datetime, timedelta
 
-from . import config, db, mangacollec, timeutil
+from . import config, db, mangacollec, runtime, timeutil
 
 log = logging.getLogger("mangacollec_addon.sync")
 
@@ -147,8 +147,11 @@ def run(mode="complet", client=None, notifier=None):
     try:
         with db.session() as connection:
             initial = db.get_meta(connection, "initial_sync_done") != "1"
-        store = client.collection(config.MANGACOLLEC_USER)
-        collection = mangacollec.parse_collection(store, config.MANGACOLLEC_USER)
+        username = runtime.mangacollec_user()
+        if not username:
+            raise mangacollec.SourceError("Pseudo MangaCollec non configuré (assistant ou Réglages).")
+        store = client.collection(username)
+        collection = mangacollec.parse_collection(store, username)
         with db.session() as connection:
             new_volumes += store_catalog(connection, store)
             store_collection(connection, collection)

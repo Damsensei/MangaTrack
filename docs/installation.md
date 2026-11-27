@@ -26,30 +26,50 @@ port HTTPS **10020**. Toute autre machine Docker convient.
 l'identifiant `mangacollec-addon` (type *project*, cible `docker_media`). La tâche
 Semaphore des projets :
 
-1. crée `/etc/mangacollec-addon` et les secrets manquants (mot de passe admin et clé de
-   session aléatoires, une seule fois ; jamais réécrits ensuite) ;
+1. crée `/etc/mangacollec-addon` (fichiers de secrets facultatifs, vides par défaut :
+   aucun mot de passe n'est généré, c'est l'assistant qui crée le compte) ;
 2. écrit `/opt/apps/mangacollec-addon/settings.env` (réglages non secrets, réécrit à
    chaque déploiement depuis l'inventaire) — il remplace le `.env` du mode manuel ;
 3. copie les sources, construit l'image, lance `docker compose up` ;
 4. redémarre l'application si un secret a changé, vérifie `https://<hôte>:10020/health`
    et affiche l'adresse d'accès dans le log (jamais de secret).
 
-### Secrets dans l'environnement Semaphore (recommandé, avant le premier déploiement)
+### Première installation (assistant)
+
+Au premier déploiement, aucun compte n'existe : la première visite de
+`https://192.168.1.162:10020` ouvre l'assistant **Première installation** (utilisateur,
+mot de passe, pseudo MangaCollec, webhook Discord facultatif). Le compte et la clé de
+session sont enregistrés dans le volume de données ; l'assistant **disparaît
+définitivement** et ne revient pas aux déploiements suivants (le volume est conservé).
+La première synchronisation démarre aussitôt.
+
+Garde-fous : l'assistant n'accepte que les adresses du réseau local (privées), et un seul
+compte peut être créé (le second essai reçoit 409). Faire la première visite juste après
+le déploiement. Le mot de passe, le pseudo et le webhook se modifient ensuite dans
+**Réglages → Compte et intégrations**.
+
+Pour réinstaller de zéro (rare) : supprimer le volume `mangacollec-addon_manga_data`, ce
+qui efface aussi la liste d'achats et les réglages.
+
+### Secrets dans l'environnement Semaphore (facultatif)
+
+Utiles seulement pour imposer une valeur depuis Semaphore ; ils **priment** sur
+l'assistant et les Réglages, et y apparaissent comme « défini par le déploiement ».
 
 | Variable (secret) | Effet |
 | --- | --- |
-| `MANGACOLLEC_ADMIN_PASSWORD` | mot de passe de connexion ; sinon un mot de passe aléatoire est généré dans `/etc/mangacollec-addon/admin_password` |
-| `MANGACOLLEC_DISCORD_WEBHOOK` | URL du webhook Discord ; absent = pas d'alertes |
-| `MANGACOLLEC_SMTP_PASSWORD` | mot de passe SMTP ; absent = pas d'envoi d'e-mail |
+| `MANGACOLLEC_ADMIN_PASSWORD` | mot de passe imposé (l'assistant ne s'affiche pas ; utilisateur `mangacollec_admin_user`) |
+| `MANGACOLLEC_DISCORD_WEBHOOK` | webhook Discord imposé |
+| `MANGACOLLEC_SMTP_PASSWORD` | mot de passe SMTP (seul moyen de le fournir) |
 
-Une valeur définie est réécrite à chaque déploiement : pour changer de mot de passe ou
-de webhook, modifier la variable dans Semaphore puis relancer la tâche.
+Une valeur définie est réécrite à chaque déploiement et l'application redémarre. Retirer
+une variable de Semaphore ne vide pas le fichier déjà écrit sur l'hôte.
 
 ### Réglages par VM (`inventories/host_vars/<VM>.yml`, optionnel)
 
 | Variable | Défaut |
 | --- | --- |
-| `mangacollec_user` | `dams93` |
+| `mangacollec_user` | `dams93` (vide = saisi dans l'assistant) |
 | `mangacollec_https_port` | `10020` |
 | `mangacollec_admin_user` | `admin` |
 | `mangacollec_sync_hour` / `mangacollec_notify_hour` | `4` / `9` |
@@ -78,25 +98,26 @@ vi .env                                  # MANGACOLLEC_USER, SITE_ADDRESS, HTTPS
 # 2. Image
 docker compose build
 
-# 3. Secrets (une seule fois ; refuse d'écraser des secrets existants)
-install -d -m 700 /etc/mangacollec-addon
-docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
-  python init_secrets.py --directory /bootstrap --owner 10001
-
-# 4. Démarrage
+# 3. Démarrage, puis première visite = assistant de première installation
 docker compose up -d
 docker compose ps
 ```
 
-`init_secrets.py` crée `admin_password`, `admin_hash`, `session_secret` et deux fichiers
-optionnels vides, `discord_webhook` et `smtp_password`. Aucune valeur n'est affichée.
+Facultatif, pour imposer un mot de passe sans assistant : `init_secrets.py` crée
+`admin_password`, `admin_hash`, `session_secret` et deux fichiers vides
+(`discord_webhook`, `smtp_password`), sans rien afficher :
+
+```sh
+install -d -m 700 /etc/mangacollec-addon
+docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
+  python init_secrets.py --directory /bootstrap --owner 10001
+```
 
 ## Premier accès
 
-1. Lire le mot de passe dans un terminal privé :
-   `cat /etc/mangacollec-addon/admin_password`
-2. Ouvrir `https://192.168.1.162:10020`, utilisateur `admin` (ou `ADMIN_USER`).
-3. La première synchronisation complète démarre automatiquement (quelques minutes :
+1. Ouvrir `https://192.168.1.162:10020` depuis le réseau local → assistant de première
+   installation (ou page de connexion si un mot de passe a été imposé).
+2. La première synchronisation complète démarre automatiquement (quelques minutes :
    une page par série et par auteur, avec une pause de 2 s entre deux pages). La pastille
    en haut à droite affiche la progression.
 
@@ -113,6 +134,9 @@ Ne jamais exporter la clé privée de cette CA.
 
 ### Changer le mot de passe
 
+Compte créé par l'assistant : **Réglages → Compte et intégrations**. Mot de passe imposé
+par Semaphore : modifier `MANGACOLLEC_ADMIN_PASSWORD` et redéployer. Mode manuel :
+
 ```sh
 docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
   python init_secrets.py --directory /bootstrap --owner 10001 --reset-password
@@ -125,9 +149,9 @@ remplacer aussi `session_secret` par une nouvelle valeur aléatoire.
 ## Alertes Discord
 
 1. Discord → salon → *Modifier le salon* → *Intégrations* → *Webhooks* → *Nouveau webhook* → copier l'URL.
-2. Écrire l'URL dans le fichier secret (sans l'afficher dans un terminal partagé) :
-   `install -m 600 -o 10001 /dev/stdin /etc/mangacollec-addon/discord_webhook` puis coller l'URL et Ctrl+D.
-3. `docker compose restart app`, puis **Réglages → Alertes Discord → Tester**.
+2. La coller dans l'assistant, ou plus tard dans **Réglages → Compte et intégrations**
+   (ou la définir dans Semaphore : `MANGACOLLEC_DISCORD_WEBHOOK`).
+3. **Réglages → Alertes Discord → Tester**.
 
 Envois automatiques, chaque jour à partir de `NOTIFY_HOUR` (9 h par défaut) :
 
@@ -158,8 +182,9 @@ avec `CREATE TABLE IF NOT EXISTS` : les données existantes sont conservées.
 
 ## Sauvegarde et restauration
 
-À sauvegarder ensemble : le volume `mangacollec-addon_manga_data` (liste d'achats, prix
-relevés, réglages, historique des alertes) et `/etc/mangacollec-addon`. Les données
+À sauvegarder ensemble : le volume `mangacollec-addon_manga_data` (compte, clé de
+session, webhook, liste d'achats, prix relevés, réglages, historique des alertes) et
+`/etc/mangacollec-addon`. Les données
 MangaCollec elles-mêmes se reconstruisent par une synchronisation.
 
 ```sh

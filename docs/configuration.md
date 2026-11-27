@@ -4,8 +4,8 @@
 
 | Variable | Défaut | Rôle |
 | --- | --- | --- |
-| `MANGACOLLEC_USER` | *(obligatoire)* | pseudo MangaCollec dont le profil public est lu |
-| `MANGACOLLEC_ADDON_SECRETS_DIR` | *(obligatoire)* | répertoire des secrets monté en lecture seule |
+| `MANGACOLLEC_USER` | vide | pseudo MangaCollec ; vide = saisi dans l'assistant (et modifiable dans Réglages) |
+| `MANGACOLLEC_ADDON_SECRETS_DIR` | `./secrets` | répertoire des secrets facultatifs, monté en lecture seule |
 | `SITE_ADDRESS` | `192.168.1.162` | adresse servie par Caddy (certificat interne) |
 | `HTTPS_PORT` | `10020` | port publié |
 | `BIND_ADDRESS` | `0.0.0.0` | interface d'écoute |
@@ -22,15 +22,19 @@ Variables avancées (lues par l'application, non exposées dans `compose.yml`) :
 `AUTHOR_REFRESH_DAYS` (14), `SESSION_HOURS` (336), `COOKIE_SECURE` (`true`),
 `SCHEDULER_ENABLED` (`true`), `HTTP_USER_AGENT`.
 
-## Secrets (`MANGACOLLEC_ADDON_SECRETS_DIR`)
+## Secrets (`MANGACOLLEC_ADDON_SECRETS_DIR`) — tous facultatifs
 
-| Fichier | Obligatoire | Contenu |
-| --- | --- | --- |
-| `admin_hash` | l'un des deux | hachage scrypt du mot de passe (`sel:empreinte` en base64), prioritaire |
-| `admin_password` | l'un des deux | mot de passe en clair, haché en mémoire au démarrage (mode Ansible) |
-| `session_secret` | oui | clé HMAC des cookies de session |
-| `discord_webhook` | non | URL du webhook Discord ; vide = alertes désactivées |
-| `smtp_password` | non | mot de passe SMTP |
+Sans aucun secret, l'assistant de première installation crée le compte ; la clé de
+session est alors générée et conservée dans la base (volume de données). Un secret
+présent **prime** sur l'assistant et les Réglages.
+
+| Fichier | Contenu |
+| --- | --- |
+| `admin_hash` | hachage scrypt du mot de passe (`sel:empreinte` en base64), prioritaire |
+| `admin_password` | mot de passe en clair, haché en mémoire au démarrage (mode Ansible) |
+| `session_secret` | clé HMAC des cookies de session |
+| `discord_webhook` | URL du webhook Discord (sinon celle saisie dans l'application) |
+| `smtp_password` | mot de passe SMTP |
 
 Propriétaire UID `10001` (utilisateur du conteneur), mode `600`. Chaque `*_FILE` a un
 équivalent en variable directe (`DISCORD_WEBHOOK_URL`, `SMTP_PASSWORD`…) pour un usage

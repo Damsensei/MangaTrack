@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
@@ -119,6 +120,82 @@ class ApiTests(unittest.TestCase):
     def test_notify_without_webhook(self):
         self.login()
         self.assertEqual(self.client.post("/api/notify/test", headers=H).status_code, 400)
+
+
+class SetupTests(unittest.TestCase):
+    """Assistant de première installation : ouvert au réseau local tant qu'aucun compte n'existe."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        config.DATA_DIR = Path(self.tmp.name)
+        config.DB_PATH = config.DATA_DIR / "setup.db"
+        config.ADMIN_HASH = config.ADMIN_PASSWORD = config.SESSION_SECRET = ""
+        config.MANGACOLLEC_USER = config.DISCORD_WEBHOOK_URL = ""
+        config.COOKIE_SECURE = False
+        db.reset_for_tests()
+        self.patch = mock.patch.object(sync, "run_async")  # pas de synchronisation réseau
+        self.run_async = self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        db.reset_for_tests()
+        self.tmp.cleanup()
+
+    def client(self, ip):
+        return TestClient(main.app, client=(ip, 50000))
+
+    def body(self, **changes):
+        return {"username": "dams", "password": "un-long-mot-de-passe", "mangacollec_user": "dams93",
+                "discord_webhook": "https://discord.com/api/webhooks/1/abc", **changes}
+
+    def test_first_visit_redirects_to_setup_then_never_again(self):
+        with self.client("192.168.1.20") as client:
+            self.assertEqual(client.get("/", follow_redirects=False).headers["location"], "/setup")
+            self.assertEqual(client.get("/login", follow_redirects=False).headers["location"], "/setup")
+            self.assertTrue(client.get("/api/setup").json()["needed"])
+            r = client.post("/api/setup", json=self.body(), headers=H)
+            self.assertEqual(r.status_code, 201)
+            self.run_async.assert_called_once()
+            self.assertEqual(client.get("/api/status").json()["user"], "dams93")  # cookie posé par l'assistant
+            self.assertEqual(client.post("/api/setup", json=self.body(username="pirate"), headers=H).status_code, 409)
+            self.assertEqual(client.get("/setup", follow_redirects=False).headers["location"], "/login")
+        # Redémarrage / redéploiement : le compte et la clé de session sont dans le volume.
+        config.SESSION_SECRET = ""
+        db.reset_for_tests()
+        with self.client("192.168.1.20") as client:
+            self.assertFalse(client.get("/api/setup").json()["needed"])
+            r = client.post("/api/login", json={"username": "dams", "password": "un-long-mot-de-passe"}, headers=H)
+            self.assertEqual(r.status_code, 200)
+
+    def test_setup_refused_outside_local_network(self):
+        with self.client("8.8.8.8") as client:
+            self.assertEqual(client.post("/api/setup", json=self.body(), headers=H).status_code, 403)
+            self.assertTrue(client.get("/api/setup").json()["needed"])
+
+    def test_setup_validates_input(self):
+        with self.client("10.0.0.5") as client:
+            self.assertEqual(client.post("/api/setup", json=self.body(password="court"), headers=H).status_code, 422)
+            self.assertEqual(client.post("/api/setup", json=self.body(discord_webhook="https://evil.example/x"), headers=H).status_code, 422)
+            self.assertEqual(client.post("/api/setup", json=self.body(mangacollec_user=""), headers=H).status_code, 422)
+
+    def test_deployment_secret_takes_precedence(self):
+        config.ADMIN_PASSWORD = "secret-de-semaphore"
+        with self.client("192.168.1.20") as client:
+            self.assertFalse(client.get("/api/setup").json()["needed"])
+            r = client.post("/api/login", json={"username": "admin", "password": "secret-de-semaphore"}, headers=H)
+            self.assertEqual(r.status_code, 200)
+        config.ADMIN_PASSWORD = ""
+
+    def test_change_password_after_setup(self):
+        with self.client("192.168.1.20") as client:
+            client.post("/api/setup", json=self.body(), headers=H)
+            self.assertEqual(client.post("/api/account/password", headers=H,
+                                         json={"current": "faux", "new": "nouveau-mot-de-passe"}).status_code, 403)
+            self.assertEqual(client.post("/api/account/password", headers=H,
+                                         json={"current": "un-long-mot-de-passe", "new": "nouveau-mot-de-passe"}).status_code, 200)
+            client.post("/api/logout", headers=H)
+            r = client.post("/api/login", json={"username": "dams", "password": "nouveau-mot-de-passe"}, headers=H)
+            self.assertEqual(r.status_code, 200)
 
 
 if __name__ == "__main__":

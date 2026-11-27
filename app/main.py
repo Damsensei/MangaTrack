@@ -1,4 +1,5 @@
 """MangaCollec Addon : API et interface web."""
+import ipaddress
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -10,23 +11,23 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import auth, catalog, config, db, exports, notify, scheduler, shops, sync, timeutil
+from . import auth, catalog, config, db, exports, notify, runtime, scheduler, shops, sync, timeutil
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
-PUBLIC_ASSETS = {"style.css", "login.js", "icon.svg", "manifest.webmanifest"}
+PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest"}
 PRIVATE_ASSETS = {"app.js", "charts.js"}
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
 
 
 @asynccontextmanager
 async def lifespan(_app):
+    # Sans aucun secret, l'application démarre en mode « première installation ».
     if not config.ADMIN_HASH and config.ADMIN_PASSWORD:
         config.ADMIN_HASH = auth.hash_password(config.ADMIN_PASSWORD)
-    if not config.ADMIN_HASH or not config.SESSION_SECRET:
-        raise RuntimeError("Secrets requis : admin_hash ou admin_password, et session_secret.")
     with db.session():
         pass
+    auth.ensure_session_secret()
     scheduler.start()
     yield
     scheduler.stop()
@@ -76,7 +77,61 @@ def health():
 
 @app.get("/login")
 def login_page():
+    if auth.setup_needed():
+        return RedirectResponse("/setup", status_code=303)
     return FileResponse(STATIC / "login.html")
+
+
+# ---- première installation ----------------------------------------------------------
+def local_client(request: Request):
+    """L'assistant n'est ouvert qu'au réseau local, et seulement tant qu'aucun compte n'existe."""
+    try:
+        address = ipaddress.ip_address(client_ip(request))
+    except ValueError:
+        return False
+    return address.is_private or address.is_loopback
+
+
+@app.get("/setup")
+def setup_page():
+    if not auth.setup_needed():
+        return RedirectResponse("/login", status_code=303)
+    return FileResponse(STATIC / "setup.html")
+
+
+@app.get("/api/setup")
+def setup_state():
+    return {"needed": auth.setup_needed(), "mangacollec_user": runtime.mangacollec_user(),
+            "user_locked": bool(config.MANGACOLLEC_USER), "discord_locked": bool(config.DISCORD_WEBHOOK_URL)}
+
+
+class SetupInput(BaseModel):
+    username: str = Field(min_length=1, max_length=60, pattern=r"^[\w.@-]+$")
+    password: str = Field(min_length=10, max_length=200)
+    mangacollec_user: str = Field(default="", max_length=60, pattern=r"^[\w.-]*$")
+    discord_webhook: str = Field(default="", max_length=300, pattern=r"^(https://(discord|discordapp)\.com/api/webhooks/\S+)?$")
+
+
+@app.post("/api/setup", status_code=201)
+def setup(values: SetupInput, request: Request):
+    if not auth.setup_needed():
+        raise HTTPException(status_code=409, detail="Installation déjà effectuée.")
+    if not local_client(request):
+        raise HTTPException(status_code=403, detail="Première installation possible uniquement depuis le réseau local.")
+    if not (values.mangacollec_user or config.MANGACOLLEC_USER):
+        raise HTTPException(status_code=422, detail="Pseudo MangaCollec requis.")
+    if not auth.create_account(values.username, values.password):
+        raise HTTPException(status_code=409, detail="Installation déjà effectuée.")
+    with db.session() as connection:
+        if values.mangacollec_user:
+            db.set_meta(connection, "mangacollec_user", values.mangacollec_user)
+        if values.discord_webhook:
+            db.set_meta(connection, "discord_webhook", values.discord_webhook)
+    sync.run_async("complet", notifier=notify.notify_new_volumes)
+    response = JSONResponse({"status": "ok"}, status_code=201)
+    response.set_cookie(auth.COOKIE, auth.issue(values.username), max_age=config.SESSION_HOURS * 3600,
+                        httponly=True, secure=config.COOKIE_SECURE, samesite="strict")
+    return response
 
 
 class LoginInput(BaseModel):
@@ -108,6 +163,8 @@ def logout():
 
 @app.get("/")
 def index(request: Request):
+    if auth.setup_needed():
+        return RedirectResponse("/setup", status_code=303)
     if not auth.read(request.cookies.get(auth.COOKIE)):
         return RedirectResponse("/login", status_code=303)
     return FileResponse(STATIC / "index.html")
@@ -133,8 +190,43 @@ def data():
 def status():
     with db.session() as connection:
         log = [dict(r) for r in connection.execute("SELECT * FROM sync_log ORDER BY id DESC LIMIT 10")]
-    return {"sync": sync.state, "log": log, "user": config.MANGACOLLEC_USER,
-            "discord": notify.enabled(), "mail": exports.mail_enabled(), "mail_default_to": config.MAIL_DEFAULT_TO}
+    found = auth.credentials()
+    return {"sync": sync.state, "log": log, "user": runtime.mangacollec_user(),
+            "discord": notify.enabled(), "mail": exports.mail_enabled(), "mail_default_to": config.MAIL_DEFAULT_TO,
+            "account": {"username": found[0] if found else None, "source": found[2] if found else None,
+                        "user_locked": bool(config.MANGACOLLEC_USER), "discord_locked": bool(config.DISCORD_WEBHOOK_URL)}}
+
+
+class PasswordInput(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(min_length=10, max_length=200)
+
+
+@app.post("/api/account/password", dependencies=[Auth])
+def account_password(values: PasswordInput):
+    found = auth.credentials()
+    if found[2] != "assistant":
+        raise HTTPException(status_code=400, detail="Mot de passe géré par un secret de déploiement (MANGACOLLEC_ADMIN_PASSWORD).")
+    if not auth.verify_password(found[0], values.current):
+        raise HTTPException(status_code=403, detail="Mot de passe actuel incorrect.")
+    auth.change_password(values.new)
+    return {"status": "ok"}
+
+
+class IntegrationsInput(BaseModel):
+    mangacollec_user: Optional[str] = Field(default=None, min_length=1, max_length=60, pattern=r"^[\w.-]+$")
+    discord_webhook: Optional[str] = Field(default=None, max_length=300,
+                                           pattern=r"^(https://(discord|discordapp)\.com/api/webhooks/\S+)?$")
+
+
+@app.put("/api/account/integrations", dependencies=[Auth])
+def account_integrations(values: IntegrationsInput):
+    with db.session() as connection:
+        if values.mangacollec_user is not None and not config.MANGACOLLEC_USER:
+            db.set_meta(connection, "mangacollec_user", values.mangacollec_user)
+        if values.discord_webhook is not None and not config.DISCORD_WEBHOOK_URL:
+            db.set_meta(connection, "discord_webhook", values.discord_webhook)
+    return {"status": "ok"}
 
 
 class SyncInput(BaseModel):
@@ -447,7 +539,7 @@ def mail(values: MailInput):
 @app.post("/api/notify/{action}", dependencies=[Auth])
 def notify_action(action: Literal["test", "releases", "digest"]):
     if not notify.enabled():
-        raise HTTPException(status_code=400, detail="Webhook Discord non configuré (DISCORD_WEBHOOK_URL_FILE).")
+        raise HTTPException(status_code=400, detail="Webhook Discord non configuré (Réglages → Compte et intégrations).")
     try:
         if action == "test":
             notify.send_test()

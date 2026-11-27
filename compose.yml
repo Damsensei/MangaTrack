@@ -7,7 +7,8 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       DATA_DIR: /data
-      MANGACOLLEC_USER: ${MANGACOLLEC_USER:?Pseudo MangaCollec requis}
+      # Vide = saisi dans l'assistant de première installation.
+      MANGACOLLEC_USER: ${MANGACOLLEC_USER:-}
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_HASH_FILE: /run/secrets/admin_hash
       ADMIN_PASSWORD_FILE: /run/secrets/admin_password
@@ -25,8 +26,8 @@ services:
       SYNC_DELAY_SECONDS: ${SYNC_DELAY_SECONDS:-2}
     volumes:
       - manga_data:/data
-      # Répertoire privé hors Git, créé par init_secrets.py (fichiers optionnels vides acceptés).
-      - ${MANGACOLLEC_ADDON_SECRETS_DIR:?Configurer le répertoire des secrets}:/run/secrets:ro
+      # Secrets facultatifs (vides ou absents = assistant de première installation).
+      - ${MANGACOLLEC_ADDON_SECRETS_DIR:-./secrets}:/run/secrets:ro
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

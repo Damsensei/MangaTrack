@@ -638,8 +638,22 @@ VIEWS.todo = (root) => {
 VIEWS.reglages = (root) => {
   const st = S.data.settings, status = S.status || {};
   const log = status.log || [];
+  const account = status.account || {};
   root.innerHTML = `
     <div class="grid two">
+      <section class="card"><h2>Compte et intégrations</h2>
+        <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGACOLLEC_ADMIN_PASSWORD)" : ""}</p>
+        ${account.source === "assistant" ? `<form id="password-form" class="form-grid">
+          <label>Mot de passe actuel<input name="current" type="password" autocomplete="current-password" required></label>
+          <label>Nouveau (10 caractères min.)<input name="new" type="password" autocomplete="new-password" minlength="10" required></label>
+          <div><button class="btn" type="submit">Changer le mot de passe</button></div></form>` : ""}
+        <form id="integrations-form" class="form-grid mt">
+          <label>Pseudo MangaCollec<input name="mc" value="${esc(status.user || "")}" ${account.user_locked ? "disabled title='Défini par le déploiement'" : "required"} pattern="[\\w.\\-]+"></label>
+          <label>Webhook Discord<input name="discord" type="url" placeholder="${account.discord_locked ? "Défini par le déploiement" : status.discord ? "Configuré — laisser vide pour conserver" : "https://discord.com/api/webhooks/…"}" ${account.discord_locked ? "disabled" : ""}></label>
+          <div class="toolbar"><button class="btn primary" type="submit">Enregistrer</button>
+            ${status.discord && !account.discord_locked ? '<button class="btn ghost" type="button" data-clear-discord>Retirer le webhook</button>' : ""}</div>
+        </form>
+      </section>
       <section class="card"><h2>Synchronisation MangaCollec</h2>
         <p class="muted">Profil public <strong>${esc(status.user || "")}</strong> · collection : ${dfr(S.data.last_sync)} · complète : ${dfr(S.data.last_full_sync)}</p>
         <div class="toolbar">
@@ -651,7 +665,7 @@ VIEWS.reglages = (root) => {
         <table class="log"><tbody>${log.map((l) => `<tr><td>${dfr(l.started_at)} ${esc((l.started_at || "").slice(11, 16))}</td><td>${esc(l.mode)}</td><td class="${l.status === "ok" ? "good" : l.status === "erreur" ? "bad" : "warn"}">${esc(l.status)}</td><td>${esc(l.detail || "")}</td></tr>`).join("")}</tbody></table>
       </section>
       <section class="card"><h2>Alertes Discord</h2>
-        <p>${status.discord ? '<span class="badge good">Webhook configuré</span>' : '<span class="badge warn">Webhook absent</span> — voir la documentation (DISCORD_WEBHOOK_URL_FILE).'}</p>
+        <p>${status.discord ? '<span class="badge good">Webhook configuré</span>' : '<span class="badge warn">Webhook absent</span> — à renseigner dans « Compte et intégrations ».'}</p>
         <form id="notify-form" class="form-grid">
           <label>Rappels (jours avant la sortie)<input name="days" value="${esc(st.notify_days_before.join(", "))}" placeholder="7, 0"></label>
           <label>Horizon du planning (jours)<input name="upcoming" type="number" min="1" max="730" value="${st.upcoming_days}"></label>
@@ -695,6 +709,29 @@ VIEWS.reglages = (root) => {
         <p class="muted">E-mail : ${status.mail ? '<span class="badge good">SMTP configuré</span>' : '<span class="badge">SMTP non configuré — les boutons « E-mail » téléchargent le fichier</span>'}</p>
       </section>
     </div>`;
+  $("#password-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    guarded(e.submitter, async () => {
+      await send("/api/account/password", "POST", { current: f.get("current"), new: f.get("new") });
+      e.target.reset(); toast("Mot de passe changé.");
+    });
+  });
+  $("#integrations-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const body = {};
+    if (!account.user_locked && f.get("mc")) body.mangacollec_user = f.get("mc").trim();
+    if (!account.discord_locked && f.get("discord")) body.discord_webhook = f.get("discord").trim();
+    guarded(e.submitter, async () => {
+      await send("/api/account/integrations", "PUT", body);
+      await refreshStatus(); render(); toast("Enregistré.");
+    });
+  });
+  $("[data-clear-discord]")?.addEventListener("click", (e) => guarded(e.target, async () => {
+    await send("/api/account/integrations", "PUT", { discord_webhook: "" });
+    await refreshStatus(); render(); toast("Webhook retiré.");
+  }));
   root.querySelectorAll("[data-sync]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
     await send("/api/sync", "POST", { mode: b.dataset.sync }); toast("Synchronisation lancée."); await refreshStatus();
   })));

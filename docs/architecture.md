@@ -1,6 +1,6 @@
 # Architecture
 
-```
+```text
 Navigateur ──HTTPS──► Caddy (proxy, CA interne) ──► app : FastAPI + uvicorn (1 worker)
                                                       ├─ SQLite (/data, volume Docker)
                                                       ├─ planificateur (thread)
@@ -40,7 +40,7 @@ Copie locale du catalogue (écrasée à chaque lecture) :
 `box_possessions`.
 
 Données propres à l'addon (jamais écrasées) :
-`todos`, `prices` (relevés par tome/boutique/condition), `edition_prices` (prix manuels),
+`account` (compte unique de l'assistant), `todos`, `prices` (relevés par tome/boutique/condition), `edition_prices` (prix manuels),
 `dismissed` (idées écartées), `notified` (alertes déjà envoyées), `settings`, `meta`,
 `sync_log` (50 dernières).
 
@@ -75,6 +75,10 @@ ou inline.
 
 ## Sécurité
 
+- Première installation : tant qu'aucun identifiant n'existe (ni secret, ni compte en
+  base), `/` et `/login` redirigent vers `/setup`. `POST /api/setup` n'est accepté que
+  depuis une adresse privée ou locale et crée l'unique compte (`account.id = 1`,
+  `INSERT OR IGNORE` : le premier arrivé l'emporte), puis l'assistant est refusé (409).
 - Cookie `HttpOnly`, `Secure`, `SameSite=Strict` ; toute requête API non GET exige
   l'en-tête `X-Requested-With: fetch`.
 - 5 échecs de connexion en 15 minutes par IP → refus temporaire (429).

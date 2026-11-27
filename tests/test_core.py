@@ -229,6 +229,7 @@ class ExportAndAuthTests(unittest.TestCase):
 
     def test_session_cookie_signature(self):
         config.SESSION_SECRET, config.ADMIN_USER = "s" * 32, "admin"
+        config.ADMIN_HASH = auth.hash_password("x")
         token = auth.issue("admin")
         self.assertEqual(auth.read(token), "admin")
         self.assertIsNone(auth.read(token[:-2] + "AA"))

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16161d">
+  <title>Première installation · MangaCollec Addon</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <img src="/assets/icon.svg" alt="" width="56" height="56">
+    <h1>Première <span class="accent">installation</span></h1>
+    <p class="muted">Créez votre compte. Cette page disparaît définitivement une fois l'installation terminée.</p>
+    <form id="setup-form">
+      <label>Utilisateur <input name="username" autocomplete="username" required value="admin" pattern="[\w.@\-]+"></label>
+      <label>Mot de passe (10 caractères minimum) <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Confirmation <input name="confirm" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Pseudo MangaCollec <input name="mangacollec_user" id="mc-user" placeholder="ex : dams93" pattern="[\w.\-]*"></label>
+      <label>Webhook Discord (facultatif) <input name="discord_webhook" id="discord" type="url" placeholder="https://discord.com/api/webhooks/…"></label>
+      <button class="btn primary" type="submit">Terminer l'installation</button>
+      <p id="setup-error" class="error" role="alert"></p>
+    </form>
+  </main>
+  <script src="/assets/setup.js"></script>
+</body>
+</html>

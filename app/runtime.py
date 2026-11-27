@@ -1,0 +1,16 @@
+"""Valeurs effectives : l'environnement (ou un fichier secret) est prioritaire,
+sinon la valeur saisie dans l'assistant de première installation ou les Réglages."""
+from . import config, db
+
+
+def _meta(key):
+    with db.session() as connection:
+        return db.get_meta(connection, key) or ""
+
+
+def mangacollec_user():
+    return config.MANGACOLLEC_USER or _meta("mangacollec_user")
+
+
+def discord_webhook():
+    return config.DISCORD_WEBHOOK_URL or _meta("discord_webhook")

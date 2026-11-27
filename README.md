@@ -28,21 +28,19 @@ Transverse :
 - **Boutiques** : liens directs (Amazon, FNAC, Bazar du Manga, Leboncoin, Vinted, configurables) et relevé de prix **à la demande**.
 - **Alertes Discord** : rappel J-7 (précommande) et jour J pour les tomes des éditions suivies, annonce des nouveaux tomes.
 - **Interface mobile** (barre d'onglets, tableaux en cartes), installable comme application (manifeste web).
-- **Connexion par mot de passe** (scrypt, cookie signé, limitation des essais), HTTPS par Caddy.
+- **Première installation guidée** puis **connexion par mot de passe** (scrypt, cookie signé,
+  limitation des essais), HTTPS par Caddy. Aucun secret à préparer.
 
 ## Démarrage rapide
 
 ```sh
-cp .env.example .env              # renseigner MANGACOLLEC_USER et SITE_ADDRESS
-docker compose build
-sudo install -d -m 700 /etc/mangacollec-addon
-docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
-  python init_secrets.py --directory /bootstrap --owner 10001
-docker compose up -d
+cp .env.example .env              # facultatif : SITE_ADDRESS, port…
+docker compose up -d --build
 ```
 
-Ouvrir `https://<SITE_ADDRESS>:10020`, utilisateur `admin`, mot de passe dans
-`/etc/mangacollec-addon/admin_password`. La première synchronisation démarre seule.
+Ouvrir `https://<SITE_ADDRESS>:10020` depuis le réseau local : l'assistant **Première
+installation** crée le compte (mot de passe, pseudo MangaCollec, webhook Discord), puis
+disparaît définitivement. La première synchronisation démarre seule.
 
 Le détail (certificat, Discord, e-mail, Ansible/Semaphore, sauvegarde) est dans
 [docs/installation.md](docs/installation.md).
