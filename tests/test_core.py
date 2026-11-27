@@ -223,6 +223,84 @@ class ShopTests(unittest.TestCase):
           "offers":{"@type":"Offer","price":"7.20","availability":"https://schema.org/InStock"}}</script>"""
         self.assertEqual(shops.parse_offers(html), [(7.2, True)])
 
+    def test_parse_product_page(self):
+        page = """<script type="application/ld+json">{"@type":"Product","name":"one piece tome 1 - &#224; l'aube",
+          "image":"https://img.example/op1.jpg","offers":{"@type":"https://schema.org/Offer","url":"https://shop.example/op1",
+          "price":"7.20","priceCurrency":"EUR","availability":"https://schema.org/InStock"}}</script>"""
+        result = shops.parse_products(page, "https://shop.example/redirect")
+        self.assertEqual(len(result), 1)
+        self.assertEqual((result[0]["title"], result[0]["price"], result[0]["in_stock"], result[0]["url"]),
+                         ("one piece tome 1 - à l'aube", 7.2, 1, "https://shop.example/op1"))
+
+    def test_parse_vinted_cards(self):
+        page = ('<img src="https://images1.vinted.net/t/a.webp?s=1" alt="One Piece Tome 01, état: Bon état, 1.00 €, 1.75 €" '
+                'class="web_ui__Image__content" data-testid="product-item-id-10995663612--image--img"/>'
+                '<img src="https://images1.vinted.net/t/b.webp" alt="One Piece tome 2, marque: Glénat, état: Très bon état, 3,50 €, 4,38 €" '
+                'data-testid="product-item-id-42--image--img"/>')
+        result = shops.parse_vinted(page)
+        self.assertEqual([(r["title"], r["condition"], r["price"], r["total"]) for r in result],
+                         [("One Piece Tome 01", "Bon état", 1.0, 1.75), ("One Piece tome 2", "Très bon état", 3.5, 4.38)])
+        self.assertEqual(result[0]["url"], "https://www.vinted.fr/items/10995663612")
+
+    def test_preview_link_only_and_amazon_challenge(self):
+        link = {"id": "a", "name": "A", "condition": "neuf", "url": "https://a.example", "preview": "", "browser_ua": False}
+        self.assertEqual(shops.preview(link)["status"], "lien")
+
+        class Challenge(io.BytesIO):
+            status = 202
+
+            def geturl(self):
+                return "https://a.example"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+        result = shops.preview({**link, "preview": "jsonld"}, opener=lambda r, timeout: Challenge(b"<html>robot</html>"))
+        self.assertEqual(result["status"], "bloque")
+
+    def test_browser_user_agent_only_when_enabled(self):
+        seen = []
+
+        def opener(request, timeout):
+            seen.append(request.get_header("User-agent"))
+            raise urllib.error.HTTPError(request.full_url, 403, "no", {}, None)
+        link = {"id": "b", "name": "B", "condition": "neuf", "url": "https://b.example", "preview": "jsonld", "browser_ua": False}
+        shops.preview(link, opener)
+        shops.preview({**link, "browser_ua": True}, opener)
+        self.assertTrue(seen[0].startswith("MangaCollec-Addon"))
+        self.assertTrue(seen[1].startswith("Mozilla/5.0"))
+
+    def test_regex_relevance_isbn_and_tome(self):
+        by_isbn = {"title": "One Piece Tome 01 - Fnac", "url": "https://www.fnac.com/a5843684/x", "snippet": "EAN 9782723488525"}
+        self.assertTrue(shops.relevant(by_isbn, isbn="9782723488525"))
+        self.assertTrue(shops.relevant({"title": "x", "url": "u", "snippet": "ISBN 2723488527"}, isbn="9782723488525"))
+        self.assertFalse(shops.relevant({"title": "One Piece Tome 02", "url": "u", "snippet": ""}, isbn="9782723488525"))
+        for text in ("One Piece Tome 5", "One Piece T05", "one piece t.5 occasion", "Vol. 5"):
+            self.assertTrue(shops.relevant({"title": text, "url": "", "snippet": ""}, number=5), text)
+        for text in ("One Piece Tome 15", "One Piece T50", "lot tomes 1 à 4"):
+            self.assertFalse(shops.relevant({"title": text, "url": "", "snippet": ""}, number=5), text)
+
+    def test_engine_query_domains_and_dispatch(self):
+        self.assertEqual(shops.engine_query('"978"', ["fnac.com", "amazon.fr"]), '"978" (site:fnac.com OR site:amazon.fr)')
+        google_shop = {"url": "https://www.google.com/search?q=site%3Abazardumanga.com+{isbn}"}
+        self.assertEqual(shops.shop_domain(google_shop), "bazardumanga.com")
+        self.assertEqual(shops.shop_domain({"url": "https://www.fnac.com/Search?x={isbn}"}), "fnac.com")
+        self.assertIn("site%3Afnac.com", shops.google_url('"978"', "fnac.com"))
+        found = [
+            {"title": "One Piece Tome 01", "url": "https://www.fnac.com/a1", "snippet": "EAN 9782723488525 · 7,20 €", "image": None},
+            {"title": "Autre tome", "url": "https://www.fnac.com/a2", "snippet": "EAN 9782723400000", "image": None},
+            {"title": "One Piece 1", "url": "https://livre.fnac.com/a3", "snippet": "9782723488525", "image": None},
+            {"title": "Pub", "url": "https://ads.example/x", "snippet": "9782723488525", "image": None},
+        ]
+        entries = [{"shop": "fnac", "domain": "fnac.com", "condition": "neuf"},
+                   {"shop": "amazon", "domain": "amazon.fr", "condition": "neuf"}]
+        per_shop = shops.engine_results(found, entries, isbn="9782723488525")
+        self.assertEqual([r["url"] for r in per_shop["fnac"]], ["https://www.fnac.com/a1", "https://livre.fnac.com/a3"])
+        self.assertEqual(per_shop["fnac"][0]["price"], 7.2)
+        self.assertEqual(per_shop["amazon"], [])
+
     def test_check_reports_blocked_site(self):
         def opener(request, timeout):
             raise urllib.error.HTTPError(request.full_url, 503, "busy", {}, None)

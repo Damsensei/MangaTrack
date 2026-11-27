@@ -6,6 +6,9 @@
 - Collection regroupée par série, dépliable pour voir les éditions.
 - Fiche d'édition : mangas liés avec l'état dans la collection ; idées marquées « déjà possédé ».
 - Accueil : évolution des achats (jour, semaine, mois, année ; tomes ou €), cumul, journal des ajouts.
+- Onglet « Prix » : recherche multi-boutiques par ISBN ou « série tome N » avec aperçu
+  (BDfugue, Vinted), repli par moteur (API Brave, opérateurs `site:`/guillemets) pour les
+  sites bloqués, lien « Chercher via Google », filtre regex ISBN / tome, cache 6 h.
 
 ## 1.0.0 — 2026-11-27
 

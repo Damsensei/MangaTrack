@@ -9,7 +9,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, config, db, main, sync  # noqa: E402
+from app import auth, config, db, main, shops, sync  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 
 H = {"X-Requested-With": "fetch"}
@@ -105,6 +105,80 @@ class ApiTests(unittest.TestCase):
         self.client.put("/api/editions/e-naruto/price", headers=H, json={"unit_price": 10})
         editions = {e["id"]: e for e in self.client.get("/api/data").json()["editions"]}
         self.assertEqual(editions["e-naruto"]["value_new"], 30)
+
+    def test_shop_search_preview_cache_and_price(self):
+        self.login()
+        product = ('<script type="application/ld+json">{"@type":"Product","name":"Saint Seiya 2","image":"https://i/x.jpg",'
+                   '"offers":{"@type":"Offer","price":"6.90","availability":"https://schema.org/InStock"}}</script>')
+        vinted = ('<img src="https://img/v.webp" alt="Saint Seiya tome 2, état: Bon état, 2.00 €, 2.80 €" '
+                  'data-testid="product-item-id-7--image--img"/>'
+                  '<img src="https://img/w.webp" alt="Saint Seiya tome 12, état: Bon état, 1.00 €, 1.70 €" '
+                  'data-testid="product-item-id-8--image--img"/>')
+        calls = []
+
+        def fake_fetch(url, browser_ua=False, opener=None):
+            calls.append(url)
+            return "ok", (vinted if "vinted" in url else product), url
+
+        with mock.patch.object(shops, "_fetch", side_effect=fake_fetch):
+            r = self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"}).json()
+            by_shop = {x["shop"]: x for x in r["results"]}
+            self.assertEqual(by_shop["bdfugue"]["results"][0]["price"], 6.9)
+            self.assertIn(fx.ONGOING_VOLS[1]["isbn"], by_shop["bdfugue"]["url"])
+            self.assertEqual(by_shop["vinted"]["results"][0]["total"], 2.8)
+            self.assertEqual([x["match"] for x in by_shop["vinted"]["results"]], [True, False])  # tome 12 ≠ tome 2
+            self.assertTrue(by_shop["bdfugue"]["results"][0]["match"])  # fiche trouvée par ISBN
+            self.assertIn("tome+2", by_shop["vinted"]["url"])
+            self.assertEqual(by_shop["amazon"]["status"], "lien")
+            self.assertEqual(len(calls), 2)  # seules les boutiques avec aperçu sont interrogées
+            again = self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"}).json()
+            self.assertTrue(all(x.get("cached") for x in again["results"] if x["status"] == "ok"))
+            self.assertEqual(len(calls), 2)
+        volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
+        self.assertEqual((volumes["v-o2"]["price_new"], volumes["v-o2"]["price_source"]), (6.9, "bdfugue"))
+        self.assertEqual(self.client.post("/api/search", headers=H, json={"query": ""}).status_code, 422)
+
+    def test_shop_search_engine_fallback_for_blocked_sites(self):
+        self.login()
+        isbn = fx.ONGOING_VOLS[1]["isbn"]
+        engine_calls = []
+
+        def fake_brave(q, key, opener=None):
+            engine_calls.append(q)
+            return [{"title": "Saint Seiya T02", "url": "https://www.fnac.com/a9", "snippet": f"EAN {isbn} 6,99 €", "image": None},
+                    {"title": "Saint Seiya T03", "url": "https://www.amazon.fr/dp/x", "snippet": "EAN 9780000000000", "image": None},
+                    {"title": "Saint Seiya tome 2 bon état", "url": "https://www.leboncoin.fr/ad/livres/1", "snippet": "3 €", "image": None},
+                    {"title": "Saint Seiya tome 12", "url": "https://www.leboncoin.fr/ad/livres/2", "snippet": "4 €", "image": None}]
+
+        config.BRAVE_API_KEY = "cle-test"
+        try:
+            with mock.patch.object(shops, "_fetch", return_value=("bloque", "", "u")), \
+                 mock.patch.object(shops, "brave_search", side_effect=fake_brave):
+                r = self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"}).json()
+                self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"})  # 2e appel : cache
+        finally:
+            config.BRAVE_API_KEY = ""
+        self.assertEqual(len(engine_calls), 2)  # neuf par ISBN + occasion par « série tome N », puis cache
+        new, used = engine_calls
+        self.assertTrue(new.startswith(f'"{isbn}" ('))
+        for site in ("site:bdfugue.com", "site:amazon.fr", "site:fnac.com", "site:bazardumanga.com"):
+            self.assertIn(site, new)
+        self.assertTrue(used.startswith("Saint Seiya - Les Chevaliers tome 2 ("))
+        self.assertIn("site:vinted.fr OR site:leboncoin.fr", used)
+        by_shop = {x["shop"]: x for x in r["results"]}
+        self.assertEqual(by_shop["fnac"]["status"], "moteur")
+        self.assertEqual(by_shop["fnac"]["results"][0]["price"], 6.99)
+        self.assertEqual(by_shop["amazon"]["status"], "lien")  # résultat écarté par le filtre ISBN
+        self.assertEqual([x["url"] for x in by_shop["leboncoin"]["results"]], ["https://www.leboncoin.fr/ad/livres/1"])
+        self.assertIn("google.com/search", by_shop["amazon"]["google_url"])
+        self.assertEqual(r["engine"]["matches"], 2)
+
+    def test_shop_search_without_engine_key(self):
+        self.login()
+        with mock.patch.object(shops, "_fetch", return_value=("bloque", "", "u")):
+            r = self.client.post("/api/search", headers=H, json={"query": "Naruto tome 3"}).json()
+        self.assertEqual(r["engine"]["status"], "desactive")
+        self.assertEqual(r["number"], 3)
 
     def test_plain_password_file_is_hashed_at_startup(self):
         self.client.__exit__(None, None, None)

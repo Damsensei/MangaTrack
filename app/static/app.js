@@ -790,7 +790,7 @@ VIEWS.suggestions = (root) => {
 
 // ---------------------------------------------------------------- boutiques
 const SHOP_STATUS = {
-  ok: ["good", "résultats"], aucun: ["", "aucun résultat"], lien: ["", "lien direct"],
+  ok: ["good", "résultats"], moteur: ["accent", "via moteur de recherche"], aucun: ["", "aucun résultat"], lien: ["", "lien direct"],
   bloque: ["warn", "bloqué par le site"], injoignable: ["warn", "injoignable"],
 };
 
@@ -820,14 +820,21 @@ async function runShopSearch(refresh = false) {
 
 function shopBlock(r) {
   const [cls, label] = SHOP_STATUS[r.status] || ["warn", r.status];
-  const count = r.status === "ok" ? `${r.results.length} ${label}` : label;
-  const body = r.results.length
-    ? `<div class="shop-results">${r.results.map((x) => `
-        <a class="shop-card" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">
+  const matching = r.results.filter((x) => x.match !== false).length;
+  const n = r.results.length;
+  const count = r.status === "ok" || r.status === "moteur"
+    ? `${matching}${matching !== n ? `/${n}` : ""} ${label.replace("résultats", matching > 1 ? "résultats" : "résultat")}`
+    : label;
+  const ordered = [...r.results].sort((a, b) => (b.match !== false) - (a.match !== false));
+  const body = n
+    ? `<div class="shop-results">${ordered.map((x) => `
+        <a class="shop-card${x.match === false ? " dim" : ""}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">
           ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="shop-noimg"></span>'}
+          ${x.match === false ? '<span class="badge warn">autre tome ?</span>' : ""}
           <span class="shop-title">${esc(x.title)}</span>
           <span class="muted">${esc(x.condition || "")}${x.in_stock === 0 ? " · rupture" : x.in_stock === 1 && r.condition === "neuf" ? " · en stock" : ""}</span>
-          <strong>${x.price != null ? eur(x.price) : "—"}${x.total ? ` <span class="muted">(${eur(x.total)} avec frais)</span>` : ""}</strong>
+          ${x.snippet ? `<span class="shop-snippet muted">${esc(x.snippet)}</span>` : ""}
+          <strong>${x.price != null ? eur(x.price) : x.snippet ? "prix sur le site" : "—"}${x.total ? ` <span class="muted">(${eur(x.total)} avec frais)</span>` : ""}</strong>
         </a>`).join("")}</div>`
     : `<p class="muted">${{
         lien: "Aperçu indisponible : ce site refuse les recherches automatiques. Utiliser le lien.",
@@ -837,8 +844,21 @@ function shopBlock(r) {
   return `<section class="card shop-block">
     <div class="shop-head"><strong>${esc(r.name)}</strong> <span class="badge">${esc(r.condition)}</span>
       <span class="badge ${cls}">${esc(count)}</span>${r.cached ? '<span class="badge" title="Résultat de moins de 6 h">cache</span>' : ""}
-      <span class="spacer"></span><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Ouvrir sur le site ↗</a></div>
+      <span class="spacer"></span>
+      ${r.google_url ? `<a class="btn small ghost" href="${esc(r.google_url)}" target="_blank" rel="noopener noreferrer" title="site: + ISBN ou tome, dans votre navigateur">Chercher via Google ↗</a>` : ""}
+      <a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Ouvrir sur le site ↗</a></div>
     ${body}</section>`;
+}
+
+function engineBanner(engine) {
+  if (engine.status === "ok") {
+    return `<p class="muted">Sites bloqués interrogés via Brave Search : <code>${esc(engine.query)}</code> — ${engine.matches} résultat(s) retenu(s) après filtre ISBN / tome${engine.cached ? " (cache)" : ""}.</p>`;
+  }
+  if (engine.status === "desactive") {
+    return '<p class="muted">Repli moteur désactivé pour les sites bloqués : ajoutez une clé Brave Search dans Réglages → Compte et intégrations. Le bouton « Chercher via Google » reste disponible.</p>';
+  }
+  if (engine.status === "erreur") return `<p class="warn">Repli moteur indisponible : ${esc(engine.detail)}.</p>`;
+  return "";
 }
 
 VIEWS.boutiques = (root) => {
@@ -846,7 +866,8 @@ VIEWS.boutiques = (root) => {
   const quick = [...options.entries()].filter(([, o]) => o.volume_id).slice(0, 6);
   const data = st.data;
   const ordered = data ? [...data.results].sort((a, b) => (b.results.length > 0) - (a.results.length > 0)) : [];
-  const best = data ? data.results.flatMap((r) => r.results.filter((x) => x.price != null).map((x) => ({ ...x, shop: r.name }))) : [];
+  // « Moins cher » : uniquement les résultats conformes (bon ISBN ou bon tome).
+  const best = data ? data.results.flatMap((r) => r.results.filter((x) => x.price != null && x.match !== false).map((x) => ({ ...x, shop: r.name }))) : [];
   const cheapest = best.length ? best.reduce((a, b) => ((b.total || b.price) < (a.total || a.price) ? b : a)) : null;
   root.innerHTML = `
     <form id="shop-form" class="shop-form">
@@ -858,6 +879,7 @@ VIEWS.boutiques = (root) => {
     ${quick.length ? `<div class="chips mt-s"><span class="muted">À acheter :</span>${quick.map(([label, o]) => `<button class="chip" data-quick="${esc(o.volume_id)}">${esc(label)}</button>`).join("")}</div>` : ""}
     <p class="muted">Aperçu direct pour les sites qui l'autorisent ; liens pour les autres. Résultats gardés 6 h.${st.volume_id ? " Tome de la collection : l'ISBN est utilisé et le prix neuf trouvé est enregistré." : ""}</p>
     ${st.loading ? `<p class="empty">Recherche en cours…</p>` : ""}
+    ${!st.loading && data?.engine ? engineBanner(data.engine) : ""}
     ${!st.loading && cheapest ? `<div class="tile hero"><div class="label">Moins cher trouvé</div><div class="value">${eur(cheapest.total || cheapest.price)}</div>
        <div class="sub">${esc(cheapest.shop)} · ${esc(cheapest.title)}${cheapest.total ? " (frais inclus)" : ""}</div></div>` : ""}
     <div class="shop-list-blocks">${!st.loading ? ordered.map(shopBlock).join("") : ""}</div>`;
@@ -947,8 +969,10 @@ VIEWS.reglages = (root) => {
         <form id="integrations-form" class="form-grid mt">
           <label>Pseudo MangaCollec<input name="mc" value="${esc(status.user || "")}" ${account.user_locked ? "disabled title='Défini par le déploiement'" : "required"} pattern="[\\w.\\-]+"></label>
           <label>Webhook Discord<input name="discord" type="url" placeholder="${account.discord_locked ? "Défini par le déploiement" : status.discord ? "Configuré — laisser vide pour conserver" : "https://discord.com/api/webhooks/…"}" ${account.discord_locked ? "disabled" : ""}></label>
+          <label>Clé Brave Search (repli des boutiques bloquées)<input name="brave" type="password" autocomplete="off" placeholder="${account.brave_locked ? "Défini par le déploiement" : account.brave ? "Configurée — laisser vide pour conserver" : "facultatif"}" ${account.brave_locked ? "disabled" : ""}></label>
           <div class="toolbar"><button class="btn primary" type="submit">Enregistrer</button>
-            ${status.discord && !account.discord_locked ? '<button class="btn ghost" type="button" data-clear-discord>Retirer le webhook</button>' : ""}</div>
+            ${status.discord && !account.discord_locked ? '<button class="btn ghost" type="button" data-clear-discord>Retirer le webhook</button>' : ""}
+            ${account.brave && !account.brave_locked ? '<button class="btn ghost" type="button" data-clear-brave>Retirer la clé Brave</button>' : ""}</div>
         </form>
       </section>
       <section class="card"><h2>Synchronisation MangaCollec</h2>
@@ -1023,6 +1047,7 @@ VIEWS.reglages = (root) => {
     const body = {};
     if (!account.user_locked && f.get("mc")) body.mangacollec_user = f.get("mc").trim();
     if (!account.discord_locked && f.get("discord")) body.discord_webhook = f.get("discord").trim();
+    if (!account.brave_locked && f.get("brave")) body.brave_api_key = f.get("brave").trim();
     guarded(e.submitter, async () => {
       await send("/api/account/integrations", "PUT", body);
       await refreshStatus(); render(); toast("Enregistré.");
@@ -1031,6 +1056,10 @@ VIEWS.reglages = (root) => {
   $("[data-clear-discord]")?.addEventListener("click", (e) => guarded(e.target, async () => {
     await send("/api/account/integrations", "PUT", { discord_webhook: "" });
     await refreshStatus(); render(); toast("Webhook retiré.");
+  }));
+  $("[data-clear-brave]")?.addEventListener("click", (e) => guarded(e.target, async () => {
+    await send("/api/account/integrations", "PUT", { brave_api_key: "" });
+    await refreshStatus(); render(); toast("Clé retirée.");
   }));
   root.querySelectorAll("[data-sync]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
     await send("/api/sync", "POST", { mode: b.dataset.sync }); toast("Synchronisation lancée."); await refreshStatus();

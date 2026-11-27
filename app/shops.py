@@ -202,3 +202,105 @@ def preview(link, opener=None):
 def preview_all(link_list, opener=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
         return list(pool.map(lambda link: preview(link, opener), link_list))
+
+
+# ---- repli par moteur de recherche (opérateurs site: / guillemets) ------------------
+# Google Custom Search est fermé aux nouveaux clients (arrêt le 01/01/2027) et la page
+# Google n'est pas lisible par un programme : le repli automatique utilise l'API
+# officielle Brave Search (clé requise). Le lien « Chercher via Google » reste proposé :
+# il s'ouvre dans le navigateur de l'utilisateur.
+BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
+
+
+def shop_domain(shop):
+    """Domaine d'une boutique : champ « domain », sinon hôte de l'URL (site: d'une URL Google)."""
+    if shop.get("domain"):
+        return shop["domain"]
+    parsed = urllib.parse.urlparse(shop["url"])
+    if "google." in parsed.netloc:
+        found = re.search(r"site:([\w.-]+)", urllib.parse.unquote_plus(parsed.query))
+        if found:
+            return found.group(1)
+    return parsed.netloc.removeprefix("www.")
+
+
+def search_terms(isbn, query):
+    return f'"{isbn}"' if isbn else query
+
+
+def engine_query(terms, domains):
+    sites = " OR ".join(f"site:{d}" for d in domains)
+    return f"{terms} ({sites})" if len(domains) > 1 else f"{terms} site:{domains[0]}"
+
+
+def google_url(terms, domain):
+    return "https://www.google.com/search?" + urllib.parse.urlencode({"q": engine_query(terms, [domain]), "hl": "fr"})
+
+
+def _tome_pattern(number):
+    # « tome 5 », « T05 », « t.5 », « vol. 5 », « Tome 05 » — sans prendre « 15 » pour « 5 ».
+    return re.compile(rf"(?:\b(?:tome|t|vol(?:ume)?)\.?\s*0*{number}\b)", re.I)
+
+
+def isbn10_of(isbn13):
+    if len(isbn13) != 13 or not isbn13.startswith("978"):
+        return None
+    core = isbn13[3:12]
+    check = (11 - sum((10 - i) * int(d) for i, d in enumerate(core)) % 11) % 11
+    return core + ("X" if check == 10 else str(check))
+
+
+# Numéro entier de 10 à 17 caractères, tirets acceptés (978-2-7234-8852-5), jamais les espaces :
+# ils colleraient l'ISBN au chiffre voisin (« …525 6,99 € »).
+_ISBN_LIKE = re.compile(r"(?<![\dXx-])\d[\d-]{8,15}[\dXx](?![\dXx-])")
+
+
+def relevant(result, isbn=None, number=None):
+    """Filtre regex : l'ISBN-13 ou ISBN-10 complet, ou le numéro de tome, doit apparaître."""
+    text = " ".join(str(result.get(k) or "") for k in ("title", "url", "snippet"))
+    if isbn:
+        found = {m.replace("-", "").upper() for m in _ISBN_LIKE.findall(text)}
+        wanted = {isbn.upper(), (isbn10_of(isbn) or "").upper()} - {""}
+        return bool(found & wanted)
+    if number is not None:
+        return bool(_tome_pattern(number).search(text))
+    return True
+
+
+def brave_search(q, api_key, opener=None):
+    """[(titre, url, extrait, image)] via l'API Brave ; lève RuntimeError en cas d'échec."""
+    request = urllib.request.Request(
+        BRAVE_URL + "?" + urllib.parse.urlencode({"q": q, "country": "FR", "search_lang": "fr", "count": 20}),
+        headers={"Accept": "application/json", "X-Subscription-Token": api_key, "User-Agent": config.USER_AGENT})
+    try:
+        with (opener or urllib.request.urlopen)(request, timeout=20) as response:
+            data = json.loads(response.read(3_000_000))
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Brave Search HTTP {error.code}") from error
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+        raise RuntimeError("Brave Search injoignable") from error
+    results = []
+    for item in (data.get("web") or {}).get("results") or []:
+        snippet = " ".join([item.get("description") or ""] + list(item.get("extra_snippets") or []))
+        thumbnail = (item.get("thumbnail") or {}).get("src")
+        results.append({"title": re.sub(r"<[^>]+>", "", html_lib.unescape(item.get("title") or "")),
+                        "url": item.get("url") or "", "snippet": re.sub(r"<[^>]+>", "", html_lib.unescape(snippet)),
+                        "image": thumbnail})
+    return results
+
+
+def engine_results(found, shop_entries, isbn=None, number=None):
+    """Répartit les résultats du moteur par boutique (domaine) et applique le filtre regex."""
+    per_shop = {entry["shop"]: [] for entry in shop_entries}
+    for result in found:
+        host = urllib.parse.urlparse(result["url"]).netloc.removeprefix("www.")
+        for entry in shop_entries:
+            if host == entry["domain"] or host.endswith("." + entry["domain"]):
+                if relevant(result, isbn, number) and len(per_shop[entry["shop"]]) < MAX_RESULTS:
+                    prices = [_price(p) for p in _EUROS.findall(result["snippet"])]
+                    per_shop[entry["shop"]].append({
+                        "title": result["title"], "price": prices[0] if prices else None, "total": None,
+                        "condition": entry["condition"], "image": result["image"], "url": result["url"],
+                        "in_stock": None, "snippet": result["snippet"][:240], "match": True})
+                break
+    return per_shop

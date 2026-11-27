@@ -14,3 +14,7 @@ def mangacollec_user():
 
 def discord_webhook():
     return config.DISCORD_WEBHOOK_URL or _meta("discord_webhook")
+
+
+def brave_key():
+    return config.BRAVE_API_KEY or _meta("brave_api_key")

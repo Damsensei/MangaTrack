@@ -34,6 +34,7 @@ présent **prime** sur l'assistant et les Réglages.
 | `admin_password` | mot de passe en clair, haché en mémoire au démarrage (mode Ansible) |
 | `session_secret` | clé HMAC des cookies de session |
 | `discord_webhook` | URL du webhook Discord (sinon celle saisie dans l'application) |
+| `brave_api_key` | clé de l'API Brave Search pour le repli des boutiques bloquées (sinon celle saisie dans Réglages) |
 | `smtp_password` | mot de passe SMTP |
 
 Propriétaire UID `10001` (utilisateur du conteneur), mode `600`. Chaque `*_FILE` a un
@@ -53,12 +54,15 @@ Stockés en base (table `settings`), modifiables dans **Réglages** :
 | Rappels de sortie | 7 et 0 jours avant |
 | Alertes nouveaux tomes | activées |
 | Horizon du planning | 90 jours |
-| Boutiques | Amazon, FNAC (auto) ; Bazar du Manga, Leboncoin, Vinted (liens) |
+| Boutiques | BDfugue (aperçu données produit, relevé auto), Vinted (aperçu), Amazon, FNAC, Bazar du Manga, Leboncoin (liens + repli moteur) |
 
 ### Boutiques
 
-Chaque boutique : identifiant, nom, condition (`neuf` / `occasion`), modèle d'URL, case
-« auto ». Dans l'URL, `{isbn}` est remplacé par l'ISBN du tome et `{query}` par
+Chaque boutique : identifiant, nom, condition (`neuf` / `occasion`), modèle d'URL,
+**aperçu** (`Lien seul`, `données produit` = JSON-LD schema.org, `Vinted`), case
+« relevé de prix auto » et case « UA navigateur » (désactivée par défaut, voir
+[sources-et-limites](sources-et-limites.md#option-ua-navigateur)). Le domaine utilisé par
+`site:` est déduit de l'URL (ou du `site:` d'une URL Google). Dans l'URL, `{isbn}` est remplacé par l'ISBN du tome et `{query}` par
 « série tome N » (utile pour les sites d'occasion où l'ISBN est rarement saisi). Sans
 ISBN, `{isbn}` est remplacé par la requête texte.
 

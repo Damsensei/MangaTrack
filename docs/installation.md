@@ -61,6 +61,7 @@ l'assistant et les Réglages, et y apparaissent comme « défini par le déploie
 | `MANGACOLLEC_ADMIN_PASSWORD` | mot de passe imposé (l'assistant ne s'affiche pas ; utilisateur `mangacollec_admin_user`) |
 | `MANGACOLLEC_DISCORD_WEBHOOK` | webhook Discord imposé |
 | `MANGACOLLEC_SMTP_PASSWORD` | mot de passe SMTP (seul moyen de le fournir) |
+| `MANGACOLLEC_BRAVE_API_KEY` | clé Brave Search imposée (repli de recherche des boutiques bloquées ; sinon saisie dans Réglages) |
 
 Une valeur définie est réécrite à chaque déploiement et l'application redémarre. Retirer
 une variable de Semaphore ne vide pas le fichier déjà écrit sur l'hôte.

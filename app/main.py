@@ -196,7 +196,8 @@ def status():
     return {"sync": sync.state, "log": log, "user": runtime.mangacollec_user(),
             "discord": notify.enabled(), "mail": exports.mail_enabled(), "mail_default_to": config.MAIL_DEFAULT_TO,
             "account": {"username": found[0] if found else None, "source": found[2] if found else None,
-                        "user_locked": bool(config.MANGACOLLEC_USER), "discord_locked": bool(config.DISCORD_WEBHOOK_URL)}}
+                        "user_locked": bool(config.MANGACOLLEC_USER), "discord_locked": bool(config.DISCORD_WEBHOOK_URL),
+                        "brave": bool(runtime.brave_key()), "brave_locked": bool(config.BRAVE_API_KEY)}}
 
 
 class PasswordInput(BaseModel):
@@ -216,6 +217,7 @@ def account_password(values: PasswordInput):
 
 
 class IntegrationsInput(BaseModel):
+    brave_api_key: Optional[str] = Field(default=None, max_length=200, pattern=r"^[\w-]*$")
     mangacollec_user: Optional[str] = Field(default=None, min_length=1, max_length=60, pattern=r"^[\w.-]+$")
     discord_webhook: Optional[str] = Field(default=None, max_length=300,
                                            pattern=r"^(https://(discord|discordapp)\.com/api/webhooks/\S+)?$")
@@ -228,6 +230,8 @@ def account_integrations(values: IntegrationsInput):
             db.set_meta(connection, "mangacollec_user", values.mangacollec_user)
         if values.discord_webhook is not None and not config.DISCORD_WEBHOOK_URL:
             db.set_meta(connection, "discord_webhook", values.discord_webhook)
+        if values.brave_api_key is not None and not config.BRAVE_API_KEY:
+            db.set_meta(connection, "brave_api_key", values.brave_api_key)
     return {"status": "ok"}
 
 
@@ -298,12 +302,17 @@ SHOP_CACHE_HOURS = 6
 def shop_search(values: ShopSearchInput):
     """Recherche multi-boutiques avec aperçu ; résultats mis en cache 6 h par URL."""
     query, isbn = values.query.strip(), (values.isbn or "").replace("-", "") or None
+    number = None
     with db.session() as connection:
         shop_list = db.get_setting(connection, "shops")
         if values.volume_id:
             volume, _ = _volume_view(connection, values.volume_id)
             query = query or shops.query_for(volume)
             isbn = isbn or volume.get("isbn")
+            number = volume.get("number")
+    if number is None:
+        found = re.search(r"\b(?:tome|t|vol(?:ume)?)\.?\s*0*(\d+)\b", query, re.I)
+        number = int(found.group(1)) if found else None
     if not query and not isbn:
         raise HTTPException(status_code=422, detail="Saisir un titre, un tome ou un ISBN.")
     link_list = shops.links({"isbn": isbn, "query": query or isbn}, shop_list)
@@ -333,7 +342,62 @@ def shop_search(values: ShopSearchInput):
                                    (values.volume_id, link["id"], link["condition"], found["price"],
                                     found["in_stock"], found["url"], "ok", item["fetched_at"]))
         connection.execute("DELETE FROM shop_cache WHERE fetched_at < ?", (limit,))
-    return {"query": query, "isbn": isbn, "results": results}
+    # Filtre regex sur les aperçus directs : une fiche trouvée par ISBN est exacte ; une
+    # annonce d'occasion doit citer le bon tome. Les autres restent visibles, marquées.
+    previews = {link["id"]: link["preview"] for link in link_list}
+    for item in results:
+        by_isbn = bool(isbn) and item["condition"] == "neuf" and previews.get(item["shop"]) == "jsonld"
+        for found in item["results"]:
+            found["match"] = by_isbn or number is None or shops.relevant(found, number=number)
+    engine = _engine_fallback(results, shop_list, isbn, query, number, limit, values.refresh)
+    return {"query": query, "isbn": isbn, "number": number, "results": results, "engine": engine}
+
+
+def _engine_fallback(results, shop_list, isbn, query, number, limit, refresh):
+    """Sites bloqués ou sans aperçu : « termes (site:a OR site:b) » via l'API Brave.
+
+    Neuf : par ISBN (filtre regex sur l'ISBN). Occasion : les annonces citent rarement
+    l'ISBN, donc « série tome N » (filtre regex sur le numéro de tome). Deux requêtes au plus.
+    """
+    by_id = {s["id"]: s for s in shop_list}
+    groups = {}
+    for item in results:
+        domain = shops.shop_domain(by_id.get(item["shop"], {"url": item["url"]}))
+        used_isbn = isbn if item["condition"] == "neuf" else None
+        terms = shops.search_terms(used_isbn, query)
+        item["google_url"] = shops.google_url(terms, domain)
+        if item["status"] in ("lien", "bloque", "injoignable"):
+            groups.setdefault((terms, used_isbn), []).append(
+                {"shop": item["shop"], "domain": domain, "condition": item["condition"]})
+    if not groups:
+        return {"status": "inutile"}
+    key = runtime.brave_key()
+    if not key:
+        return {"status": "desactive"}
+    queries, matches, all_cached = [], 0, True
+    for (terms, used_isbn), entries in groups.items():
+        q = shops.engine_query(terms, [e["domain"] for e in entries])
+        queries.append(q)
+        cache_key = "brave:" + q
+        with db.session() as connection:
+            row = connection.execute("SELECT payload, fetched_at FROM shop_cache WHERE url=?", (cache_key,)).fetchone()
+        if row and row["fetched_at"] >= limit and not refresh:
+            found = json.loads(row["payload"])
+        else:
+            all_cached = False
+            try:
+                found = shops.brave_search(q, key)
+            except RuntimeError as error:
+                return {"status": "erreur", "detail": str(error), "query": " | ".join(queries)}
+            with db.session() as connection:
+                connection.execute("INSERT OR REPLACE INTO shop_cache VALUES(?,?,?)",
+                                   (cache_key, json.dumps(found, ensure_ascii=False), timeutil.now_iso()))
+        per_shop = shops.engine_results(found, entries, used_isbn, None if used_isbn else number)
+        for item in results:
+            if per_shop.get(item["shop"]):
+                item.update(results=per_shop[item["shop"]], status="moteur")
+        matches += sum(len(v) for v in per_shop.values())
+    return {"status": "ok", "query": " | ".join(queries), "cached": all_cached, "matches": matches}
 
 
 class EditionPriceInput(BaseModel):

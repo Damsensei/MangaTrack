@@ -49,6 +49,8 @@ SESSION_HOURS = _int("SESSION_HOURS", 24 * 14)
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() == "true"
 
 DISCORD_WEBHOOK_URL = _secret("DISCORD_WEBHOOK_URL")
+# Repli de recherche boutiques (API officielle Brave Search) ; vide = désactivé.
+BRAVE_API_KEY = _secret("BRAVE_API_KEY")
 NOTIFY_HOUR = _int("NOTIFY_HOUR", 9)
 
 SMTP_HOST = os.getenv("SMTP_HOST", "")

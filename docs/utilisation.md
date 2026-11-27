@@ -2,7 +2,8 @@
 
 ## Navigation
 
-Sur téléphone, les sections sont dans la barre du bas ; sur ordinateur, en haut. La
+Sur téléphone, les sections sont dans la barre du bas (Réglages : icône ⚙ en haut à
+droite) ; sur ordinateur, en haut. La
 pastille en haut à droite indique la dernière synchronisation (ou sa progression).
 Sur téléphone, « Ajouter à l'écran d'accueil » installe l'application en plein écran.
 
@@ -89,6 +90,21 @@ Chaque idée indique si la série est déjà dans la collection (et combien de t
 des autres éditions) ; « Seulement les séries non commencées » masque les autres.
 Le score favorise les liens multiples puis la popularité. **Pas intéressé** écarte une
 idée (Réglages → « Réafficher les suggestions écartées » pour annuler).
+
+## Prix (comparateur de boutiques)
+
+- Saisir un **ISBN**, un titre ou **« Série tome N »** : la saisie propose vos tomes
+  manquants et à paraître (avec leur ISBN), vos séries et les idées. Les raccourcis
+  « À acheter » lancent directement la recherche des prochains tomes.
+- Depuis la fiche d'un tome : **⌕ Comparer les boutiques**.
+- Chaque boutique affiche son **aperçu** (image, titre, état, prix, prix avec frais), ou
+  « via moteur de recherche » pour un site bloqué (si une clé Brave est configurée), ou
+  le lien direct. « Chercher via Google » ouvre la requête `site:` dans votre navigateur.
+- Les résultats d'un autre tome (lots, numéro différent) sont grisés « autre tome ? ».
+  « Moins cher trouvé » ne retient que les résultats conformes.
+- **Actualiser** ignore le cache de 6 h.
+
+Détails, constats par site et limites : [sources-et-limites](sources-et-limites.md).
 
 ## À faire
 

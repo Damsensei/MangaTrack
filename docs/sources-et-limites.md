@@ -35,22 +35,64 @@ MangaCollec ne publie **aucun prix**. La valeur est une **estimation** :
 C'est un ordre de grandeur pour l'assurance ou le budget, pas une cote : les éditions
 épuisées, collectors ou premières impressions peuvent valoir bien plus.
 
-## Boutiques (Amazon, FNAC, Bazar du Manga, Leboncoin, Vinted…)
+## Boutiques et onglet « Prix »
 
-- Les **liens** fonctionnent toujours : recherche par ISBN pour le neuf, par « série tome N »
-  pour l'occasion.
-- Le **relevé de prix** est lancé **à la demande** (bouton) sur les boutiques cochées
-  « auto », 15 tomes maximum par lot. Il lit uniquement les données produit standard
-  (JSON-LD schema.org `Product`/`Offer`, microdonnées `itemprop="price"`).
-- Plusieurs sites protègent leurs pages contre les robots (Cloudflare, DataDome…) :
-  Bazar du Manga répondait HTTP 503 lors de la conception, et Leboncoin et Vinted en font
-  autant en pratique. Le résultat est alors « bloqué (anti-robot) » : **aucun contournement
-  n'est tenté**, le lien reste disponible.
-- Sur une page de résultats, le prix retenu est le plus bas trouvé : vérifier qu'il s'agit
-  bien du bon produit avant d'acheter.
+Recherche par **ISBN** (neuf) ou par **« série tome N »** (occasion : les annonces citent
+rarement l'ISBN). Ordre de recherche pour chaque boutique :
 
-Pour des prix fiables et automatiques, une source sous contrat serait nécessaire (par
-exemple l'API Amazon Product Advertising, qui exige un compte affilié actif).
+1. **Visite directe** (aperçu dans l'application) si le site l'autorise ;
+2. sinon **repli par moteur de recherche** avec opérateurs : `"ISBN" (site:fnac.com OR site:amazon.fr …)`
+   pour le neuf, `série tome N (site:vinted.fr OR site:leboncoin.fr)` pour l'occasion —
+   deux requêtes au plus, quel que soit le nombre de sites bloqués ;
+3. **toujours** : « Ouvrir sur le site » et « Chercher via Google » (mêmes opérateurs),
+   ouverts dans votre navigateur.
+
+Chaque résultat passe un **filtre regex** : l'ISBN-13 ou l'ISBN-10 complet (tirets
+acceptés) pour le neuf, le numéro de tome (« tome 5 », « T05 », « t.5 », « vol. 5 », sans
+confondre avec 15 ou 50) pour l'occasion. Les annonces non conformes (lots, autre tome)
+restent visibles mais grisées « autre tome ? » et ne comptent pas dans « Moins cher trouvé ».
+Résultats gardés 6 h. Une fiche trouvée par ISBN pour un tome de la collection enregistre
+son prix neuf (valorisation).
+
+### Constat lors de la conception (27/11/2026, requêtes depuis le réseau domestique)
+
+| Site | Requête automatique | Traitement |
+| --- | --- | --- |
+| BDfugue | fiche produit exacte par ISBN (JSON-LD), mais **403** avec l'User-Agent de l'application | aperçu si « UA navigateur » est coché, sinon repli moteur |
+| Vinted | page de résultats lisible (annonces : image, titre, état, prix, prix avec frais) | aperçu direct |
+| Amazon | 202 + page de vérification | lien + repli moteur |
+| FNAC, Leboncoin, Cultura | 403 (anti-robot) | lien + repli moteur |
+| Bazar du Manga | 503 | lien + repli moteur |
+| Google (page de résultats) | page JavaScript / consentement, inexploitable | lien « Chercher via Google » seulement |
+| DuckDuckGo (HTML) | fonctionne quelques requêtes avec un UA navigateur, puis 202 anti-robot | non utilisé (pas fiable) |
+
+Ces comportements évoluent : un site peut s'ouvrir ou se fermer sans préavis.
+
+### Moteur de repli : API Brave Search
+
+L'**API Google Custom Search est fermée aux nouveaux clients et s'arrête le 1er janvier
+2027** ; la page Google n'est pas lisible par un programme. Le repli automatique utilise
+donc l'**API officielle Brave Search** : environ 1 000 requêtes par mois incluses dans le
+crédit mensuel (carte bancaire demandée à l'inscription, tarifs à vérifier sur la page
+officielle). Avec le cache de 6 h et deux requêtes au plus par recherche, l'usage
+personnel reste largement dans ce volume. Sans clé, le repli est simplement désactivé.
+
+Le moteur ne fournit en général que titre, lien et extrait : le prix n'apparaît que s'il
+figure dans l'extrait (« prix sur le site » sinon).
+
+### Option « UA navigateur »
+
+Par défaut, l'application s'annonce honnêtement (`MangaCollec-Addon/1.0`). Une boutique
+peut être réglée pour utiliser un User-Agent de navigateur (case « UA navigateur »,
+désactivée par défaut) : c'est **votre choix**, à faire en connaissance de cause et dans
+le respect des conditions du site. Aucun autre mécanisme de protection n'est contourné.
+
+### Relevé de prix
+
+Le bouton « Relever les prix » (Manquants, fiche d'un tome) interroge les boutiques
+cochées « relevé de prix auto », 15 tomes maximum par lot, et lit uniquement les données
+produit standard (JSON-LD schema.org `Product`/`Offer`, microdonnées `itemprop="price"`).
+Vérifier qu'il s'agit du bon produit avant d'acheter.
 
 ## Suggestions
 

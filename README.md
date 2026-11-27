@@ -25,7 +25,10 @@ Transverse :
 
 - **Recherche par mots-clés** sur tous les écrans : `naruto editeur:kana genre:shonen -statut:terminée prix>10 annee:2024`.
 - **Export Excel** de chaque tableau tel qu'affiché (filtres et tri compris) et **envoi par e-mail** si un SMTP est configuré.
-- **Boutiques** : liens directs (Amazon, FNAC, Bazar du Manga, Leboncoin, Vinted, configurables) et relevé de prix **à la demande**.
+- **Comparateur de prix** : recherche par ISBN ou « série tome N » sur BDfugue, Vinted,
+  Amazon, FNAC, Bazar du Manga, Leboncoin (configurables), avec aperçu dans l'application
+  quand le site l'autorise, repli par moteur de recherche (opérateurs `site:`) sinon, et
+  filtre regex pour écarter les autres tomes.
 - **Alertes Discord** : rappel J-7 (précommande) et jour J pour les tomes des éditions suivies, annonce des nouveaux tomes.
 - **Interface mobile** (barre d'onglets, tableaux en cartes), installable comme application (manifeste web).
 - **Première installation guidée** puis **connexion par mot de passe** (scrypt, cookie signé,
