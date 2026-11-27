@@ -9,7 +9,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, config, db, main, shops, sync  # noqa: E402
+from app import auth, config, db, main, shops, sync, timeutil  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 
 H = {"X-Requested-With": "fetch"}
@@ -179,6 +179,50 @@ class ApiTests(unittest.TestCase):
             r = self.client.post("/api/search", headers=H, json={"query": "Naruto tome 3"}).json()
         self.assertEqual(r["engine"]["status"], "desactive")
         self.assertEqual(r["number"], 3)
+
+    def test_purchase_date_follows_status(self):
+        self.login()
+        self.client.post("/api/todos", headers=H, json={"kind": "volume", "ref_id": "v-o2", "label": "t2", "price": 7})
+        tid = self.client.get("/api/todos").json()[0]["id"]
+        get = lambda: self.client.get("/api/todos").json()[0]  # noqa: E731
+        self.client.patch(f"/api/todos/{tid}", headers=H, json={"status": "achete"})
+        self.assertEqual(get()["purchased_at"], timeutil.today())
+        self.client.patch(f"/api/todos/{tid}", headers=H, json={"purchased_at": "2026-01-15"})
+        self.client.patch(f"/api/todos/{tid}", headers=H, json={"status": "achete"})  # ne réécrit pas la date
+        self.assertEqual(get()["purchased_at"], "2026-01-15")
+        self.client.patch(f"/api/todos/{tid}", headers=H, json={"status": "a_acheter"})
+        self.assertIsNone(get()["purchased_at"])
+        self.assertEqual(self.client.put("/api/settings", headers=H, json={"monthly_budget": 80}).json()["monthly_budget"], 80)
+
+    def test_reading_progress_and_to_read(self):
+        self.login()
+        self.assertIsNone({e["id"]: e for e in self.client.get("/api/data").json()["editions"]}["e-naruto"]["to_read"])
+        self.client.put("/api/editions/e-naruto/reading", headers=H, json={"read_upto": 1})
+        data = self.client.get("/api/data").json()
+        naruto = {e["id"]: e for e in data["editions"]}["e-naruto"]
+        self.assertEqual((naruto["read_upto"], naruto["to_read"], naruto["to_read_value"]), (1, 2, 14.4))
+        self.assertEqual((data["stats"]["totals"]["to_read"], data["stats"]["totals"]["reading_tracked"]), (2, 1))
+        self.client.put("/api/editions/e-naruto/reading", headers=H, json={"read_upto": None})
+        self.assertEqual(self.client.get("/api/data").json()["stats"]["totals"]["reading_tracked"], 0)
+
+    def test_calendar_feed_with_secret_address(self):
+        self.login()
+        self.assertEqual(self.client.get("/calendar/inconnu.ics").status_code, 404)
+        token = self.client.post("/api/calendar", headers=H, json={}).json()["token"]
+        anonymous = TestClient(main.app)  # un agenda n'a pas de session
+        feed = anonymous.get(f"/calendar/{token}.ics")
+        self.assertEqual(feed.status_code, 200)
+        self.assertIn("text/calendar", feed.headers["content-type"])
+        body = feed.text
+        self.assertIn("BEGIN:VCALENDAR", body)
+        self.assertIn("UID:v-o3@mangacollec-addon", body)
+        self.assertIn("DTSTART;VALUE=DATE:" + fx.day(7).replace("-", ""), body)
+        self.assertNotIn("v-o2@", body)  # déjà paru : pas dans le planning
+        self.assertTrue(all(len(line.encode()) <= 75 for line in body.split("\r\n")))
+        new = self.client.post("/api/calendar", headers=H, json={}).json()["token"]
+        self.assertEqual(anonymous.get(f"/calendar/{token}.ics").status_code, 404)  # ancienne adresse révoquée
+        self.client.post("/api/calendar", headers=H, json={"action": "disable"})
+        self.assertEqual(anonymous.get(f"/calendar/{new}.ics").status_code, 404)
 
     def test_plain_password_file_is_hashed_at_startup(self):
         self.client.__exit__(None, None, None)

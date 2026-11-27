@@ -1,8 +1,10 @@
 """MangaCollec Addon : API et interface web."""
+import hmac
 import ipaddress
 import json
 import logging
 import re
+import secrets
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -13,7 +15,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import auth, catalog, config, db, exports, notify, runtime, scheduler, shops, sync, timeutil
+from . import auth, catalog, config, db, exports, ics_feed, notify, runtime, scheduler, shops, sync, timeutil
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
@@ -400,6 +402,57 @@ def _engine_fallback(results, shop_list, isbn, query, number, limit, refresh):
     return {"status": "ok", "query": " | ".join(queries), "cached": all_cached, "matches": matches}
 
 
+class ReadingInput(BaseModel):
+    read_upto: Optional[int] = Field(default=None, ge=0, le=10000)
+
+
+@app.put("/api/editions/{edition_id}/reading", dependencies=[Auth])
+def edition_reading(edition_id: str, values: ReadingInput):
+    """« Lu jusqu'au tome N » (0 = rien lu) ; null = lecture non suivie pour cette édition."""
+    with db.session() as connection:
+        if values.read_upto is None:
+            connection.execute("DELETE FROM reading WHERE edition_id=?", (edition_id,))
+        else:
+            connection.execute("INSERT OR REPLACE INTO reading VALUES(?,?,?)",
+                               (edition_id, values.read_upto, timeutil.now_iso()))
+    return {"status": "ok"}
+
+
+# ---- calendrier des sorties (abonnement .ics) ------------------------------------------
+# Les applications d'agenda ne savent pas se connecter : l'accès se fait par une adresse
+# secrète (jeton aléatoire), révocable en la régénérant.
+@app.get("/calendar/{token}.ics")
+def calendar_feed(token: str):
+    with db.session() as connection:
+        expected = db.get_meta(connection, "calendar_token")
+    if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+        raise HTTPException(status_code=404)
+    with db.session() as connection:
+        data = catalog.Catalog(connection)
+        _, volumes = data.collection()
+        events = [v for v in volumes if v["state"] == "a_paraitre" and data.follows.get(v["edition_id"])]
+    return Response(ics_feed.ics(events), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'inline; filename="sorties-mangas.ics"'})
+
+
+@app.get("/api/calendar", dependencies=[Auth])
+def calendar_info():
+    with db.session() as connection:
+        return {"token": db.get_meta(connection, "calendar_token")}
+
+
+@app.post("/api/calendar", dependencies=[Auth])
+def calendar_token(values: dict):
+    """Crée ou régénère l'adresse ({"action": "disable"} la supprime)."""
+    with db.session() as connection:
+        if values.get("action") == "disable":
+            connection.execute("DELETE FROM meta WHERE key='calendar_token'")
+            return {"token": None}
+        token = secrets.token_urlsafe(24)
+        db.set_meta(connection, "calendar_token", token)
+    return {"token": token}
+
+
 class EditionPriceInput(BaseModel):
     unit_price: Optional[float] = Field(default=None, ge=0, le=1000)
 
@@ -433,6 +486,7 @@ class TodoPatch(BaseModel):
     price: Optional[float] = Field(default=None, ge=0, le=10000)
     shop: Optional[str] = Field(default=None, max_length=100)
     note: Optional[str] = Field(default=None, max_length=2000)
+    purchased_at: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class TodoBulk(BaseModel):
@@ -472,7 +526,14 @@ def update_todo(todo_id: int, values: TodoPatch):
     changes = values.model_dump(exclude_unset=True)
     if not changes:
         return {"status": "inchangé"}
+    # Budget : la date d'achat réelle est posée au passage à « acheté » (modifiable ensuite).
+    if "status" in changes and "purchased_at" not in changes:
+        changes["purchased_at"] = timeutil.today() if changes["status"] == "achete" else None
     with db.session() as connection:
+        if changes.get("status") == "achete" and "purchased_at" in changes:
+            row = connection.execute("SELECT status, purchased_at FROM todos WHERE id=?", (todo_id,)).fetchone()
+            if row and row["status"] == "achete" and row["purchased_at"]:
+                changes.pop("purchased_at")  # déjà acheté : ne pas écraser la date
         columns = ", ".join(f"{key}=?" for key in changes)
         cursor = connection.execute(f"UPDATE todos SET {columns}, updated_at=? WHERE id=?",
                                     [*changes.values(), timeutil.now_iso(), todo_id])
@@ -520,6 +581,7 @@ class SettingsInput(BaseModel):
     price_special: Optional[float] = Field(default=None, ge=0, le=1000)
     special_keywords: Optional[list[str]] = Field(default=None, max_length=50)
     used_ratio: Optional[float] = Field(default=None, ge=0, le=2)
+    monthly_budget: Optional[float] = Field(default=None, ge=0, le=100000)
     notify_days_before: Optional[list[int]] = Field(default=None, max_length=10)
     notify_new_volumes: Optional[bool] = None
     notify_enabled: Optional[bool] = None
@@ -627,7 +689,8 @@ def full_workbook():
          [{**s, "why": " ; ".join(s["reasons"])} for s in data["suggestions"]]),
         ("À faire", [{"key": "label", "label": "Libellé"}, {"key": "status", "label": "Statut"},
                      {"key": "priority", "label": "Priorité"}, _money("price", "Prix"),
-                     {"key": "shop", "label": "Boutique"}, {"key": "note", "label": "Note"}], todos),
+                     {"key": "shop", "label": "Boutique"}, {"key": "purchased_at", "label": "Acheté le"},
+                     {"key": "note", "label": "Note"}], todos),
     ]
     return exports.workbook_bytes(sheets)
 
@@ -657,7 +720,7 @@ def mail(values: MailInput):
 
 # ---- notifications ---------------------------------------------------------------------
 @app.post("/api/notify/{action}", dependencies=[Auth])
-def notify_action(action: Literal["test", "releases", "digest"]):
+def notify_action(action: Literal["test", "releases", "digest", "budget"]):
     if not notify.enabled():
         raise HTTPException(status_code=400, detail="Webhook Discord non configuré (Réglages → Compte et intégrations).")
     try:
@@ -666,6 +729,9 @@ def notify_action(action: Literal["test", "releases", "digest"]):
             return {"sent": 1}
         if action == "releases":
             return {"sent": notify.notify_releases()}
+        if action == "budget":
+            notify.monthly_digest()
+            return {"sent": 1}
         return {"sent": notify.upcoming_digest()}
     except notify.NotifyError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

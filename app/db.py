@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS todos (
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS todos_ref ON todos(kind, ref_id) WHERE ref_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS reading (edition_id TEXT PRIMARY KEY, read_upto INTEGER NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS dismissed (kind TEXT, ref_id TEXT, PRIMARY KEY (kind, ref_id));
 CREATE TABLE IF NOT EXISTS notified (volume_id TEXT, kind TEXT, sent_at TEXT, PRIMARY KEY (volume_id, kind));
 CREATE TABLE IF NOT EXISTS sync_log (
@@ -79,6 +80,7 @@ DEFAULT_SETTINGS = {
     "special_keywords": ["perfect", "deluxe", "collector", "ultimate", "kanzenban",
                          "intégrale", "integrale", "luxe", "master", "full color", "couleur"],
     "used_ratio": 0.55,
+    "monthly_budget": 60.0,
     "notify_days_before": [7, 0],
     "notify_new_volumes": True,
     "notify_enabled": True,
@@ -129,12 +131,21 @@ def session():
         if _connection is None:
             _connection = connect()
             _connection.executescript(SCHEMA)
+            migrate(_connection)
         try:
             yield _connection
             _connection.commit()
         except Exception:
             _connection.rollback()
             raise
+
+
+def migrate(connection):
+    """Colonnes ajoutées après la première version (CREATE TABLE IF NOT EXISTS ne les crée pas)."""
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(todos)")}
+    if "purchased_at" not in columns:
+        connection.execute("ALTER TABLE todos ADD COLUMN purchased_at TEXT")
+    connection.commit()
 
 
 def reset_for_tests():

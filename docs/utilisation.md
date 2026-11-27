@@ -66,7 +66,8 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
 ## Manquants
 
 Tomes parus non possédés des éditions suivies (« Inclure les tomes à paraître » pour
-élargir). Cocher des lignes puis :
+élargir). **⚠ épuisement** signale un tome d'une édition en arrêt de commercialisation :
+son stock ne sera pas renouvelé. Cocher des lignes puis :
 
 - **Ajouter à la liste** : crée les éléments dans À faire (sans doublon) ;
 - **Relever les prix** : interroge les boutiques « auto » (15 tomes maximum par lot).
@@ -106,11 +107,43 @@ idée (Réglages → « Réafficher les suggestions écartées » pour annuler).
 
 Détails, constats par site et limites : [sources-et-limites](sources-et-limites.md).
 
-## À faire
+## Budget (et liste d'achats)
 
-Liste d'achats modifiable en ligne : statut, priorité, prix, boutique, note. Les
-modifications sont enregistrées immédiatement. Le budget restant additionne les éléments
-« à acheter » et « commandés ».
+**Tuiles du mois** : budget mensuel (modifiable directement), dépensé ce mois (éléments
+« Acheté » de la liste, au prix saisi), commandé, coût des sorties suivies du mois non
+encore achetées, et **reste** = budget − dépensé − commandé − sorties du mois (rouge si
+dépassement prévu).
+
+**Plan d'achat du mois** : remplit le budget disponible (budget − dépensé − commandé),
+par priorité :
+
+1. **Sortie du mois** — nouveautés des éditions suivies, pour ne pas décrocher ;
+2. **Risque d'épuisement** — tomes manquants d'éditions en arrêt de commercialisation ;
+3. **Presque complète** — éditions avec le moins de tomes manquants, puis **Rattrapage**.
+
+Dans une édition, l'ordre des tomes est respecté (un tome hors budget bloque les suivants).
+« Ajouter le plan à la liste » crée les éléments en priorité haute ; ⌕ compare les prix.
+
+**Prévisionnel** : coût des sorties suivies sur 6 mois, comparé au budget (rouge si les
+seules sorties le dépassent). **Dépenses réelles** : 12 derniers mois.
+
+**Liste d'achats** : statut, priorité, prix, boutique, note, modifiables en ligne. Passer
+un élément à « Acheté » enregistre la date du jour (modifiable) : son prix entre alors
+dans les dépenses du mois. Le 1er de chaque mois, Discord reçoit le récapitulatif budget.
+
+## Pile à lire
+
+Dans la fiche d'une édition : **Lu jusqu'au tome N** (« Tout lu » prend le dernier tome
+possédé, « Ne pas suivre » retire l'édition du calcul). L'Accueil affiche le nombre et la
+valeur des tomes possédés non lus, pour les éditions suivies en lecture.
+
+## Calendrier des sorties
+
+Réglages → **Calendrier des sorties** → « Créer l'adresse d'abonnement », puis « S'abonner »
+(ou copier l'adresse dans Google Agenda / Outlook / l'agenda du téléphone). Un événement
+par tome à paraître des éditions suivies, avec éditeur, prix estimé et ISBN. L'adresse est
+secrète et révocable (« Nouvelle adresse »). Le certificat HTTPS étant local, installer
+sa racine sur le téléphone pour que l'agenda accepte l'abonnement.
 
 ## Exports et e-mail
 

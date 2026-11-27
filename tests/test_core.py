@@ -152,6 +152,20 @@ class SyncAndCatalogTests(DatabaseCase):
             cat = catalog.Catalog(connection)
             self.assertEqual(cat.unit_price(cat.editions["e-naruto-perfect"])[0], 13.5)
 
+    def test_migration_adds_purchase_date_to_existing_database(self):
+        db.reset_for_tests()
+        import sqlite3
+        legacy = sqlite3.connect(config.DB_PATH)
+        legacy.execute("""CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ref_id TEXT,
+            label TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'a_acheter', priority INTEGER NOT NULL DEFAULT 2,
+            price REAL, shop TEXT, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+        legacy.execute("INSERT INTO todos(kind, label, created_at, updated_at) VALUES('libre', 'ancien', 'x', 'x')")
+        legacy.commit()
+        legacy.close()
+        with db.session() as connection:
+            row = connection.execute("SELECT label, purchased_at FROM todos").fetchone()
+        self.assertEqual((row["label"], row["purchased_at"]), ("ancien", None))
+
     def test_sync_error_is_logged_not_raised(self):
         class Broken(fx.FakeClient):
             def collection(self, username):
@@ -200,6 +214,17 @@ class NotifyTests(DatabaseCase):
         with db.session() as connection:
             connection.execute("INSERT INTO possessions VALUES('v-o3', '2026-01-01')")
             self.assertEqual(notify.release_items(connection), [])
+
+    def test_monthly_budget_digest(self):
+        self.full_sync()
+        with db.session() as connection:
+            db.set_setting(connection, "monthly_budget", 5)
+        notify.monthly_digest(self.opener)
+        description = self.posts[0]["embeds"][0]["description"]
+        self.assertIn("Budget : **5.00 €**", description)
+        if fx.day(7)[:7] == fx.day(0)[:7]:  # le tome 3 sort ce mois-ci
+            self.assertIn("dépasse le budget", description)
+            self.assertIn("t.3", description)
 
     def test_disabled_setting_blocks_sending(self):
         self.full_sync()

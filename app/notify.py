@@ -139,6 +139,27 @@ def send_test(opener=None):
         "description": "Les alertes de sortie de vos mangas arriveront ici."}]}, opener)
 
 
+def monthly_digest(opener=None):
+    """1er du mois : budget, coût des sorties suivies du mois et liste des tomes concernés."""
+    with db.session() as connection:
+        if not enabled(connection):
+            return 0
+        catalog = catalog_module.Catalog(connection)
+        _, volumes = catalog.collection()
+        month = catalog.today[:7]
+        budget = float(db.get_setting(connection, "monthly_budget") or 0)
+        rows = sorted((v for v in volumes if v["state"] in ("a_paraitre", "manquant") and catalog.follows.get(v["edition_id"])
+                       and (v["release_date"] or "").startswith(month)), key=lambda v: v["release_date"])
+    cost = sum(v["price_new"] for v in rows)
+    lines = [f'`{_fr_date(v["release_date"])}` **{v["series"]}** t.{v["number"]} — {v["price_new"]:.2f} €' for v in rows]
+    verdict = ("✅ dans le budget" if cost <= budget else f"⚠️ dépasse le budget de {cost - budget:.2f} €") if budget else ""
+    post({"username": "MangaCollec Addon", "embeds": [{
+        "title": f"Budget mangas — {date.fromisoformat(month + '-01'):%m/%Y}", "color": COLOR,
+        "description": (f"Budget : **{budget:.2f} €** · sorties suivies : **{cost:.2f} €** ({len(rows)} tomes) {verdict}\n\n"
+                        + ("\n".join(lines) or "Aucune sortie suivie ce mois-ci."))[:4000]}]}, opener)
+    return len(rows)
+
+
 def upcoming_digest(days=30):
     """Utilisé par le bouton « Envoyer le planning » : liste des sorties suivies des N prochains jours."""
     with db.session() as connection:

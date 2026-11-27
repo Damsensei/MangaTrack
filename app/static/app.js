@@ -296,6 +296,13 @@ function openEdition(id) {
       <button class="btn small" type="submit">Enregistrer</button>
       <button class="btn small ghost" type="button" data-reset-price>Prix par défaut</button>
     </form>
+    <form id="reading-form" class="toolbar">
+      <label>Lu jusqu'au tome${e.read_upto != null ? ` <span class="badge ${e.to_read ? "warn" : "good"}">${e.to_read ? `${e.to_read} à lire` : "à jour"}</span>` : ""}
+        <input name="upto" type="number" min="0" step="1" value="${e.read_upto ?? ""}" placeholder="non suivi"></label>
+      <button class="btn small" type="submit">Enregistrer</button>
+      <button class="btn small ghost" type="button" data-read-all>Tout lu</button>
+      ${e.read_upto != null ? '<button class="btn small ghost" type="button" data-read-clear>Ne pas suivre</button>' : ""}
+    </form>
     <div class="toolbar">
       ${missing.length ? `<button class="btn primary" data-add-missing>＋ ${missing.length} manquant(s) à la liste</button>` : ""}
       <a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>
@@ -315,6 +322,20 @@ function openEdition(id) {
     await reload(); openEdition(id);
   }));
   $("[data-add-missing]")?.addEventListener("click", (ev) => guarded(ev.target, () => addVolumesToTodo(missing.map((v) => v.id))));
+  const saveReading = (target, upto) => guarded(target, async () => {
+    await send(`/api/editions/${id}/reading`, "PUT", { read_upto: upto });
+    await reload(); openEdition(id); toast("Lecture enregistrée.");
+  });
+  $("#reading-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const raw = new FormData(ev.target).get("upto");
+    saveReading(ev.submitter, raw === "" ? null : Number(raw));
+  });
+  $("[data-read-all]").addEventListener("click", (ev) => {
+    const owned = vols.filter((v) => v.state === "possede").map((v) => v.number ?? 0);
+    saveReading(ev.target, owned.length ? Math.max(...owned) : 0);
+  });
+  $("[data-read-clear]")?.addEventListener("click", (ev) => saveReading(ev.target, null));
 }
 
 const volumeLabel = (v) => `${v.series}${v.edition !== "Édition simple" ? ` (${v.edition})` : ""} — tome ${v.number ?? "?"}`;
@@ -384,6 +405,8 @@ VIEWS.accueil = (root) => {
       <div class="tile"><div class="label">À paraître</div><div class="value">${fmtN(t.upcoming)}</div><div class="sub">budget ${eur(t.upcoming_cost)}</div></div>
       <div class="tile"><div class="label">Rythme</div><div class="value">${String(t.pace_12m).replace(".", ",")}</div><div class="sub">tomes/mois sur 12 mois${t.best_month?.[0] ? ` · record ${monthFr(t.best_month[0])} (${t.best_month[1]})` : ""}</div></div>
       <div class="tile"><div class="label">Éditeurs · auteurs</div><div class="value">${fmtN(t.publishers)} · ${fmtN(t.authors)}</div><div class="sub">depuis ${dfr(t.first_acquisition)}</div></div>
+      <div class="tile"><div class="label">Pile à lire</div><div class="value">${t.reading_tracked ? fmtN(t.to_read) : "—"}</div>
+        <div class="sub">${t.reading_tracked ? `${eur(t.to_read_value)} · ${fmtN(t.reading_tracked)} édition(s) suivie(s) en lecture` : "à renseigner dans la fiche d'une édition"}</div></div>
       <div class="tile"><div class="label">Prix relevés</div><div class="value">${fmtN(t.priced_volumes)}</div><div class="sub">tomes valorisés au prix boutique</div></div>
     </div>
     <div class="grid two">
@@ -556,7 +579,9 @@ const volumeColumns = [
   { key: "number", label: "Tome", num: true },
   { key: "publisher", label: "Éditeur" },
   { key: "release_date", label: "Sortie", render: (v) => dfr(v.release_date) },
-  { key: "state", label: "État", render: (v) => `<span class="badge ${v.state === "possede" ? "good" : v.state === "manquant" ? "accent" : "warn"}">${STATE_LABEL[v.state]}</span>`, exportValue: (v) => STATE_LABEL[v.state] },
+  { key: "state", label: "État", render: (v) => `<span class="badge ${v.state === "possede" ? "good" : v.state === "manquant" ? "accent" : "warn"}">${STATE_LABEL[v.state]}</span>${
+      v.state === "manquant" && S.data.editionsById[v.edition_id]?.status === "arret" ? ' <span class="badge warn" title="Édition en arrêt de commercialisation : stock qui se raréfie">⚠ épuisement</span>' : ""}`,
+    exportValue: (v) => STATE_LABEL[v.state] + (v.state === "manquant" && S.data.editionsById[v.edition_id]?.status === "arret" ? " (risque d'épuisement)" : "") },
   { key: "price_new", label: "Prix neuf", num: true, money: true, render: (v) => `${eur(v.price_new)}${v.price_source && !v.price_source.startsWith("prix") && v.price_source !== "manuel" && v.price_source !== "édition spéciale" ? ` <span class="badge good">${esc(v.price_source)}</span>` : ""}` },
   { key: "price_used", label: "Occasion", num: true, money: true, render: (v) => eur(v.price_used) },
   { key: "isbn", label: "ISBN" },
@@ -898,14 +923,125 @@ VIEWS.boutiques = (root) => {
   if (st.pending) { st.pending = false; runShopSearch(); }
 };
 
+// ---------------------------------------------------------------- budget et plan d'achat
+const monthKey = (offset = 0) => {
+  const [y, m] = S.data.today.split("-").map(Number);
+  const index = y * 12 + (m - 1) + offset;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+};
+const monthLong = (ym) => new Date(ym + "-01T00:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+
+function budgetState() {
+  const budget = Number(S.data.settings.monthly_budget) || 0;
+  const month = monthKey();
+  const todoVolume = (status) => new Set(S.todos.filter((t) => t.kind === "volume" && status.includes(t.status)).map((t) => t.ref_id));
+  const handled = todoVolume(["commande", "achete"]); // déjà commandés ou achetés : hors prévision
+  const followed = (v) => S.data.editionsById[v.edition_id]?.following === "suivie";
+  const spentIn = (m) => S.todos.filter((t) => t.status === "achete" && (t.purchased_at || "").startsWith(m)).reduce((a, t) => a + (t.price || 0), 0);
+  const releasesIn = (m) => S.data.volumes.filter((v) => (v.state === "a_paraitre" || v.state === "manquant") && followed(v)
+    && (v.release_date || "").startsWith(m) && !handled.has(v.id));
+  const committed = S.todos.filter((t) => t.status === "commande").reduce((a, t) => a + (t.price || 0), 0);
+  const spent = spentIn(month);
+  const monthReleases = releasesIn(month);
+  const releasesCost = monthReleases.reduce((a, v) => a + v.price_new, 0);
+  return { budget, month, handled, followed, spentIn, releasesIn, committed, spent, monthReleases, releasesCost,
+           remaining: budget - spent - committed - releasesCost, available: budget - spent - committed };
+}
+
+/* Plan d'achat : remplit le budget disponible du mois par priorité —
+   1. sorties du mois (ne pas décrocher), 2. risque d'épuisement (arrêt de commercialisation),
+   3. éditions les plus proches d'être complètes, puis rattrapage. Dans une édition, l'ordre
+   des tomes est respecté : un tome trop cher bloque les suivants de la même édition. */
+function purchasePlan(state) {
+  const candidates = [];
+  const seen = new Set();
+  const push = (v, reason, cls) => { if (!seen.has(v.id)) { seen.add(v.id); candidates.push({ v, reason, cls }); } };
+  state.monthReleases.sort((a, b) => a.release_date.localeCompare(b.release_date)).forEach((v) => push(v, "Sortie du mois", "accent"));
+  const missing = S.data.volumes.filter((v) => v.state === "manquant" && state.followed(v) && !state.handled.has(v.id));
+  const editionOf = (v) => S.data.editionsById[v.edition_id];
+  missing.filter((v) => editionOf(v)?.status === "arret")
+    .sort((a, b) => a.series.localeCompare(b.series, "fr") || (a.number ?? 0) - (b.number ?? 0))
+    .forEach((v) => push(v, "Risque d'épuisement", "warn"));
+  missing.sort((a, b) => (editionOf(a).missing - editionOf(b).missing) || a.series.localeCompare(b.series, "fr") || (a.number ?? 0) - (b.number ?? 0))
+    .forEach((v) => push(v, editionOf(v).missing <= 3 ? `Presque complète (${editionOf(v).missing} manquant${editionOf(v).missing > 1 ? "s" : ""})` : "Rattrapage", ""));
+  let left = state.available;
+  const blocked = new Set(), plan = [];
+  for (const c of candidates) {
+    if (plan.length >= 40 || left <= 0) break;
+    if (blocked.has(c.v.edition_id)) continue;
+    if (c.v.price_new <= left) { plan.push(c); left -= c.v.price_new; } else blocked.add(c.v.edition_id);
+  }
+  return { plan, total: state.available - left, left };
+}
+
+function renderBudget(el) {
+  const st = budgetState();
+  const { plan, total, left } = purchasePlan(st);
+  const forecast = [0, 1, 2, 3, 4, 5].map((i) => {
+    const m = monthKey(i), list = st.releasesIn(m);
+    return { m, count: list.length, cost: list.reduce((a, v) => a + v.price_new, 0) };
+  });
+  const history = Array.from({ length: 12 }, (_, i) => monthKey(i - 11)).map((m) => ({ label: m, count: Math.round(st.spentIn(m) * 100) / 100 }));
+  const hasHistory = history.some((h) => h.count > 0);
+  el.innerHTML = `
+    <div class="tiles">
+      <div class="tile ${st.remaining < 0 ? "over" : "hero"}"><div class="label">Reste ${monthLong(st.month)}</div><div class="value">${eur(st.remaining)}</div>
+        <div class="sub">${st.remaining < 0 ? "dépassement prévu" : "après sorties prévues"}</div></div>
+      <div class="tile"><div class="label">Budget mensuel</div>
+        <form id="budget-form" class="inline-form"><input name="budget" type="number" min="0" step="5" value="${st.budget}" aria-label="Budget mensuel"><button class="btn small">OK</button></form></div>
+      <div class="tile"><div class="label">Dépensé ce mois</div><div class="value">${eur(st.spent)}</div><div class="sub">+ ${eur(st.committed)} commandé</div></div>
+      <div class="tile"><div class="label">Sorties du mois</div><div class="value">${eur(st.releasesCost)}</div><div class="sub">${st.monthReleases.length} tome(s) suivi(s) non acheté(s)</div></div>
+    </div>
+    <div class="grid two">
+      <section class="card"><h3>Plan d'achat · ${monthLong(st.month)}</h3>
+        ${plan.length ? `<p class="muted">${plan.length} tome(s) pour ${eur(total)} — reste ${eur(left)} sur le disponible.</p>
+          <div class="plan">${plan.map((c) => `<div class="plan-item">
+            ${cover(c.v.image)}<span><strong>${esc(c.v.series)}</strong> t.${c.v.number ?? "?"}${c.v.edition !== "Édition simple" ? ` <span class="muted">${esc(c.v.edition)}</span>` : ""}<br>
+              <span class="badge ${c.cls}">${esc(c.reason)}</span> <span class="muted">${c.v.release_date ? dfr(c.v.release_date) : ""}</span></span>
+            <span class="num">${eur(c.v.price_new)}</span>
+            <button class="btn small ghost" data-compare-plan="${c.v.id}" title="Comparer les boutiques">⌕</button></div>`).join("")}</div>
+          <div class="toolbar mt"><button class="btn primary" data-plan-add>＋ Ajouter le plan à la liste</button></div>`
+        : `<p class="empty">${st.available <= 0 ? "Budget du mois déjà engagé." : "Rien à acheter : collection à jour 🎉"}</p>`}
+      </section>
+      <section class="card"><h3>Prévisionnel des sorties suivies</h3>
+        <div class="forecast">${forecast.map((f) => `<div class="forecast-row ${f.cost > st.budget ? "over" : ""}">
+          <span class="name">${esc(monthLong(f.m))}</span>
+          <span class="track"><span class="fill" data-w="${st.budget ? Math.min(100, (100 * f.cost) / st.budget) : 0}"></span></span>
+          <span class="val">${eur(f.cost)} <span class="muted">· ${f.count} t.</span></span></div>`).join("")}</div>
+        <p class="muted">Barre pleine = budget mensuel (${eur(st.budget)}). En rouge : mois où les seules sorties dépassent le budget.</p>
+        <h3 class="mt">Dépenses réelles (12 mois)</h3>
+        ${hasHistory ? '<div id="spend-chart"></div>' : '<p class="muted">Passez vos achats en « Acheté » avec le prix payé pour suivre vos dépenses réelles.</p>'}
+      </section>
+    </div>`;
+  Charts.applyWidths(el);
+  if (hasHistory) Charts.columns($("#spend-chart", el), history, { fmt: eur, labelFmt: monthFr });
+  $("#budget-form", el).addEventListener("submit", (e) => {
+    e.preventDefault();
+    guarded(e.submitter, async () => {
+      S.data.settings = await send("/api/settings", "PUT", { monthly_budget: Number(new FormData(e.target).get("budget")) || 0 });
+      render(); toast("Budget enregistré.");
+    });
+  });
+  $("[data-plan-add]", el)?.addEventListener("click", (e) => guarded(e.target, async () => {
+    const items = plan.map((c) => ({ kind: "volume", ref_id: c.v.id, label: volumeLabel(c.v), price: c.v.price_new, priority: 1, note: c.reason }));
+    const result = await send("/api/todos/bulk", "POST", { items });
+    await reloadTodos(); render();
+    toast(`${result.added} ajouté(s) à la liste${result.added < items.length ? ` (${items.length - result.added} déjà présents)` : ""}.`);
+  }));
+  el.querySelectorAll("[data-compare-plan]").forEach((b) => b.addEventListener("click", () => {
+    const v = S.data.volumesById[b.dataset.comparePlan];
+    Object.assign(S.shopSearch, { input: volumeLabel(v), volume_id: v.id, data: null, pending: true });
+    location.hash = "boutiques";
+  }));
+}
+
 VIEWS.todo = (root) => {
   const rows = filtered(S.todos);
   const open = S.todos.filter((t) => t.status === "a_acheter" || t.status === "commande");
   root.innerHTML = `
-    <div class="tiles">
-      <div class="tile hero"><div class="label">À acheter</div><div class="value">${fmtN(S.todos.filter((t) => t.status === "a_acheter").length)}</div><div class="sub">${fmtN(S.todos.filter((t) => t.status === "commande").length)} commandé(s)</div></div>
-      <div class="tile"><div class="label">Budget restant</div><div class="value">${eur(open.reduce((a, t) => a + (t.price || 0), 0))}</div></div>
-    </div>
+    <div id="budget"></div>
+    <h2 class="mt">Liste d'achats <span class="muted">· ${fmtN(open.length)} en cours · ${eur(open.reduce((a, t) => a + (t.price || 0), 0))}</span></h2>
+    <p class="muted">Passer un élément à « Acheté » enregistre la date du jour (modifiable) : le prix saisi compte alors dans les dépenses du mois.</p>
     <form id="todo-form" class="toolbar">
       <input name="label" placeholder="Ajouter un élément libre (ex : coffret One Piece)" required maxlength="300">
       <input name="price" type="number" step="0.01" min="0" placeholder="Prix" aria-label="Prix">
@@ -914,6 +1050,7 @@ VIEWS.todo = (root) => {
     </form>
     <div id="todo-table"></div>`;
   bindTableActions(root);
+  renderBudget($("#budget"));
   $("#todo-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -932,6 +1069,8 @@ VIEWS.todo = (root) => {
       { key: "price", label: "Prix", money: true, num: true, render: (t) => `<input type="number" step="0.01" min="0" data-field="price" data-id="${t.id}" value="${t.price ?? ""}" aria-label="Prix">` },
       { key: "shop", label: "Boutique", render: (t) => `<input data-field="shop" data-id="${t.id}" value="${esc(t.shop || "")}" maxlength="100" aria-label="Boutique">` },
       { key: "note", label: "Note", render: (t) => `<input data-field="note" data-id="${t.id}" value="${esc(t.note || "")}" maxlength="2000" aria-label="Note">` },
+      { key: "purchased_at", label: "Acheté le", render: (t) => (t.status === "achete"
+          ? `<input type="date" data-field="purchased_at" data-id="${t.id}" value="${esc(t.purchased_at || "")}" aria-label="Date d'achat">` : "—") },
       { key: "created_at", label: "Ajouté", render: (t) => dfr(t.created_at) },
       { key: "actions", label: "", nosort: true, noexport: true, render: (t) => `<button class="btn small ghost" data-del="${t.id}" aria-label="Supprimer">🗑</button>` },
     ],
@@ -942,9 +1081,10 @@ VIEWS.todo = (root) => {
         let value = input.value;
         if (field === "priority") value = Number(value);
         if (field === "price") value = value === "" ? null : Number(value);
+        if (field === "purchased_at" && value === "") return;
         await send(`/api/todos/${input.dataset.id}`, "PATCH", { [field]: value });
         await reloadTodos();
-        if (field === "status" || field === "priority") render();
+        if (["status", "priority", "price", "purchased_at"].includes(field)) render(); // budget recalculé
       })));
       c.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
         await send(`/api/todos/${b.dataset.del}`, "DELETE"); await reloadTodos(); render();
@@ -953,6 +1093,26 @@ VIEWS.todo = (root) => {
     },
   });
 };
+
+async function renderCalendarCard(el, known) {
+  const token = known !== undefined ? known : (await getJSON("/api/calendar").catch(() => ({}))).token;
+  const url = token ? `${location.origin}/calendar/${token}.ics` : "";
+  el.innerHTML = `<h2>Calendrier des sorties</h2>
+    <p class="muted">Abonnez votre agenda (téléphone, Google Agenda, Outlook) aux sorties des éditions suivies : mis à jour automatiquement.</p>
+    ${token ? `<input class="full-input" readonly value="${esc(url)}" aria-label="Adresse du calendrier">
+      <div class="toolbar mt"><button class="btn primary" data-cal-copy>Copier l'adresse</button>
+        <a class="btn" href="${esc(url.replace(/^https?:/, "webcal:"))}">S'abonner</a>
+        <button class="btn ghost" data-cal-new>Nouvelle adresse</button><button class="btn ghost" data-cal-off>Désactiver</button></div>
+      <p class="muted">Adresse secrète : la partager donne accès au planning (rien d'autre). « Nouvelle adresse » invalide l'ancienne.
+        Le certificat HTTPS étant local, installez sa racine sur le téléphone pour que l'agenda accepte l'abonnement.</p>`
+      : '<button class="btn primary" data-cal-new>Créer l\'adresse d\'abonnement</button>'}`;
+  const action = (body) => async (e) => guarded(e.target, async () => renderCalendarCard(el, (await send("/api/calendar", "POST", body)).token));
+  $("[data-cal-new]", el)?.addEventListener("click", action({}));
+  $("[data-cal-off]", el)?.addEventListener("click", action({ action: "disable" }));
+  $("[data-cal-copy]", el)?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(url); toast("Adresse copiée."); } catch { $("input", el).select(); }
+  });
+}
 
 VIEWS.reglages = (root) => {
   const st = S.data.settings, status = S.status || {};
@@ -994,7 +1154,8 @@ VIEWS.reglages = (root) => {
           <label><span><input type="checkbox" name="newvol" ${st.notify_new_volumes ? "checked" : ""}> Alerter des nouveaux tomes annoncés</span></label>
           <div class="toolbar"><button class="btn primary" type="submit">Enregistrer</button>
             <button class="btn" type="button" data-notify="test" ${status.discord ? "" : "disabled"}>Tester</button>
-            <button class="btn" type="button" data-notify="releases" ${status.discord ? "" : "disabled"}>Envoyer les alertes dues</button></div>
+            <button class="btn" type="button" data-notify="releases" ${status.discord ? "" : "disabled"}>Envoyer les alertes dues</button>
+            <button class="btn" type="button" data-notify="budget" ${status.discord ? "" : "disabled"} title="Envoyé automatiquement le 1er du mois">Récap budget du mois</button></div>
         </form>
       </section>
       <section class="card"><h2>Valorisation</h2>
@@ -1023,6 +1184,7 @@ VIEWS.reglages = (root) => {
           <div class="toolbar"><button class="btn" type="button" data-add-shop>＋ Boutique</button><button class="btn primary" type="submit">Enregistrer</button></div>
         </form>
       </section>
+      <section class="card" id="calendar-card"><h2>Calendrier des sorties</h2><p class="muted">Chargement…</p></section>
       <section class="card"><h2>Données</h2>
         <div class="toolbar">
           <button class="btn" data-workbook>⤓ Classeur Excel complet</button>
@@ -1057,6 +1219,7 @@ VIEWS.reglages = (root) => {
     await send("/api/account/integrations", "PUT", { discord_webhook: "" });
     await refreshStatus(); render(); toast("Webhook retiré.");
   }));
+  renderCalendarCard($("#calendar-card"));
   $("[data-clear-brave]")?.addEventListener("click", (e) => guarded(e.target, async () => {
     await send("/api/account/integrations", "PUT", { brave_api_key: "" });
     await refreshStatus(); render(); toast("Clé retirée.");

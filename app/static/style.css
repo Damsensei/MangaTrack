@@ -216,6 +216,22 @@ tr.sub > td { padding: .25rem .7rem .75rem 3.2rem; }
 }
 .journal-item:hover { border-color: var(--accent); }
 
+/* ---- budget ---- */
+.tile.over { background: var(--bad); border-color: var(--bad); color: #fff; }
+.tile.over .label, .tile.over .sub { color: inherit; opacity: .9; }
+.inline-form { display: flex; gap: .4rem; margin-top: .3rem; }
+.inline-form input { width: 100%; min-width: 0; font-size: 1.2rem; font-weight: 800; }
+.plan { display: grid; gap: .35rem; max-height: 520px; overflow-y: auto; }
+.plan-item { display: grid; grid-template-columns: auto 1fr auto auto; gap: .6rem; align-items: center; padding: .35rem .25rem; border-bottom: 1px solid var(--border); font-size: .88rem; }
+.forecast { display: grid; gap: .45rem; }
+.forecast-row { display: grid; grid-template-columns: minmax(0, 34%) 1fr auto; gap: .6rem; align-items: center; font-size: .85rem; }
+.forecast-row .name { text-transform: capitalize; }
+.forecast-row .track { background: var(--bar-track); border-radius: 4px; height: 12px; overflow: hidden; }
+.forecast-row .fill { display: block; height: 100%; background: var(--good); border-radius: 0 4px 4px 0; }
+.forecast-row.over .fill { background: var(--bad); }
+.forecast-row.over .val { color: var(--bad); font-weight: 700; }
+.full-input { width: 100%; font-size: .85rem; }
+
 /* ---- boutiques ---- */
 .shop-form { display: flex; gap: .5rem; flex-wrap: wrap; }
 .shop-form input { flex: 1 1 240px; min-width: 0; border-radius: 999px; padding: .6rem .9rem; }

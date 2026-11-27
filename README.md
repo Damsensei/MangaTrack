@@ -18,7 +18,8 @@ site ne propose pas (ou seulement en version payante). Elle ne modifie rien sur 
 | **Manquants** | Tomes parus non possédés des éditions suivies, budget neuf/occasion, sélection multiple → liste d'achats ou relevé de prix |
 | **Sorties** | Planning des tomes à paraître regroupé par mois, envoi du planning sur Discord |
 | **Idées** | Séries des mêmes auteurs (ex. *Naruto* → *Boruto* via « auteur original »), même univers (ex. *Saint Seiya* → *The Lost Canvas*), éditions liées ; les rééditions sont dans une catégorie séparée, masquée par défaut |
-| **À faire** | Liste d'achats : statut (à acheter, commandé, acheté, abandonné), priorité, prix, boutique, note |
+| **Prix** | Comparateur de boutiques par ISBN ou « série tome N », avec aperçu des résultats |
+| **Budget** | Budget mensuel, dépenses réelles, prévisionnel 6 mois, **plan d'achat automatique** (sorties du mois, risque d'épuisement, éditions presque complètes), liste d'achats |
 | **Réglages** | Synchronisation, alertes Discord, prix moyens, boutiques, classeur complet |
 
 Transverse :
@@ -29,7 +30,8 @@ Transverse :
   Amazon, FNAC, Bazar du Manga, Leboncoin (configurables), avec aperçu dans l'application
   quand le site l'autorise, repli par moteur de recherche (opérateurs `site:`) sinon, et
   filtre regex pour écarter les autres tomes.
-- **Alertes Discord** : rappel J-7 (précommande) et jour J pour les tomes des éditions suivies, annonce des nouveaux tomes.
+- **Alertes Discord** : rappel J-7 (précommande) et jour J pour les tomes des éditions suivies, annonce des nouveaux tomes, récapitulatif budget le 1er du mois.
+- **Pile à lire** (lu jusqu'au tome N) et **calendrier des sorties** (.ics) pour l'agenda du téléphone.
 - **Interface mobile** (barre d'onglets, tableaux en cartes), installable comme application (manifeste web).
 - **Première installation guidée** puis **connexion par mot de passe** (scrypt, cookie signé,
   limitation des essais), HTTPS par Caddy. Aucun secret à préparer.

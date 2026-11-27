@@ -30,6 +30,15 @@ def tick():
                 log.info("%s alertes de sortie envoyées", sent)
         except notify.NotifyError:
             log.exception("Alertes de sortie non envoyées")
+        with db.session() as connection:
+            digest_month = db.get_meta(connection, "monthly_digest_month")
+        if now.day == 1 and digest_month != today[:7]:
+            with db.session() as connection:
+                db.set_meta(connection, "monthly_digest_month", today[:7])
+            try:
+                notify.monthly_digest()
+            except notify.NotifyError:
+                log.exception("Récapitulatif mensuel non envoyé")
 
 
 def _loop():

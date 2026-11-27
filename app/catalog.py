@@ -58,6 +58,7 @@ class Catalog:
         self.follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM follows")}
         self.possessions = {r["volume_id"]: r["created_at"] for r in q("SELECT * FROM possessions")}
         self.edition_prices = {r["edition_id"]: r["unit_price"] for r in q("SELECT * FROM edition_prices")}
+        self.reading = {r["edition_id"]: r["read_upto"] for r in q("SELECT * FROM reading")}
         self.dismissed = {(r["kind"], r["ref_id"]) for r in q("SELECT * FROM dismissed")}
         self.todo_refs = {(r["kind"], r["ref_id"]) for r in q("SELECT kind, ref_id FROM todos WHERE ref_id IS NOT NULL")}
         self.volumes_by_edition = defaultdict(list)
@@ -172,6 +173,8 @@ class Catalog:
         acquired = sorted(self.possessions[v["id"]] for v in owned if self.possessions[v["id"]])
         cover = next((v["image_url"] for v in volumes if v["image_url"]), None)
         total = edition["volumes_count"] or len(volumes)
+        read_upto = self.reading.get(edition_id)
+        unread = [v for v in owned if read_upto is None or (v["number"] or 0) > read_upto]
         status = edition_status(edition)
         following = self.follows.get(edition_id)
         return {
@@ -201,6 +204,10 @@ class Catalog:
             "last_acquired": acquired[-1][:10] if acquired else None,
             "next_release": upcoming[0]["release_date"] if upcoming else None,
             "related": self.related(edition["series_id"]),
+            # Pile à lire : sans saisie, l'édition n'est pas comptée (lecture non suivie).
+            "read_upto": read_upto,
+            "to_read": len(unread) if read_upto is not None else None,
+            "to_read_value": round(sum(self.volume_price(v, edition)[0] for v in unread), 2) if read_upto is not None else None,
         }
 
     def volume_view(self, volume, edition_view):
@@ -399,6 +406,9 @@ def statistics(catalog, editions, volumes):
             "first_acquisition": acquisitions[0]["acquired_at"] if acquisitions else None,
             "last_acquisition": acquisitions[-1]["acquired_at"] if acquisitions else None,
             "priced_volumes": sum(1 for v in owned if v["price_source"] in {s["id"] for s in catalog.settings["shops"]}),
+            "reading_tracked": sum(1 for e in editions.values() if e["read_upto"] is not None),
+            "to_read": sum(e["to_read"] or 0 for e in editions.values()),
+            "to_read_value": round(sum(e["to_read_value"] or 0 for e in editions.values()), 2),
         },
         "by_publisher": _top(by_pub, pub_value),
         "by_type": _top(by_type, type_value),

@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 1.2.0 — 2026-11-28
+
+- Onglet « Budget » : budget mensuel, dépenses réelles (date d'achat), commandé, sorties du
+  mois, reste, prévisionnel 6 mois, historique 12 mois.
+- Plan d'achat automatique dans le budget : sorties du mois, risque d'épuisement, éditions
+  presque complètes, rattrapage ; ajout en un clic à la liste.
+- Badge « ⚠ épuisement » sur les tomes manquants des éditions en arrêt de commercialisation.
+- Pile à lire : « lu jusqu'au tome N » par édition, nombre et valeur des tomes non lus.
+- Calendrier des sorties (.ics) sur une adresse secrète révocable.
+- Discord : récapitulatif budget le 1er du mois.
+
 ## 1.1.0 — 2026-11-27
 
 - Assistant de première installation (compte, pseudo, Discord) ; aucun secret à préparer.
