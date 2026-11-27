@@ -4,7 +4,9 @@
 const S = {
   data: null, todos: [], status: null, view: "accueil", tokens: [],
   sort: {}, limits: {}, tables: {}, selected: new Set(),
-  collMode: "editions", collFilter: "suivie", suggCats: new Set(["auteur", "univers"]),
+  collMode: "series", collFilter: "suivie", expanded: new Set(),
+  evo: { grain: "mois", metric: "tomes", hideBulk: false }, journalDays: 15, onlyNew: false,
+  shopSearch: { input: "", volume_id: null, data: null, loading: false, pending: false }, suggCats: new Set(["auteur", "univers"]),
   withUpcoming: false, hideAdult: true, polling: null,
 };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -251,6 +253,21 @@ function openDialog(html) {
 function closeDialog() { $("#dialog").close(); }
 $("#dialog").addEventListener("click", (e) => { if (e.target.id === "dialog") closeDialog(); });
 
+const ownedBadge = (inCollection, owned) => (inCollection
+  ? `<span class="badge good">✓ Dans la collection${owned ? ` · ${fmtN(owned)} tome${owned > 1 ? "s" : ""}` : ""}</span>`
+  : '<span class="badge warn">Pas dans la collection</span>');
+
+function relatedSection(e) {
+  if (!e.related?.length) return "";
+  return `<h3 class="mt">Mangas liés</h3><div class="sub-list">${e.related.map((r) => {
+    const target = r.in_collection ? S.data.editions.find((x) => x.series_id === r.series_id && x.following === "suivie")
+      || S.data.editions.find((x) => x.series_id === r.series_id) : null;
+    const inner = `<span class="sub-text"><strong>${esc(r.title)}</strong><br><span class="muted">${esc(r.via.join(", "))}</span></span>${ownedBadge(r.in_collection, r.owned)}`;
+    return target ? `<button class="sub-item rel" data-related-edition="${target.id}">${inner}</button>`
+      : `<a class="sub-item rel" href="${mcLink("series", r.series_id)}" target="_blank" rel="noopener">${inner}</a>`;
+  }).join("")}</div>`;
+}
+
 const cover = (url, cls = "cover") => (url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="${cls}"></span>`);
 const mcLink = (kind, id) => `https://www.mangacollec.com/${kind}/${encodeURIComponent(id)}`;
 
@@ -282,8 +299,10 @@ function openEdition(id) {
     <div class="toolbar">
       ${missing.length ? `<button class="btn primary" data-add-missing>＋ ${missing.length} manquant(s) à la liste</button>` : ""}
       <a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>
-    </div>`);
+    </div>
+    ${relatedSection(e)}`);
   document.querySelectorAll("[data-vol]").forEach((b) => b.addEventListener("click", () => openVolume(b.dataset.vol)));
+  document.querySelectorAll("[data-related-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.relatedEdition)));
   $("#price-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     guarded(ev.submitter, async () => {
@@ -329,6 +348,7 @@ async function openVolume(id) {
     <div class="shop-list" id="price-list">${prices(info.prices)}</div>
     <div class="toolbar mt">
       <button class="btn" data-check>⟳ Relever les prix</button>
+      <button class="btn" data-compare>⌕ Comparer les boutiques</button>
       ${v.state !== "possede" ? `<button class="btn primary" data-todo>＋ À la liste</button>` : ""}
       <button class="btn ghost" data-back>← Édition</button>
     </div>
@@ -339,6 +359,12 @@ async function openVolume(id) {
     await reload();
   }));
   $("[data-todo]")?.addEventListener("click", (e) => guarded(e.target, () => addVolumesToTodo([id])));
+  $("[data-compare]").addEventListener("click", () => {
+    closeDialog();
+    Object.assign(S.shopSearch, { input: volumeLabel(S.data.volumesById[id] || v), volume_id: id, data: null, pending: true });
+    location.hash = "boutiques";
+    if (S.view === "boutiques") render();
+  });
   $("[data-back]").addEventListener("click", () => openEdition(v.edition_id));
 }
 
@@ -361,8 +387,8 @@ VIEWS.accueil = (root) => {
       <div class="tile"><div class="label">Prix relevés</div><div class="value">${fmtN(t.priced_volumes)}</div><div class="sub">tomes valorisés au prix boutique</div></div>
     </div>
     <div class="grid two">
-      <section class="card"><h3>Acquisitions par mois (12 derniers)</h3><div id="c-months"></div></section>
-      <section class="card"><h3>Croissance de la collection</h3><div id="c-cumul"></div></section>
+      <section class="card wide" id="evolution"></section>
+      <section class="card wide" id="journal"></section>
       <section class="card"><h3>Prochaines sorties suivies</h3>${upcoming.length ? upcoming.map((v) => `
         <div class="release" data-vol="${v.id}"><div class="day">${new Date(v.release_date + "T00:00:00").getDate()}<small>${new Date(v.release_date + "T00:00:00").toLocaleDateString("fr-FR", { month: "short" })}</small></div>
         ${cover(v.image)}<div><strong>${esc(v.series)}</strong> t.${v.number}<br><span class="muted">${esc(v.publisher)}</span></div><span class="num">${eur(v.price_new)}</span></div>`).join("") : '<p class="empty">Aucune sortie annoncée.</p>'}
@@ -381,8 +407,8 @@ VIEWS.accueil = (root) => {
       <section class="card"><h3>Les plus confidentielles</h3><div id="c-rare"></div></section>
     </div>`;
   const vols = (v) => `${fmtN(v)} tome${v > 1 ? "s" : ""}`;
-  Charts.columns($("#c-months"), st.acquisitions_month, { fmt: vols, labelFmt: monthFr });
-  Charts.line($("#c-cumul"), st.acquisitions_cumulative, { fmt: vols, labelFmt: monthFr });
+  renderEvolution($("#evolution"));
+  renderJournal($("#journal"));
   Charts.hbars($("#c-pub"), st.by_publisher, { fmt: vols, extra: (r) => eur(r.value) });
   Charts.hbars($("#c-pubval"), [...st.by_publisher].map((r) => ({ ...r, count: r.value })).sort((a, b) => b.count - a.count), { fmt: eur });
   Charts.hbars($("#c-kind"), st.by_kind, { fmt: vols });
@@ -397,6 +423,116 @@ VIEWS.accueil = (root) => {
   Charts.hbars($("#c-rare"), st.least_popular, { fmt: (v) => `${fmtN(v)} suivis`, limit: 10 });
   root.querySelectorAll("[data-vol]").forEach((el) => el.addEventListener("click", () => openVolume(el.dataset.vol)));
 };
+
+// ---------------------------------------------------------------- évolution des achats
+// Date d'ajout = date d'ajout du tome sur MangaCollec (pas forcément la date d'achat).
+const BULK_DAY = 40; // au-delà : import en masse (saisie initiale), masquable
+const GRAINS = { jour: "Jour", semaine: "Semaine", mois: "Mois", annee: "Année" };
+
+function periodKey(date, grain) {
+  if (grain === "jour") return date;
+  if (grain === "mois") return date.slice(0, 7);
+  if (grain === "annee") return date.slice(0, 4);
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); // lundi
+  return d.toISOString().slice(0, 10);
+}
+function nextPeriod(key, grain) {
+  if (grain === "annee") return String(+key + 1);
+  if (grain === "mois") {
+    let [y, m] = key.split("-").map(Number);
+    if (++m > 12) { m = 1; y += 1; }
+    return `${y}-${String(m).padStart(2, "0")}`;
+  }
+  const d = new Date(key + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + (grain === "jour" ? 1 : 7));
+  return d.toISOString().slice(0, 10);
+}
+function periodLabel(key, grain) {
+  return grain === "jour" ? dfr(key) : grain === "semaine" ? `sem. du ${dfr(key)}` : grain === "mois" ? monthFr(key) : key;
+}
+function ownedWithDate() { return S.data.volumes.filter((v) => v.state === "possede" && v.acquired_at); }
+function bulkDays(vols) {
+  const perDay = {};
+  vols.forEach((v) => (perDay[v.acquired_at] = (perDay[v.acquired_at] || 0) + 1));
+  return new Set(Object.keys(perDay).filter((d) => perDay[d] >= BULK_DAY));
+}
+
+function renderEvolution(el) {
+  const ev = S.evo, all = ownedWithDate(), bulk = bulkDays(all);
+  let vols = ev.hideBulk ? all.filter((v) => !bulk.has(v.acquired_at)) : all;
+  if (ev.grain === "jour") {
+    const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+    vols = vols.filter((v) => v.acquired_at >= since);
+  }
+  const measure = ev.metric === "tomes" ? () => 1 : (v) => v.price_new;
+  const fmt = ev.metric === "tomes" ? (n) => `${fmtN(n)} tome${n > 1 ? "s" : ""}` : eur;
+  const totals = {};
+  vols.forEach((v) => { const k = periodKey(v.acquired_at, ev.grain); totals[k] = (totals[k] || 0) + measure(v); });
+  const keys = Object.keys(totals).sort();
+  const series = [];
+  if (keys.length) {
+    const last = periodKey(S.data.today, ev.grain);
+    for (let k = keys[0]; k <= last; k = nextPeriod(k, ev.grain)) series.push({ label: k, count: Math.round((totals[k] || 0) * 100) / 100 });
+  }
+  let running = 0;
+  const cumul = series.map((p) => ({ label: p.label, count: Math.round((running += p.count) * 100) / 100 }));
+  const total = series.reduce((a, p) => a + p.count, 0);
+  const best = series.reduce((a, p) => (p.count > a.count ? p : a), { count: 0 });
+  el.innerHTML = `
+    <h3>Évolution des achats</h3>
+    <div class="toolbar">
+      <div class="chips">${Object.entries(GRAINS).map(([k, l]) => `<button class="chip" data-grain="${k}" aria-pressed="${ev.grain === k}">${l}</button>`).join("")}</div>
+      <div class="chips"><button class="chip" data-metric="tomes" aria-pressed="${ev.metric === "tomes"}">Tomes</button>
+        <button class="chip" data-metric="euros" aria-pressed="${ev.metric === "euros"}">Valeur €</button></div>
+      ${bulk.size ? `<button class="chip" data-bulk aria-pressed="${ev.hideBulk}">Masquer les imports en masse (${bulk.size} jour${bulk.size > 1 ? "s" : ""} ≥ ${BULK_DAY} tomes)</button>` : ""}
+    </div>
+    <p class="muted">${fmt(total)} sur ${series.length} période(s)${ev.grain === "jour" ? " (180 derniers jours)" : ""} · moyenne ${fmt(Math.round((total / (series.length || 1)) * 100) / 100)} · record ${best.label ? `${periodLabel(best.label, ev.grain)} (${fmt(best.count)})` : "—"}</p>
+    <div class="grid two"><div><h3>Ajouts par ${GRAINS[ev.grain].toLowerCase()}</h3><div id="evo-bars"></div></div>
+      <div><h3>Cumul</h3><div id="evo-line"></div></div></div>`;
+  const labelFmt = (k) => periodLabel(k, ev.grain);
+  Charts.columns($("#evo-bars", el), series, { fmt, labelFmt });
+  Charts.line($("#evo-line", el), cumul, { fmt, labelFmt });
+  el.querySelectorAll("[data-grain]").forEach((b) => b.addEventListener("click", () => { ev.grain = b.dataset.grain; renderEvolution(el); }));
+  el.querySelectorAll("[data-metric]").forEach((b) => b.addEventListener("click", () => { ev.metric = b.dataset.metric; renderEvolution(el); }));
+  $("[data-bulk]", el)?.addEventListener("click", () => { ev.hideBulk = !ev.hideBulk; renderEvolution(el); });
+}
+
+// « 1, 2, 3, 5 » -> « 1–3, 5 »
+function ranges(numbers) {
+  const sorted = [...new Set(numbers.filter((n) => n != null))].sort((a, b) => a - b);
+  const parts = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(i === j ? `${sorted[i]}` : `${sorted[i]}–${sorted[j]}`);
+    i = j;
+  }
+  return parts.join(", ");
+}
+
+function renderJournal(el) {
+  const all = ownedWithDate(), bulk = bulkDays(all);
+  const days = {};
+  all.forEach((v) => (days[v.acquired_at] ||= []).push(v));
+  const dates = Object.keys(days).sort().reverse();
+  const shown = dates.slice(0, S.journalDays);
+  el.innerHTML = `<h3>Journal des ajouts</h3>
+    ${shown.map((d) => {
+      const list = days[d], byEdition = {};
+      list.forEach((v) => (byEdition[v.edition_id] ||= []).push(v));
+      return `<div class="journal-day"><div class="journal-date"><strong>${new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</strong>
+          <span class="muted">${list.length} tome${list.length > 1 ? "s" : ""} · ${eur(list.reduce((a, v) => a + v.price_new, 0))}</span>
+          ${bulk.has(d) ? '<span class="badge">import en masse</span>' : ""}</div>
+        <div class="journal-items">${Object.entries(byEdition).slice(0, bulk.has(d) ? 8 : 50).map(([eid, vs]) => `
+          <button class="journal-item" data-edition="${eid}">${cover(vs[0].image)}<span><strong>${esc(vs[0].series)}</strong>${vs[0].edition !== "Édition simple" ? ` <span class="muted">${esc(vs[0].edition)}</span>` : ""}<br>
+            <span class="muted">t. ${esc(ranges(vs.map((v) => v.number)))}</span></span></button>`).join("")}
+          ${bulk.has(d) && Object.keys(byEdition).length > 8 ? `<span class="muted">… et ${Object.keys(byEdition).length - 8} autres séries</span>` : ""}</div></div>`;
+    }).join("") || '<p class="empty">Aucune date d\'ajout disponible.</p>'}
+    ${dates.length > shown.length ? `<div class="more"><button class="btn" data-more-days>Jours précédents (${dates.length - shown.length})</button></div>` : ""}`;
+  el.querySelectorAll("[data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
+  $("[data-more-days]", el)?.addEventListener("click", () => { S.journalDays += 15; renderJournal(el); });
+}
 
 const editionColumns = [
   { key: "cover", label: "", cover: true, nosort: true, noexport: true, render: (e) => cover(e.cover) },
@@ -429,8 +565,57 @@ const volumeColumns = [
 const visible = (cols) => cols.filter((c) => !c.noshow);
 const withHidden = (cols) => cols; // les colonnes noshow restent exportées
 
+// Une ligne par série (éditions regroupées) ; le détail se déplie sous la ligne.
+function seriesRows(editions) {
+  const groups = new Map();
+  for (const e of editions) {
+    let g = groups.get(e.series_id);
+    if (!g) {
+      g = { id: e.series_id, series: e.series, editions: [], owned: 0, released: 0, upcoming: 0, missing: 0,
+            value_new: 0, missing_cost: 0, cover: e.cover, publishers: new Set(), statuses: new Set(),
+            type: e.type, authors: e.authors, kinds: e.kinds, last_acquired: null };
+      groups.set(e.series_id, g);
+    }
+    g.editions.push(e);
+    g.owned += e.owned; g.released += e.released; g.upcoming += e.upcoming; g.missing += e.missing;
+    g.value_new += e.value_new; g.missing_cost += e.missing_cost;
+    g.publishers.add(e.publisher); g.statuses.add(e.status_label);
+    g.cover ||= e.cover;
+    if (e.last_acquired && (!g.last_acquired || e.last_acquired > g.last_acquired)) g.last_acquired = e.last_acquired;
+  }
+  return [...groups.values()].map((g) => ({
+    ...g, publisher: [...g.publishers].join(", "), status_label: [...g.statuses].join(", "),
+    completion: g.released ? Math.round((100 * g.owned) / g.released) : 0, count: g.editions.length,
+  }));
+}
+
+const seriesColumns = [
+  { key: "cover", label: "", cover: true, nosort: true, noexport: true, render: (s) => cover(s.cover) },
+  { key: "series", label: "Série", primary: true, render: (s) =>
+      `<span class="chevron" aria-hidden="true">${S.expanded.has(s.id) ? "▾" : "▸"}</span> ${esc(s.series)}${s.count > 1 ? ` <span class="badge">${s.count} éditions</span>` : ""}` },
+  { key: "publisher", label: "Éditeur" },
+  { key: "status_label", label: "Statut", render: (s) => [...s.statuses].map((x) => `<span class="badge">${esc(x)}</span>`).join(" ") },
+  { key: "owned", label: "Possédés", num: true, render: (s) => `${s.owned}/${s.released}${s.upcoming ? ` <span class="muted">+${s.upcoming}</span>` : ""}`, exportValue: (s) => s.owned },
+  { key: "completion", label: "Complétion", num: true, render: (s) => `<div class="progress" title="${s.completion} %"><span data-w="${s.completion}"></span></div>`, exportValue: (s) => s.completion },
+  { key: "value_new", label: "Valeur", num: true, money: true, render: (s) => eur(s.value_new) },
+  { key: "missing_cost", label: "Pour compléter", num: true, money: true, render: (s) => (s.missing ? eur(s.missing_cost) : "—") },
+  { key: "last_acquired", label: "Dernier ajout", render: (s) => dfr(s.last_acquired) },
+  { key: "count", label: "Éditions", noshow: true },
+  { key: "authors", label: "Auteurs", noshow: true, exportValue: (s) => s.authors.join(", ") },
+];
+
+function seriesDetail(s) {
+  return `<div class="sub-list">${s.editions.map((e) => `
+    <button class="sub-item" data-edition="${e.id}">
+      ${cover(e.cover)}
+      <span class="sub-text"><strong>${esc(e.edition)}</strong> · ${esc(e.publisher)}<br>
+        <span class="muted">${esc(e.status_label)} · ${esc(e.following)} · ${e.owned}/${e.released}${e.upcoming ? ` (+${e.upcoming} à paraître)` : ""} · ${eur(e.value_new)}</span></span>
+      <span class="progress"><span data-w="${e.completion}"></span></span>
+    </button>`).join("")}</div>`;
+}
+
 VIEWS.collection = (root) => {
-  const modes = { editions: "Éditions", volumes: "Tomes" };
+  const modes = { series: "Séries", editions: "Éditions", volumes: "Tomes" };
   const filters = { suivie: "Suivies", "abandonnée": "Abandonnées", tous: "Toutes" };
   root.innerHTML = `
     <div class="toolbar">
@@ -444,7 +629,27 @@ VIEWS.collection = (root) => {
   root.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { S.collFilter = b.dataset.filter; render(); }));
   bindTableActions(root);
   const keep = (following) => S.collFilter === "tous" || following === S.collFilter;
-  if (S.collMode === "editions") {
+  if (S.collMode === "series") {
+    const rows = seriesRows(filtered(S.data.editions.filter((e) => keep(e.following))));
+    $("#coll-summary").textContent = `${fmtN(rows.length)} séries · ${fmtN(rows.reduce((a, s) => a + s.owned, 0))} tomes · ${eur(rows.reduce((a, s) => a + s.value_new, 0))} — toucher une série pour voir ses éditions`;
+    const spec = {
+      id: "collection", title: "Collection — séries", rows, columns: visible(seriesColumns),
+      defaultSort: { key: "series", dir: 1 },
+      onRow: (id) => { S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); renderTable($("#coll-table"), spec); },
+      after: (c) => {
+        const byId = Object.fromEntries(rows.map((s) => [s.id, s]));
+        c.querySelectorAll("tbody tr[data-id]").forEach((tr) => {
+          if (!S.expanded.has(tr.dataset.id) || !byId[tr.dataset.id]) return;
+          tr.classList.add("open");
+          tr.insertAdjacentHTML("afterend", `<tr class="sub"><td colspan="${spec.columns.length}">${seriesDetail(byId[tr.dataset.id])}</td></tr>`);
+        });
+        Charts.applyWidths(c);
+        c.querySelectorAll("[data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
+      },
+    };
+    renderTable($("#coll-table"), spec);
+    S.tables.collection.columns = withHidden(seriesColumns);
+  } else if (S.collMode === "editions") {
     const rows = filtered(S.data.editions.filter((e) => keep(e.following)));
     $("#coll-summary").textContent = `${fmtN(rows.length)} éditions · ${fmtN(rows.reduce((a, e) => a + e.owned, 0))} tomes · ${eur(rows.reduce((a, e) => a + e.value_new, 0))}`;
     renderTable($("#coll-table"), {
@@ -531,14 +736,15 @@ VIEWS.sorties = (root) => {
 };
 
 VIEWS.suggestions = (root) => {
-  const all = S.data.suggestions.filter((s) => S.suggCats.has(s.category) && !(S.hideAdult && s.adult));
+  const all = S.data.suggestions.filter((s) => S.suggCats.has(s.category) && !(S.hideAdult && s.adult) && !(S.onlyNew && s.in_collection));
   const rows = filtered(all);
   const counts = {};
   S.data.suggestions.forEach((s) => (counts[s.category] = (counts[s.category] || 0) + 1));
   root.innerHTML = `
     <div class="toolbar">
       <div class="chips">${Object.entries(CAT_LABEL).map(([k, l]) => `<button class="chip" data-cat="${k}" aria-pressed="${S.suggCats.has(k)}">${l} (${counts[k] || 0})</button>`).join("")}
-        <button class="chip" data-adult aria-pressed="${S.hideAdult}">Masquer adulte</button></div>
+        <button class="chip" data-adult aria-pressed="${S.hideAdult}">Masquer adulte</button>
+        <button class="chip" data-onlynew aria-pressed="${S.onlyNew}">Seulement les séries non commencées</button></div>
       ${tableActions("suggestions")}
     </div>
     <p class="muted">Basé sur les auteurs de vos séries (y compris « auteur original ») et les titres d'un même univers. Les rééditions sont dans « Autres éditions ».</p>
@@ -547,6 +753,7 @@ VIEWS.suggestions = (root) => {
         <div><div class="title">${esc(s.series)}</div>
           <div class="muted">${esc(s.publisher)} · ${s.total} tome(s) · ${esc(s.status_label)}</div>
           <div><span class="badge accent">${esc(CAT_LABEL[s.category])}</span> <span class="badge">${eur(s.cost)}</span> <span class="badge">${fmtN(s.popularity)} suivis</span></div>
+          <div class="mt-s">${ownedBadge(s.in_collection, s.owned_in_series)}</div>
           <ul class="reasons">${s.reasons.slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
         <div class="actions">
           <button class="btn small primary" data-sugg-todo="${s.id}" ${s.in_todo ? "disabled" : ""}>${s.in_todo ? "Dans la liste" : "＋ À la liste"}</button>
@@ -559,6 +766,7 @@ VIEWS.suggestions = (root) => {
       { key: "series", label: "Série" }, { key: "edition", label: "Édition" }, { key: "publisher", label: "Éditeur" },
       { key: "category", label: "Catégorie", value: (s) => CAT_LABEL[s.category] }, { key: "total", label: "Tomes", num: true },
       { key: "status_label", label: "Statut" }, { key: "cost", label: "Coût estimé", money: true },
+      { key: "owned_in_series", label: "Déjà possédés (série)", num: true },
       { key: "reasons", label: "Pourquoi", value: (s) => s.reasons.join(" ; ") },
     ],
   };
@@ -567,6 +775,7 @@ VIEWS.suggestions = (root) => {
     S.suggCats.has(b.dataset.cat) ? S.suggCats.delete(b.dataset.cat) : S.suggCats.add(b.dataset.cat); render();
   }));
   $("[data-adult]").addEventListener("click", () => { S.hideAdult = !S.hideAdult; render(); });
+  $("[data-onlynew]").addEventListener("click", () => { S.onlyNew = !S.onlyNew; render(); });
   $("[data-more-sugg]")?.addEventListener("click", () => { S.limits.sugg = (S.limits.sugg || 60) + 60; render(); });
   root.querySelectorAll("[data-sugg-todo]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
     const s = S.data.suggestions.find((x) => x.id === b.dataset.suggTodo);
@@ -577,6 +786,94 @@ VIEWS.suggestions = (root) => {
     await send(`/api/suggestions/${encodeURIComponent(b.dataset.dismiss)}/dismiss`, "POST", {});
     S.data.suggestions = S.data.suggestions.filter((s) => s.id !== b.dataset.dismiss); render();
   })));
+};
+
+// ---------------------------------------------------------------- boutiques
+const SHOP_STATUS = {
+  ok: ["good", "résultats"], aucun: ["", "aucun résultat"], lien: ["", "lien direct"],
+  bloque: ["warn", "bloqué par le site"], injoignable: ["warn", "injoignable"],
+};
+
+// Propositions : tomes manquants / à paraître (avec ISBN) puis séries de la collection et des idées.
+function shopSuggestions() {
+  const map = new Map();
+  const wanted = S.data.volumes.filter((v) => (v.state === "manquant" || v.state === "a_paraitre") && S.data.editionsById[v.edition_id]?.following === "suivie")
+    .sort((a, b) => (a.release_date || "").localeCompare(b.release_date || ""));
+  wanted.forEach((v) => map.set(volumeLabel(v), { volume_id: v.id }));
+  [...new Set(S.data.editions.map((e) => e.series))].sort((a, b) => a.localeCompare(b, "fr")).forEach((s) => map.has(s) || map.set(s, {}));
+  S.data.suggestions.forEach((s) => map.has(s.series) || map.set(s.series, {}));
+  return map;
+}
+
+async function runShopSearch(refresh = false) {
+  const st = S.shopSearch, text = st.input.trim();
+  if (!text && !st.volume_id) return;
+  const body = { query: text, refresh };
+  if (st.volume_id) body.volume_id = st.volume_id;
+  else if (/^[0-9Xx-]{10,17}$/.test(text)) { body.isbn = text; body.query = ""; }
+  st.loading = true; render();
+  try {
+    st.data = await send("/api/search", "POST", body);
+    if (st.volume_id) reload().catch(() => {}); // un prix neuf a pu être relevé
+  } catch (error) { toast(error.message); } finally { st.loading = false; render(); }
+}
+
+function shopBlock(r) {
+  const [cls, label] = SHOP_STATUS[r.status] || ["warn", r.status];
+  const count = r.status === "ok" ? `${r.results.length} ${label}` : label;
+  const body = r.results.length
+    ? `<div class="shop-results">${r.results.map((x) => `
+        <a class="shop-card" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">
+          ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="shop-noimg"></span>'}
+          <span class="shop-title">${esc(x.title)}</span>
+          <span class="muted">${esc(x.condition || "")}${x.in_stock === 0 ? " · rupture" : x.in_stock === 1 && r.condition === "neuf" ? " · en stock" : ""}</span>
+          <strong>${x.price != null ? eur(x.price) : "—"}${x.total ? ` <span class="muted">(${eur(x.total)} avec frais)</span>` : ""}</strong>
+        </a>`).join("")}</div>`
+    : `<p class="muted">${{
+        lien: "Aperçu indisponible : ce site refuse les recherches automatiques. Utiliser le lien.",
+        bloque: "Le site a refusé la requête (protection anti-robot). Utiliser le lien, ou activer « UA navigateur » pour cette boutique dans Réglages si vous l'acceptez.",
+        aucun: "Aucun résultat sur ce site.", injoignable: "Site injoignable pour le moment.",
+      }[r.status] || ""}</p>`;
+  return `<section class="card shop-block">
+    <div class="shop-head"><strong>${esc(r.name)}</strong> <span class="badge">${esc(r.condition)}</span>
+      <span class="badge ${cls}">${esc(count)}</span>${r.cached ? '<span class="badge" title="Résultat de moins de 6 h">cache</span>' : ""}
+      <span class="spacer"></span><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Ouvrir sur le site ↗</a></div>
+    ${body}</section>`;
+}
+
+VIEWS.boutiques = (root) => {
+  const st = S.shopSearch, options = shopSuggestions();
+  const quick = [...options.entries()].filter(([, o]) => o.volume_id).slice(0, 6);
+  const data = st.data;
+  const ordered = data ? [...data.results].sort((a, b) => (b.results.length > 0) - (a.results.length > 0)) : [];
+  const best = data ? data.results.flatMap((r) => r.results.filter((x) => x.price != null).map((x) => ({ ...x, shop: r.name }))) : [];
+  const cheapest = best.length ? best.reduce((a, b) => ((b.total || b.price) < (a.total || a.price) ? b : a)) : null;
+  root.innerHTML = `
+    <form id="shop-form" class="shop-form">
+      <input id="shop-q" list="shop-suggest" value="${esc(st.input)}" placeholder="Titre, « One Piece tome 112 » ou ISBN" autocomplete="off" enterkeyhint="search">
+      <datalist id="shop-suggest">${[...options.keys()].slice(0, 600).map((k) => `<option value="${esc(k)}"></option>`).join("")}</datalist>
+      <button class="btn primary" type="submit" ${st.loading ? "disabled" : ""}>Rechercher</button>
+      ${data ? `<button class="btn ghost" type="button" data-refresh ${st.loading ? "disabled" : ""}>Actualiser</button>` : ""}
+    </form>
+    ${quick.length ? `<div class="chips mt-s"><span class="muted">À acheter :</span>${quick.map(([label, o]) => `<button class="chip" data-quick="${esc(o.volume_id)}">${esc(label)}</button>`).join("")}</div>` : ""}
+    <p class="muted">Aperçu direct pour les sites qui l'autorisent ; liens pour les autres. Résultats gardés 6 h.${st.volume_id ? " Tome de la collection : l'ISBN est utilisé et le prix neuf trouvé est enregistré." : ""}</p>
+    ${st.loading ? `<p class="empty">Recherche en cours…</p>` : ""}
+    ${!st.loading && cheapest ? `<div class="tile hero"><div class="label">Moins cher trouvé</div><div class="value">${eur(cheapest.total || cheapest.price)}</div>
+       <div class="sub">${esc(cheapest.shop)} · ${esc(cheapest.title)}${cheapest.total ? " (frais inclus)" : ""}</div></div>` : ""}
+    <div class="shop-list-blocks">${!st.loading ? ordered.map(shopBlock).join("") : ""}</div>`;
+  const input = $("#shop-q");
+  $("#shop-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    st.input = input.value;
+    st.volume_id = options.get(input.value.trim())?.volume_id || null;
+    runShopSearch();
+  });
+  $("[data-refresh]")?.addEventListener("click", () => runShopSearch(true));
+  root.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
+    Object.assign(st, { input: b.textContent, volume_id: b.dataset.quick });
+    runShopSearch();
+  }));
+  if (st.pending) { st.pending = false; runShopSearch(); }
 };
 
 VIEWS.todo = (root) => {
@@ -688,14 +985,17 @@ VIEWS.reglages = (root) => {
         </form>
       </section>
       <section class="card"><h2>Boutiques</h2>
-        <p class="muted"><code>{isbn}</code> et <code>{query}</code> (série + tome) sont remplacés dans l'URL. « Auto » = relevé de prix à la demande (lecture des données produit standard ; les sites anti-robot répondront « bloqué »).</p>
+        <p class="muted"><code>{isbn}</code> et <code>{query}</code> (série + tome) sont remplacés dans l'URL. « Aperçu » affiche les résultats dans l'onglet Boutiques ; « relevé de prix auto » sert au bouton « Relever les prix ». Les sites anti-robot répondent « bloqué » : le lien reste disponible.</p>
         <form id="shops-form">
           ${st.shops.map((s, i) => `<div class="form-grid" data-shop="${i}">
             <input name="id" value="${esc(s.id)}" aria-label="Identifiant" pattern="[a-z0-9_-]+">
             <input name="name" value="${esc(s.name)}" aria-label="Nom">
             <select name="condition"><option ${s.condition === "neuf" ? "selected" : ""}>neuf</option><option ${s.condition === "occasion" ? "selected" : ""}>occasion</option></select>
             <input name="url" value="${esc(s.url)}" aria-label="URL">
-            <label><span><input type="checkbox" name="auto" ${s.auto ? "checked" : ""}> auto</span></label></div>`).join("<hr>")}
+            <select name="preview" aria-label="Aperçu">${[["", "Lien seul"], ["jsonld", "Aperçu : données produit"], ["vinted", "Aperçu : Vinted"]]
+              .map(([k, l]) => `<option value="${k}" ${(s.preview || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+            <label><span><input type="checkbox" name="auto" ${s.auto ? "checked" : ""}> relevé de prix auto</span></label>
+            <label title="Se présenter comme un navigateur : certains sites refusent sinon. À activer en connaissance de cause."><span><input type="checkbox" name="browser_ua" ${s.browser_ua ? "checked" : ""}> UA navigateur</span></label></div>`).join("<hr>")}
           <div class="toolbar"><button class="btn" type="button" data-add-shop>＋ Boutique</button><button class="btn primary" type="submit">Enregistrer</button></div>
         </form>
       </section>
@@ -763,7 +1063,7 @@ VIEWS.reglages = (root) => {
     });
   });
   $("[data-add-shop]").addEventListener("click", () => {
-    S.data.settings.shops.push({ id: "boutique", name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false });
+    S.data.settings.shops.push({ id: "boutique", name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false, preview: "", browser_ua: false });
     render();
   });
   $("#shops-form").addEventListener("submit", (e) => {
@@ -771,6 +1071,7 @@ VIEWS.reglages = (root) => {
     const shops = [...root.querySelectorAll("[data-shop]")].map((row) => ({
       id: $("[name=id]", row).value.trim(), name: $("[name=name]", row).value.trim(), condition: $("[name=condition]", row).value,
       url: $("[name=url]", row).value.trim(), auto: $("[name=auto]", row).checked,
+      preview: $("[name=preview]", row).value, browser_ua: $("[name=browser_ua]", row).checked,
     })).filter((s) => s.id && s.url.length > 8);
     guarded(e.submitter, async () => { S.data.settings = await send("/api/settings", "PUT", { shops }); toast("Boutiques enregistrées."); render(); });
   });
@@ -786,7 +1087,7 @@ VIEWS.reglages = (root) => {
 function render() {
   const view = VIEWS[S.view] ? S.view : "accueil";
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
-  document.body.classList.toggle("no-search", view === "accueil" || view === "reglages");
+  document.body.classList.toggle("no-search", ["accueil", "reglages", "boutiques"].includes(view));
   const root = $("#view");
   if (!S.data) { root.innerHTML = '<p class="empty">Chargement…</p>'; return; }
   if (!S.data.volumes.length && view !== "reglages") {

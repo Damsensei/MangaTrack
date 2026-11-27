@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS prices (
     url TEXT, status TEXT, fetched_at TEXT,
     PRIMARY KEY (volume_id, shop, condition)
 );
+CREATE TABLE IF NOT EXISTS shop_cache (url TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS edition_prices (edition_id TEXT PRIMARY KEY, unit_price REAL);
 
 CREATE TABLE IF NOT EXISTS todos (
@@ -82,17 +83,26 @@ DEFAULT_SETTINGS = {
     "notify_new_volumes": True,
     "notify_enabled": True,
     "upcoming_days": 90,
+    # preview : format de l'aperçu (« jsonld », « vinted », vide = lien seul).
+    # Constat du 27/11/2026 : Amazon (202 + vérification), FNAC, Leboncoin (403) et
+    # Bazar du Manga (503) refusent les requêtes automatiques ; BDfugue refuse un
+    # User-Agent non navigateur ; Vinted répond.
     "shops": [
+        {"id": "bdfugue", "name": "BDfugue", "condition": "neuf",
+         "url": "https://www.bdfugue.com/catalogsearch/result/?q={isbn}",
+         "auto": True, "preview": "jsonld", "browser_ua": False},
         {"id": "amazon", "name": "Amazon", "condition": "neuf",
-         "url": "https://www.amazon.fr/s?k={isbn}", "auto": True},
+         "url": "https://www.amazon.fr/s?k={isbn}", "auto": False, "preview": "", "browser_ua": False},
         {"id": "fnac", "name": "FNAC", "condition": "neuf",
-         "url": "https://www.fnac.com/SearchResult/ResultList.aspx?Search={isbn}", "auto": True},
+         "url": "https://www.fnac.com/SearchResult/ResultList.aspx?Search={isbn}",
+         "auto": False, "preview": "", "browser_ua": False},
         {"id": "bazardumanga", "name": "Bazar du Manga", "condition": "neuf",
-         "url": "https://www.google.com/search?q=site%3Abazardumanga.com+{isbn}", "auto": False},
-        {"id": "leboncoin", "name": "Leboncoin", "condition": "occasion",
-         "url": "https://www.leboncoin.fr/recherche?text={query}", "auto": False},
+         "url": "https://www.google.com/search?q=site%3Abazardumanga.com+{isbn}",
+         "auto": False, "preview": "", "browser_ua": False},
         {"id": "vinted", "name": "Vinted", "condition": "occasion",
-         "url": "https://www.vinted.fr/catalog?search_text={query}", "auto": False},
+         "url": "https://www.vinted.fr/catalog?search_text={query}", "auto": False, "preview": "vinted", "browser_ua": False},
+        {"id": "leboncoin", "name": "Leboncoin", "condition": "occasion",
+         "url": "https://www.leboncoin.fr/recherche?text={query}", "auto": False, "preview": "", "browser_ua": False},
     ],
 }
 

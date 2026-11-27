@@ -1,8 +1,10 @@
 """MangaCollec Addon : API et interface web."""
 import ipaddress
+import json
 import logging
 import re
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -282,6 +284,58 @@ def check_prices(values: PriceCheckInput):
     return results
 
 
+class ShopSearchInput(BaseModel):
+    query: str = Field(default="", max_length=200)
+    isbn: Optional[str] = Field(default=None, pattern=r"^[0-9Xx-]{10,17}$")
+    volume_id: Optional[str] = Field(default=None, max_length=64)
+    refresh: bool = False
+
+
+SHOP_CACHE_HOURS = 6
+
+
+@app.post("/api/search", dependencies=[Auth])
+def shop_search(values: ShopSearchInput):
+    """Recherche multi-boutiques avec aperçu ; résultats mis en cache 6 h par URL."""
+    query, isbn = values.query.strip(), (values.isbn or "").replace("-", "") or None
+    with db.session() as connection:
+        shop_list = db.get_setting(connection, "shops")
+        if values.volume_id:
+            volume, _ = _volume_view(connection, values.volume_id)
+            query = query or shops.query_for(volume)
+            isbn = isbn or volume.get("isbn")
+    if not query and not isbn:
+        raise HTTPException(status_code=422, detail="Saisir un titre, un tome ou un ISBN.")
+    link_list = shops.links({"isbn": isbn, "query": query or isbn}, shop_list)
+    limit = (timeutil.now() - timedelta(hours=SHOP_CACHE_HOURS)).isoformat()
+    cached, todo = {}, []
+    with db.session() as connection:
+        for link in link_list:
+            row = connection.execute("SELECT payload, fetched_at FROM shop_cache WHERE url=?", (link["url"],)).fetchone()
+            if row and row["fetched_at"] >= limit and not values.refresh:
+                cached[link["url"]] = {**json.loads(row["payload"]), "cached": True}
+            elif link["preview"]:
+                todo.append(link)
+    fresh = {link["url"]: item for link, item in zip(todo, shops.preview_all(todo))}
+    results = []
+    with db.session() as connection:
+        for link in link_list:
+            item = cached.get(link["url"]) or fresh.get(link["url"]) or shops.preview(link)
+            results.append(item)
+            if link["url"] in fresh:
+                connection.execute("INSERT OR REPLACE INTO shop_cache VALUES(?,?,?)",
+                                   (link["url"], json.dumps(item, ensure_ascii=False), item["fetched_at"]))
+            # Fiche produit trouvée par ISBN pour un tome connu : le prix neuf devient un relevé.
+            if (values.volume_id and isbn and link["preview"] == "jsonld" and item["status"] == "ok"
+                    and len(item["results"]) == 1 and item["results"][0]["price"]):
+                found = item["results"][0]
+                connection.execute("INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
+                                   (values.volume_id, link["id"], link["condition"], found["price"],
+                                    found["in_stock"], found["url"], "ok", item["fetched_at"]))
+        connection.execute("DELETE FROM shop_cache WHERE fetched_at < ?", (limit,))
+    return {"query": query, "isbn": isbn, "results": results}
+
+
 class EditionPriceInput(BaseModel):
     unit_price: Optional[float] = Field(default=None, ge=0, le=1000)
 
@@ -392,6 +446,8 @@ class ShopInput(BaseModel):
     condition: Literal["neuf", "occasion"]
     url: str = Field(pattern=r"^https://", max_length=500)
     auto: bool = False
+    preview: Literal["", "jsonld", "vinted"] = ""
+    browser_ua: bool = False
 
 
 class SettingsInput(BaseModel):

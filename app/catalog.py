@@ -82,6 +82,14 @@ class Catalog:
         owned_editions = {v["edition_id"] for vid, v in self.volumes.items() if vid in self.possessions}
         self.collection_editions = set(self.follows) | owned_editions
         self.collection_series = {self.editions[e]["series_id"] for e in self.collection_editions if e in self.editions}
+        self.owned_by_series = Counter()
+        for volume_id in self.possessions:
+            volume = self.volumes.get(volume_id)
+            if volume and volume["edition_id"] in self.editions:
+                self.owned_by_series[self.editions[volume["edition_id"]]["series_id"]] += 1
+        self.series_titles = {s: " " + normalize(row["title"]) + " " for s, row in self.series.items()}
+        self.series_keys = {s: franchise_key(row["title"]) for s, row in self.series.items()}
+        self._related = {}
 
     # ---- prix ----------------------------------------------------------
     def unit_price(self, edition):
@@ -122,6 +130,29 @@ class Catalog:
             "authors": authors,
             "adult": bool(series.get("adult")),
         }
+
+    def related(self, series_id, limit=12):
+        """Séries liées (mêmes auteurs, même univers dans les deux sens) avec l'état dans la collection."""
+        if series_id in self._related:
+            return self._related[series_id]
+        found = defaultdict(set)
+        for author_id, _ in self.series_authors.get(series_id, []):
+            who = self.authors.get(author_id, "?")
+            for other in self.author_series.get(author_id, ()):
+                if other != series_id and other in self.series:
+                    found[other].add(who)
+        own_key, own_title = self.series_keys.get(series_id, ""), self.series_titles.get(series_id, "")
+        for other, title in self.series_titles.items():
+            if other == series_id:
+                continue
+            other_key = self.series_keys[other]
+            if (len(own_key) >= 5 and f" {own_key} " in title) or (len(other_key) >= 5 and f" {other_key} " in own_title):
+                found[other].add("même univers")
+        rows = [{"series_id": other, "title": self.series[other]["title"], "owned": self.owned_by_series.get(other, 0),
+                 "in_collection": other in self.collection_series, "via": sorted(via)} for other, via in found.items()]
+        rows.sort(key=lambda r: (not r["in_collection"], normalize(r["title"])))
+        self._related[series_id] = rows[:limit]
+        return self._related[series_id]
 
     def edition_view(self, edition_id):
         edition = self.editions[edition_id]
@@ -169,6 +200,7 @@ class Catalog:
             "first_acquired": acquired[0][:10] if acquired else None,
             "last_acquired": acquired[-1][:10] if acquired else None,
             "next_release": upcoming[0]["release_date"] if upcoming else None,
+            "related": self.related(edition["series_id"]),
         }
 
     def volume_view(self, volume, edition_view):
@@ -289,6 +321,11 @@ class Catalog:
         for entry in result:
             entry["score"] += round(math.log10(1 + entry["popularity"]), 2)
             entry["in_todo"] = ("suggestion", entry["id"]) in self.todo_refs
+            # Série de l'idée déjà commencée (cas des autres éditions / éditions liées).
+            series_id = self.editions[entry["edition_id"]]["series_id"] if entry["edition_id"] in self.editions else entry["id"]
+            entry["series_id"] = series_id
+            entry["in_collection"] = series_id in self.collection_series
+            entry["owned_in_series"] = self.owned_by_series.get(series_id, 0)
         return sorted(result, key=lambda e: -e["score"])
 
 

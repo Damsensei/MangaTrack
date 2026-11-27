@@ -38,16 +38,28 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
 - **Complétion** : tomes possédés / (possédés + manquants parus) des éditions suivies.
 - **Rythme** : moyenne mensuelle des 12 derniers mois, d'après la date d'ajout sur MangaCollec.
   Le premier import massif apparaît comme « record ».
+- **Évolution des achats** : ajouts par jour (180 derniers jours), semaine, mois ou année,
+  en tomes ou en valeur, avec la courbe cumulée. La date utilisée est celle de l'ajout du
+  tome sur MangaCollec (pas forcément la date d'achat). Les journées d'au moins 40 tomes
+  sont signalées comme « imports en masse » et peuvent être masquées.
+- **Journal des ajouts** : chaque jour d'ajout, avec les séries et numéros regroupés
+  (« t. 10–11, 13 ») ; toucher une série ouvre sa fiche.
 - **Popularité / confidentialité** : nombre d'utilisateurs MangaCollec qui suivent l'édition.
 
 ## Collection
 
-- **Éditions / Tomes** : bascule la granularité ; **Suivies / Abandonnées / Toutes** filtre
-  selon le suivi MangaCollec (« abandonnée » = édition que vous ne suivez plus).
+- **Séries / Éditions / Tomes** : bascule la granularité. En mode **Séries** (par défaut),
+  une ligne regroupe toutes les éditions d'une série ; la toucher la déplie pour afficher
+  chaque édition (statut, suivi, possédés, valeur), qui ouvre sa fiche.
+- **Suivies / Abandonnées / Toutes** filtre selon le suivi MangaCollec (« abandonnée » =
+  édition que vous ne suivez plus).
 - Toucher une ligne ouvre la **fiche** : grille des tomes (vert = possédé, pointillés
   rouges = manquant, orange = à paraître), valeur, coût pour compléter.
 - **Prix unitaire** : remplace le prix moyen pour toute l'édition (utile pour les
   perfect editions, coffrets, imports). « Prix par défaut » annule la saisie.
+- **Mangas liés** (bas de la fiche) : séries des mêmes auteurs ou du même univers, avec
+  « ✓ Dans la collection · N tomes » ou « Pas dans la collection ». Une série possédée
+  ouvre sa fiche ; sinon, sa page MangaCollec.
 - Toucher un tome ouvre ses **liens boutiques** et **prix relevés**.
 
 ## Manquants
@@ -73,6 +85,8 @@ regroupés par mois avec le budget mensuel. **＋** ajoute un tome à la liste ;
 | Éditions liées | édition rattachée à une édition suivie (variante, spécial) |
 | Autres éditions | rééditions, perfect, deluxe… de séries que vous avez déjà — **masquée par défaut** |
 
+Chaque idée indique si la série est déjà dans la collection (et combien de tomes, cas
+des autres éditions) ; « Seulement les séries non commencées » masque les autres.
 Le score favorise les liens multiples puis la popularité. **Pas intéressé** écarte une
 idée (Réglages → « Réafficher les suggestions écartées » pour annuler).
 

@@ -96,6 +96,19 @@ class SyncAndCatalogTests(DatabaseCase):
         self.assertEqual(suggestions["e-naruto-perfect"]["category"], "edition")
         self.assertNotIn("s-naruto", suggestions)
 
+    def test_related_series_and_ownership(self):
+        self.full_sync()
+        data = self.payload()
+        editions = {e["id"]: e for e in data["editions"]}
+        naruto_related = {r["series_id"]: r for r in editions["e-naruto"]["related"]}
+        self.assertFalse(naruto_related["s-boruto"]["in_collection"])
+        self.assertEqual(set(naruto_related["s-boruto"]["via"]), {"Masashi Kishimoto", "même univers"})
+        saint_seiya_related = {r["series_id"]: r for r in editions["e-ongoing"]["related"]}
+        self.assertIn("s-lost", saint_seiya_related)  # « Saint Seiya » dans les deux titres
+        suggestions = {s["id"]: s for s in data["suggestions"]}
+        self.assertEqual((suggestions["e-naruto-perfect"]["in_collection"], suggestions["e-naruto-perfect"]["owned_in_series"]), (True, 3))
+        self.assertEqual((suggestions["s-boruto"]["in_collection"], suggestions["s-boruto"]["owned_in_series"]), (False, 0))
+
     def test_dismissed_suggestion_disappears(self):
         self.full_sync()
         with db.session() as connection:

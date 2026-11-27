@@ -58,7 +58,7 @@ h3 { font-size: .95rem; color: var(--muted); font-weight: 600; text-transform: u
     background: var(--surface); border-top: 1px solid var(--border); height: calc(var(--tabbar) + env(safe-area-inset-bottom));
     padding: .25rem .25rem env(safe-area-inset-bottom);
   }
-  .tabs a { flex-direction: column; gap: 0; font-size: .66rem; padding: .35rem .2rem; border-radius: 10px; flex: 1; justify-content: center; }
+  .tabs a { flex-direction: column; gap: 0; font-size: .62rem; padding: .35rem .1rem; border-radius: 10px; flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
   .tabs .ico { font-size: 1.25rem; }
   .sync-chip { margin-left: auto; }
 }
@@ -174,7 +174,54 @@ td input[type="checkbox"], th input[type="checkbox"] { width: 20px; height: 20px
   td.cover-cell::before, td.primary::before, td.select-cell::before { content: none; }
   td.primary { font-weight: 700; font-size: .95rem; }
   td.select-cell { grid-column: 1; }
+  tbody tr.open { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  tbody tr.sub { display: block; margin-top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; padding: .5rem; }
+  tr.sub > td { display: block; padding: 0; text-align: left; }
+  .sub-item .progress { width: 60px; }
 }
+
+/* ---- séries dépliables, mangas liés, journal ---- */
+.card.wide { grid-column: 1 / -1; }
+.mt-s { margin-top: .35rem; }
+.chevron { display: inline-block; width: 1em; color: var(--accent); }
+tbody tr.open { background: var(--accent-soft); }
+tbody tr.sub:hover { background: transparent; }
+tr.sub > td { padding: .25rem .7rem .75rem 3.2rem; }
+.sub-list { display: grid; gap: .4rem; }
+.sub-item {
+  display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; width: 100%;
+  font: inherit; color: var(--text); text-align: left; text-decoration: none; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .45rem .6rem;
+}
+.sub-item:hover { border-color: var(--accent); }
+.sub-item .progress { width: 90px; }
+.sub-text { min-width: 0; font-size: .88rem; }
+.sub-item.rel { grid-template-columns: 1fr auto; }
+.journal-day { padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.journal-day:last-of-type { border-bottom: 0; }
+.journal-date { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; margin-bottom: .4rem; }
+.journal-items { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.journal-item {
+  display: flex; gap: .6rem; align-items: center; font: inherit; font-size: .85rem; text-align: left; color: var(--text);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; padding: .35rem .5rem; cursor: pointer;
+}
+.journal-item:hover { border-color: var(--accent); }
+
+/* ---- boutiques ---- */
+.shop-form { display: flex; gap: .5rem; flex-wrap: wrap; }
+.shop-form input { flex: 1 1 240px; min-width: 0; border-radius: 999px; padding: .6rem .9rem; }
+.shop-list-blocks { display: grid; gap: .75rem; margin-top: .75rem; }
+.shop-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .6rem; }
+.shop-head .spacer { flex: 1; }
+.shop-results { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 170px); gap: .6rem; overflow-x: auto; padding-bottom: .4rem; scroll-snap-type: x mandatory; }
+.shop-card {
+  display: grid; gap: .25rem; align-content: start; scroll-snap-align: start; text-decoration: none; color: var(--text);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 12px; padding: .5rem; font-size: .85rem;
+}
+.shop-card:hover { border-color: var(--accent); }
+.shop-card img, .shop-noimg { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; background: var(--bar-track); }
+.shop-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+.tile.hero + .shop-list-blocks, .shop-form + .chips { margin-top: .75rem; }
 
 /* ---- suggestions ---- */
 .cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
