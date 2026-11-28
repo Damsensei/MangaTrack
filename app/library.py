@@ -527,6 +527,8 @@ def record(action, series_id, detail=""):
     """Note un changement fait dans l'addon, à reporter sur les autres outils.
     Regroupe les changements successifs d'une même série et action non encore traités."""
     with db.session() as connection:
+        if not any(t.get("active") for t in db.get_setting(connection, "tools") or []):
+            return  # aucun autre outil à tenir à jour : rien à reporter
         title = (connection.execute("SELECT title FROM series WHERE id=?", (series_id,)).fetchone() or {"title": "?"})["title"] \
             if series_id else "Collection"
         row = connection.execute("SELECT id, detail FROM outbox WHERE closed=0 AND action=? AND COALESCE(series_id,'')=? AND done='[]'",

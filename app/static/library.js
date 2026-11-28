@@ -1,4 +1,4 @@
-/* MangaCollec Addon — collection locale : ajout/retrait de séries, connecteurs, import/export,
+/* MangaTrack — collection locale : ajout/retrait de séries, connecteurs, import/export,
    propagation assistée (« À reporter » sur les autres outils). Chargé avant app.js. */
 "use strict";
 
@@ -8,16 +8,17 @@ const Library = (() => {
 
   // ---------------------------------------------------------------- ajouter une série
   let lastPrefill = {};
+  let lastImportReport = "";
   function openAddSeries(prefill = {}) {
     lastPrefill = prefill;
     openDialog(`
       <div class="dialog-head"><div><h2>Ajouter une série</h2>
-        <p class="muted">Cherchez d'abord dans le catalogue connu ; sinon AniList, un lien MangaCollec ou une création manuelle.</p></div>
+        <p class="muted">Cherchez d'abord dans le catalogue connu ; sinon AniList (si activé) ou une création manuelle.</p></div>
         <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
       <form class="toolbar" data-search><input name="q" value="${esc(prefill.query || "")}" placeholder="Titre de la série…" required autofocus>
         <button class="btn primary">Rechercher</button></form>
       <div id="add-results"></div>
-      <details class="mt"><summary>Coller un lien MangaCollec</summary>
+      <details class="mt" ${mcOn() ? "" : "hidden"}><summary>Coller un lien MangaCollec (connecteur)</summary>
         <form class="toolbar mt-s" data-link><input name="ref" placeholder="https://www.mangacollec.com/series/…" required><button class="btn">Suivre</button></form></details>
       <details class="mt" ${prefill.manual ? "open" : ""}><summary>Créer la série à la main</summary><div id="manual-form" class="mt-s"></div></details>`);
     const body = $("#dialog-body");
@@ -123,7 +124,7 @@ const Library = (() => {
           <button class="btn small primary">＋ Nouveau tome</button></form>` : ""}
       <button class="btn small" data-remove>Retirer de ma collection</button>
       ${local ? '<button class="btn small ghost danger" data-delete>Supprimer la série</button>' : ""}</div>
-      <p class="muted">${local ? "Série créée dans l'addon." : "Série issue du catalogue MangaCollec : le retrait est local et survit aux synchronisations."}</p></details>`;
+      <p class="muted">${local ? "Série créée ici." : "Série issue d'une source externe : le retrait est local et survit aux synchronisations."}</p></details>`;
     $("[data-add-volume]", el)?.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
@@ -164,7 +165,7 @@ const Library = (() => {
     const items = await getJSON("/api/outbox");
     openDialog(`
       <div class="dialog-head"><div><h2>À reporter sur vos autres outils</h2>
-        <p class="muted">Changements faits dans l'addon. Ouvrez chaque outil, reportez, puis cochez ✓. (Ce qui est ajouté sur MangaCollec arrive tout seul à la synchronisation.)</p></div>
+        <p class="muted">Changements faits dans MangaTrack. Ouvrez chaque outil, reportez, puis cochez ✓.</p></div>
         <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
       ${items.length ? `<div class="outbox">${items.map((i) => `<div class="outbox-item">
           <div><span class="badge accent">${esc(i.action_label)}</span> <strong>${esc(i.label)}</strong>${i.detail ? ` <span class="muted">· ${esc(i.detail)}</span>` : ""}
@@ -186,20 +187,20 @@ const Library = (() => {
     if (!s || !el.isConnected) return;
     const mc = s.mangacollec, c = s.counts;
     const tools = S.data.settings.tools || [];
-    el.innerHTML = `<h2>Import, export et MangaCollec</h2>
-      <p class="muted">L'addon est la référence de votre collection ; les sites sont des sources facultatives.
+    el.innerHTML = `<h2>Import et export</h2>
+      <p class="muted">MangaTrack est la référence de votre collection ; les autres sites sont des connecteurs facultatifs.
         Saisies locales : ${plural(c.local_follows, "édition suivie")}, ${plural(c.local_possessions, "tome possédé")}, ${plural(c.local_series, "série créée")}.</p>
-      <div class="source-row"><div><strong>MangaCollec</strong> ${mc.enabled ? '<span class="badge good">actif</span>' : '<span class="badge">désactivé</span>'}
+      <div class="source-row" ${mc.enabled || c.mangacollec_possessions ? "" : "hidden"}><div><strong>Connecteur MangaCollec</strong> ${mc.enabled ? '<span class="badge good">actif</span>' : '<span class="badge">désactivé</span>'}
           <br><span class="muted">${mc.user ? `profil ${esc(mc.user)}` : "pas de profil"} · ${plural(c.mangacollec_possessions, "tome")} · synchro ${dfr(mc.last_sync)}</span></div>
         <div class="toolbar">${mc.enabled ? '<button class="btn small" data-mc="false">Désactiver</button>' : '<button class="btn small" data-mc="true">Activer</button>'}
           <button class="btn small primary" data-adopt title="Copie suivis et possessions dans la collection locale">Adopter en local</button></div></div>
-      <p class="muted">« Adopter » copie tout en local : vous pouvez ensuite désactiver MangaCollec sans rien perdre (le catalogue public des séries reste utilisé pour les nouveaux tomes).</p>
+      <p class="muted" ${mc.enabled || c.mangacollec_possessions ? "" : "hidden"}>« Adopter » copie tout en local : vous pouvez ensuite désactiver MangaCollec sans rien perdre (le catalogue public des séries reste utilisé pour les nouveaux tomes).</p>
       <h3 class="mt">Importer</h3>
       <div class="toolbar"><label class="btn small">Fichier CSV / Excel<input type="file" accept=".csv,.txt,.xlsx" data-import-file hidden></label>
         <label class="facet check"><input type="checkbox" data-import-create checked> créer les séries inconnues</label></div>
       <p class="muted">Colonnes reconnues : Série, Tome, ISBN, Possédé (oui/non), Éditeur — par exemple un export d'un autre site ou votre tableur.</p>
       <form class="toolbar" data-import-isbn><textarea name="text" rows="2" placeholder="Liste d'ISBN (un par ligne) : tomes possédés"></textarea><button class="btn small">Importer les ISBN</button></form>
-      <div id="import-report"></div>
+      <div id="import-report">${lastImportReport}</div>
       <div class="toolbar mt"><button class="btn small" data-export-csv>⤓ Exporter toute la collection (CSV réimportable)</button></div>
       ${s.imports.length ? `<details class="mt-s"><summary class="muted">Historique (${s.imports.length})</summary>${s.imports.map((i) => `<p class="muted">${dfr(i.at)} · ${esc(i.label)} : ${esc(i.summary)}</p>`).join("")}</details>` : ""}
       <h3 class="mt">Autres outils où reporter vos changements</h3>
@@ -219,9 +220,11 @@ const Library = (() => {
       toast(`Adopté : ${r.summary}.`); await reload(); renderSourcesCard(el);
     }));
     const report = (r) => {
-      $("#import-report", el).innerHTML = `<p class="${r.unmatched_count || r.conflicts_count ? "warn" : "good"}">${esc(r.summary)}${r.created.length ? ` · créées : ${esc(r.created.slice(0, 8).join(", "))}` : ""}</p>
+      // Conservé : le rechargement qui suit l'import redessine cette rubrique.
+      lastImportReport = `<p class="${r.unmatched_count || r.conflicts_count ? "warn" : "good"}">${esc(r.summary)}${r.created.length ? ` · créées : ${esc(r.created.slice(0, 8).join(", "))}` : ""}</p>
         ${r.unmatched.length ? `<p class="muted">Non reconnus : ${esc(r.unmatched.slice(0, 15).join(" · "))}</p>` : ""}
         ${r.conflicts?.length ? `<p class="muted">Conflits non appliqués : ${esc(r.conflicts.slice(0, 15).join(" · "))}</p>` : ""}`;
+      $("#import-report", el).innerHTML = lastImportReport;
     };
     // Aperçu d'abord (aucune écriture), puis confirmation explicite.
     const previewThen = (r, apply) => {

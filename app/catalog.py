@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 
-from . import db, overrides, timeutil
+from . import connectors, db, overrides, timeutil
 
 # Éditeur pas encore lu (page série non synchronisée) : libellé explicite plutôt que « ? ».
 UNKNOWN_PUBLISHER = "Éditeur inconnu"
@@ -139,6 +139,10 @@ class Catalog:
         title = normalize(edition.get("title"))
         if any(normalize(k) in title for k in self.settings["special_keywords"] if normalize(k)):
             return float(self.settings["price_special"]), "édition spéciale"
+        publisher = self.publishers.get(edition.get("publisher_id"))
+        by_publisher = self.settings.get("price_by_publisher") or {}
+        if publisher in by_publisher:
+            return float(by_publisher[publisher]), "prix moyen " + publisher
         series = self.series.get(edition["series_id"], {})
         type_title = self.types.get(series.get("type_id"))
         by_type = self.settings["price_by_type"]
@@ -543,6 +547,8 @@ def payload(connection):
         "last_sync": db.get_meta(connection, "last_collection_sync"),
         "last_full_sync": db.get_meta(connection, "last_full_sync"),
         "today": catalog.today,
+        # Sources actives : l'interface n'affiche MangaCollec (liens, popularité, synchro) que s'il est actif.
+        "sources": {"mangacollec": connectors.is_enabled("mangacollec", connection)},
         "settings": catalog.settings,
         "editions": sorted(editions.values(), key=lambda e: (normalize(e["series"]), e["edition"])),
         "volumes": volumes,

@@ -1,4 +1,4 @@
-# Modèle de données (schéma v4)
+# Modèle de données (schéma v5)
 
 SQLite, fichier `DATA_DIR/mangacollec-addon.db`. Version courante : `meta.schema_version`
 (voir `app/migrations.py`). Montants en euros décimaux (centimes arrondis).
@@ -31,7 +31,8 @@ pages, non vendu).
 | `local_box_possessions` | possession locale d'un coffret — **prioritaire** |
 | `volume_notes` | premier exemplaire : prix payé, date d'achat, boutique, état, particularités, emplacement |
 | `copies` | exemplaires supplémentaires : état, emplacement, prix, statut `possede`/`a_vendre`/`vendu`, prix et date de revente |
-| `loans`, `reading`, `series_personal` | prêts, lecture (lu jusqu'au tome N), note et avis |
+| `loans`, `series_personal` | prêts, note et avis |
+| `reads`, `reading_queue`, `reading` | tomes lus (date), liste de lecture ordonnée, « lu jusqu'au tome N » (dérivé, compatibilité) |
 
 ## Achats et budget
 | Table | Rôle |
@@ -55,6 +56,7 @@ Règles : payé = `achete` daté par `purchased_at` (prix + port − rembourseme
 | 2 | `overrides`, `external_ids` (rempli pour MangaCollec et AniList), `boxes`, `local_box_possessions`, `copies`, colonnes de commande dans `todos` |
 | 3 | `connectors` (installations existantes : état antérieur conservé), `budgets` |
 | 4 | `volumes.date_precision` ; tomes locaux datés du jour de leur création requalifiés « paru, date inconnue » |
+| 5 | `reads(volume_id, read_at)` lecture tome par tome ; `reading_queue(edition_id, position)` liste de lecture ; reprise de `reading.read_upto` (dates inconnues) |
 
 Procédure : sauvegarde `DATA_DIR/backups/pre-migration-vN-*.db` avant toute migration
 d'une base contenant des données, puis chaque migration dans un SAVEPOINT. **Rollback** :

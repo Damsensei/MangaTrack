@@ -320,7 +320,7 @@ class ShopTests(unittest.TestCase):
         link = {"id": "b", "name": "B", "condition": "neuf", "url": "https://b.example", "preview": "jsonld", "browser_ua": False}
         shops.preview(link, opener)
         shops.preview({**link, "browser_ua": True}, opener)
-        self.assertTrue(seen[0].startswith("MangaCollec-Addon"))
+        self.assertTrue(seen[0].startswith("MangaTrack"))
         self.assertTrue(seen[1].startswith("Mozilla/5.0"))
 
     def test_regex_relevance_isbn_and_tome(self):

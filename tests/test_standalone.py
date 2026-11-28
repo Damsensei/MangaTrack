@@ -255,7 +255,6 @@ class StandaloneTests(Base):
         r = self.client.post("/api/editions/e-ongoing/owned-range", headers=H, json={"numbers": "1-3, 9"}).json()
         self.assertEqual((r["changed"], r["missing_numbers"]), (3, [9]))
         self.assertEqual(self.volume("v-o3")["state"], "possede")
-        self.assertEqual(len([i for i in self.client.get("/api/outbox").json() if i["label"].startswith("Saint Seiya")]), 1)
         self.client.post("/api/editions/e-ongoing/owned-range", headers=H, json={"numbers": "2", "owned": False})
         self.assertNotEqual(self.volume("v-o2")["state"], "possede")
         self.assertEqual(self.client.post("/api/editions/e-ongoing/owned-range", headers=H, json={"numbers": "x"}).status_code, 422)
@@ -315,3 +314,76 @@ class StandaloneTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadingTests(Base):
+    def overview(self):
+        return self.client.get("/api/reading").json()
+
+    def test_reading_lists_and_stats(self):
+        # Collection fictive : Naruto t.1-3 possédés, Saint Seiya t.1 possédé.
+        first = self.overview()
+        self.assertEqual((first["stats"]["read_volumes"], first["stats"]["pile"]), (0, 4))
+        self.assertEqual({x["series"] for x in first["not_started"]}, {"Naruto", "Saint Seiya - Les Chevaliers"})
+        self.client.post("/api/volumes/v-n1/read", headers=H, json={})
+        data = self.overview()
+        progress = {x["series"]: x for x in data["in_progress"]}
+        self.assertEqual((progress["Naruto"]["read"], progress["Naruto"]["next"]["number"]), (1, 2))
+        stats = data["stats"]
+        self.assertEqual((stats["read_volumes"], stats["this_month"], stats["pile"], stats["percent_read"]), (1, 1, 3, 25))
+        self.assertEqual(stats["pages_read"], 192)
+        # Compatibilité : « lu jusqu'au tome 3 » = 3 tomes lus ; l'édition passe en « terminée ».
+        self.client.put("/api/editions/e-naruto/reading", headers=H, json={"read_upto": 3})
+        data = self.overview()
+        self.assertIn("Naruto", {x["series"] for x in data["finished"]})
+        self.assertEqual({e["id"]: e for e in self.client.get("/api/data").json()["editions"]}["e-naruto"]["to_read"], 0)
+        self.client.post("/api/volumes/v-n3/read", headers=H, json={"read": False})
+        self.assertEqual({e["id"]: e for e in self.client.get("/api/data").json()["editions"]}["e-naruto"]["read_upto"], 2)
+
+    def test_reading_queue_order_and_auto_removal(self):
+        self.client.post("/api/reading/queue/e-ongoing", headers=H)
+        self.client.post("/api/reading/queue/e-naruto", headers=H)
+        self.assertEqual([x["edition_id"] for x in self.overview()["queue"]], ["e-ongoing", "e-naruto"])
+        self.client.put("/api/reading/queue", headers=H, json={"edition_ids": ["e-naruto", "e-ongoing"]})
+        self.assertEqual([x["edition_id"] for x in self.overview()["queue"]], ["e-naruto", "e-ongoing"])
+        self.client.post("/api/volumes/v-o1/read", headers=H, json={})  # seul tome possédé : lecture finie
+        self.assertEqual([x["edition_id"] for x in self.overview()["queue"]], ["e-naruto"])
+        self.assertEqual(self.client.post("/api/reading/queue/inconnue", headers=H).status_code, 422)
+
+    def test_legacy_read_upto_is_migrated_to_reads(self):
+        with db.session() as connection:
+            connection.execute("INSERT OR REPLACE INTO reading VALUES('e-naruto', 2, '2025-01-01')")
+            migrations._v5(connection)
+        stats = self.overview()["stats"]
+        self.assertEqual((stats["read_volumes"], stats["undated_reads"]), (2, 2))
+
+
+class PricingTests(Base):
+    def test_publisher_price_learned_and_applied(self):
+        for volume_id, price in (("v-n1", 6.9), ("v-n2", 7.1), ("v-n3", 7.3)):
+            self.client.put(f"/api/volumes/{volume_id}/personal", headers=H, json={"paid_price": price})
+        learned = self.client.get("/api/prices/learn").json()
+        kana = {r["name"]: r for r in learned["publishers"]}["Kana"]
+        self.assertEqual((kana["median"], kana["samples"]), (7.1, 3))
+        self.client.put("/api/settings", headers=H, json={"price_by_publisher": {"Kana": kana["median"]}})
+        volume = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}["v-o2"]
+        self.assertEqual((volume["price_new"], volume["price_source"]), (7.1, "prix moyen Kana"))
+
+    def test_direct_buy_link_by_isbn10(self):
+        from app import shops
+        links = {l["id"]: l for l in shops.links({"isbn": "9782505088288", "series": "X", "number": 1}, db.DEFAULT_SETTINGS["shops"])}
+        self.assertEqual(links["amazon"]["buy_url"], "https://www.amazon.fr/dp/2505088284")
+        self.assertIsNone(links["fnac"]["buy_url"])
+        no_isbn = {l["id"]: l for l in shops.links({"isbn": None, "series": "X", "number": 1}, db.DEFAULT_SETTINGS["shops"])}
+        self.assertIsNone(no_isbn["amazon"]["buy_url"])
+
+
+class SettingsCompletionTests(Base):
+    def test_saved_shops_get_new_default_fields(self):
+        with db.session() as connection:
+            old = [{k: v for k, v in s.items() if k != "buy_url"} for s in db.DEFAULT_SETTINGS["shops"]]
+            old[1]["name"] = "Amazon perso"
+            db.set_setting(connection, "shops", old)
+            shops_saved = {s["id"]: s for s in db.get_setting(connection, "shops")}
+        self.assertEqual(shops_saved["amazon"]["buy_url"], "https://www.amazon.fr/dp/{isbn10}")
+        self.assertEqual(shops_saved["amazon"]["name"], "Amazon perso")

@@ -445,10 +445,50 @@ def plan(budget=None, strategy="equilibre", include_shipping=True, cart=None):
                 continue
             status = "deja_possede" if v["state"] == "possede" else ("deja_commande" if handled.get(volume_id) in ("commande", "achete") else "ok")
             lines.append({"id": volume_id, "label": f"{v['series']} t.{v['number']}", "price": v["price_new"], "status": status})
-        total = _money(sum(line.get("price") or 0 for line in lines if line["status"] == "ok") + (shipping if lines else 0))
+        buyable = any(line["status"] == "ok" for line in lines)
+        total = _money(sum(line.get("price") or 0 for line in lines if line["status"] == "ok") + (shipping if buyable else 0))
         cart_report = {"lines": lines, "total": total, "remaining_after": _money(available - total),
                        "over_budget": total > available + 1e-9}
     return {"month": month, "available": available, "shipping": shipping, "strict": summary["strict"],
             "strategy": strategy, "plan": chosen, "alternatives": {k: {kk: v[kk] for kk in ("label", "total", "count", "left")}
                                                                     for k, v in results.items() if k != strategy},
             "cart": cart_report}
+
+
+# ---- base tarifaire apprise de vos données ----------------------------------------------------
+def learn_prices(min_samples=3):
+    """Propose des prix moyens par éditeur et par type : médiane de vos prix payés (hors
+    occasion) et des prix neufs relevés. Rien n'est enregistré : l'utilisateur valide."""
+    from statistics import median
+    with db.session() as connection:
+        cat = catalog_module.Catalog(connection)
+        samples = []
+        for r in connection.execute("SELECT volume_id, paid_price, condition FROM volume_notes WHERE paid_price > 0"):
+            if "occasion" not in (r["condition"] or "").lower():
+                samples.append((r["volume_id"], r["paid_price"]))
+        for r in connection.execute("SELECT volume_id, paid_price, condition FROM copies WHERE paid_price > 0"):
+            if "occasion" not in (r["condition"] or "").lower():
+                samples.append((r["volume_id"], r["paid_price"]))
+        for r in connection.execute("SELECT volume_id, price FROM prices WHERE condition='neuf' AND status='ok' AND price > 0"):
+            samples.append((r["volume_id"], r["price"]))
+    special = [catalog_module.normalize(k) for k in cat.settings["special_keywords"] if catalog_module.normalize(k)]
+    by_publisher, by_type = defaultdict(list), defaultdict(list)
+    for volume_id, price in samples:
+        volume = cat.volumes.get(volume_id)
+        edition = cat.editions.get((volume or {}).get("edition_id"))
+        if not edition or any(k in catalog_module.normalize(edition.get("title")) for k in special):
+            continue  # éditions spéciales : prix à part, ne faussent pas la moyenne
+        publisher = cat.publishers.get(edition.get("publisher_id"))
+        type_title = cat.types.get(cat.series.get(edition["series_id"], {}).get("type_id"))
+        if publisher:
+            by_publisher[publisher].append(price)
+        if type_title:
+            by_type[type_title].append(price)
+    current_pub = cat.settings.get("price_by_publisher") or {}
+    current_type = cat.settings.get("price_by_type") or {}
+
+    def rows(groups, current):
+        return sorted(({"name": name, "median": round(median(values), 2), "samples": len(values), "current": current.get(name)}
+                       for name, values in groups.items() if len(values) >= min_samples), key=lambda r: -r["samples"])
+    return {"publishers": rows(by_publisher, current_pub), "types": rows(by_type, current_type),
+            "samples": len(samples), "min_samples": min_samples}

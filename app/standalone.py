@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import auth, connectors, db, library, migrations, overrides, purchases
+from . import auth, connectors, db, library, migrations, overrides, purchases, reading
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -132,6 +132,46 @@ class RangeInput(BaseModel):
 @router.post("/api/editions/{edition_id}/owned-range", dependencies=Auth)
 def edition_owned_range(edition_id: str, values: RangeInput):
     return _guard(library.set_owned_range, edition_id, values.numbers, values.owned)
+
+
+@router.get("/api/prices/learn", dependencies=Auth)
+def prices_learn():
+    return purchases.learn_prices()
+
+
+# ---- lecture ---------------------------------------------------------------------------------
+class ReadInput(BaseModel):
+    read: bool = True
+    read_at: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class QueueOrderInput(BaseModel):
+    edition_ids: list[str] = Field(max_length=2000)
+
+
+@router.get("/api/reading", dependencies=Auth)
+def reading_overview():
+    return reading.overview()
+
+
+@router.post("/api/volumes/{volume_id}/read", dependencies=Auth)
+def volume_read(volume_id: str, values: ReadInput):
+    return _guard(reading.set_read, volume_id, values.read, values.read_at)
+
+
+@router.post("/api/reading/queue/{edition_id}", dependencies=Auth, status_code=201)
+def reading_queue_add(edition_id: str):
+    return _guard(reading.queue_add, edition_id)
+
+
+@router.delete("/api/reading/queue/{edition_id}", dependencies=Auth)
+def reading_queue_remove(edition_id: str):
+    return reading.queue_remove(edition_id)
+
+
+@router.put("/api/reading/queue", dependencies=Auth)
+def reading_queue_order(values: QueueOrderInput):
+    return reading.queue_order(values.edition_ids)
 
 
 # ---- coffrets ------------------------------------------------------------------------------

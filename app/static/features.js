@@ -1,4 +1,4 @@
-/* MangaCollec Addon — fonctions « collectionneur » v2.
+/* MangaTrack — fonctions « collectionneur » v2.
    Chargé avant app.js ; n'utilise les fonctions d'app.js (S, $, esc, eur, send…) qu'à l'exécution. */
 "use strict";
 
@@ -90,7 +90,7 @@ const Features = (() => {
       <div class="toolbar">
         <span class="badge ${owned ? "good" : "accent"}">${owned ? "✓ Possédé" : "Non possédé"}${data.local_owned !== null ? " (saisi ici)" : ""}</span>
         ${owned ? '<button class="btn small" data-own="false">Je ne l\'ai plus</button>' : '<button class="btn small primary" data-own="true">✓ Je l\'ai</button>'}
-        ${data.local_owned !== null ? '<button class="btn small ghost" data-own="reset">↺ Comme MangaCollec</button>' : ""}
+        ${data.local_owned !== null ? '<button class="btn small ghost" data-own="reset">↺ Comme la source</button>' : ""}
       </div>
       <form class="form-grid" data-notes>
         <label>Prix payé (€)<input name="paid_price" type="number" step="0.01" min="0" value="${n.paid_price ?? ""}"></label>
@@ -142,7 +142,7 @@ const Features = (() => {
     root.innerHTML = `
       ${pageHead("Découvrir", "Ce qu'aiment les lecteurs qui ont les mêmes goûts que vous.")}
       <div class="view-controls">${segmented("ideatab", IDEA_TABS, S.ideaTab)}
-        <label class="facet check"><input type="checkbox" data-only-fr ${S.onlyFr ? "checked" : ""}> Seulement les séries trouvées sur MangaCollec</label></div>
+        <label class="facet check"><input type="checkbox" data-only-fr ${S.onlyFr ? "checked" : ""}> Seulement les séries éditées en France (catalogue connu)</label></div>
       <div id="community"><p class="empty">Chargement…</p></div>`;
     root.querySelectorAll("[data-ideatab]").forEach((b) => b.addEventListener("click", () => { S.ideaTab = b.dataset.ideatab; render(); }));
     $("[data-only-fr]", root).addEventListener("change", (e) => { S.onlyFr = e.target.checked; render(); });
@@ -166,10 +166,10 @@ const Features = (() => {
           <div><div class="title">${esc(i.title)}</div>
             <div class="muted">${i.score ? `★ ${i.score}/100 · ` : ""}${esc(i.genres.slice(0, 3).join(", "))}${i.country && i.country !== "JP" ? ` · ${esc({ KR: "manhwa", CN: "manhua" }[i.country] || i.country)}` : ""}</div>
             <p class="reasons">Les fans de <strong>${esc(i.because.slice(0, 3).join(", "))}</strong>${i.because.length > 3 ? ` et ${i.because.length - 3} autre(s)` : ""} l'adorent.</p>
-            ${i.in_mangacollec ? '<span class="badge good">Édité en France (MangaCollec)</span>' : '<span class="badge">Pas trouvé dans le catalogue local</span>'}</div>
+            ${i.in_mangacollec ? '<span class="badge good">Édité en France</span>' : '<span class="badge">Pas trouvé dans le catalogue local</span>'}</div>
           <div class="actions">
             ${i.series_id ? `<button class="btn small primary" data-reco-todo="${i.anilist_id}">＋ À la liste</button>
-              <a class="btn small" href="${mcLink("series", i.series_id)}" target="_blank" rel="noopener">MangaCollec ↗</a>`
+              ${mcOn() ? `<a class="btn small" href="${mcLink("series", i.series_id)}" target="_blank" rel="noopener">MangaCollec ↗</a>` : ""}`
               : `<a class="btn small" href="https://www.google.com/search?${new URLSearchParams({ q: `site:mangacollec.com ${i.title}` })}" target="_blank" rel="noopener">Chercher en France ↗</a>`}
             <a class="btn small ghost" href="${esc(i.url)}" target="_blank" rel="noopener">AniList ↗</a></div></article>`).join("")}</div>
         ${items.length > (S.limits.reco || 48) ? '<div class="more"><button class="btn" data-more-reco>Afficher plus</button></div>' : ""}`
@@ -230,7 +230,7 @@ const Features = (() => {
     const r = await getJSON(`/api/isbn/${encodeURIComponent(raw)}`).catch((e) => ({ error: e.message }));
     if (r.error) { out.innerHTML = `<p class="warn">${esc(r.error)}</p>`; return; }
     if (!r.found) {
-      out.innerHTML = `<div class="scan-card unknown"><strong>ISBN ${esc(r.isbn)}</strong><p>Inconnu de votre catalogue (série non suivie ou hors MangaCollec).</p>
+      out.innerHTML = `<div class="scan-card unknown"><strong>ISBN ${esc(r.isbn)}</strong><p>Inconnu de votre catalogue (série non suivie ou absente du catalogue).</p>
         <div class="toolbar"><button class="btn primary" data-scan-create>＋ Créer ce tome</button><button class="btn" data-scan-prices>⌕ Comparer les prix</button>
         <a class="btn" href="https://www.google.com/search?${new URLSearchParams({ q: `site:mangacollec.com ${r.isbn}` })}" target="_blank" rel="noopener">Chercher la série ↗</a></div></div>`;
       $("[data-scan-create]").addEventListener("click", (e) => guarded(e.target, () => Library.identifyAndCreate(r.isbn)));

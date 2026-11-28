@@ -75,7 +75,7 @@ def _send(connection, items, opener=None):
     sent = 0
     for start in range(0, len(items), 10):
         chunk = items[start:start + 10]
-        post({"username": "MangaCollec Addon",
+        post({"username": "MangaTrack",
               "embeds": [_embed(v, headline, shop_list) for v, _, headline in chunk]}, opener)
         now = timeutil.now_iso()
         connection.executemany("INSERT OR IGNORE INTO notified VALUES(?,?,?)",
@@ -136,7 +136,7 @@ def notify_new_volumes(volume_ids, opener=None):
 
 
 def send_test(opener=None):
-    post({"username": "MangaCollec Addon", "embeds": [{
+    post({"username": "MangaTrack", "embeds": [{
         "title": "Test de notification", "color": COLOR,
         "description": "Les alertes de sortie de vos mangas arriveront ici."}]}, opener)
 
@@ -155,7 +155,7 @@ def monthly_digest(opener=None):
     cost = sum(v["price_new"] for v in rows)
     lines = [f'`{_fr_date(v["release_date"])}` **{v["series"]}** t.{v["number"]} — {v["price_new"]:.2f} €' for v in rows]
     verdict = ("✅ dans le budget" if cost <= budget else f"⚠️ dépasse le budget de {cost - budget:.2f} €") if budget else ""
-    post({"username": "MangaCollec Addon", "embeds": [{
+    post({"username": "MangaTrack", "embeds": [{
         "title": f"Budget mangas — {date.fromisoformat(month + '-01'):%m/%Y}", "color": COLOR,
         "description": (f"Budget : **{budget:.2f} €** · sorties suivies : **{cost:.2f} €** ({len(rows)} tomes) {verdict}\n\n"
                         + ("\n".join(lines) or "Aucune sortie suivie ce mois-ci."))[:4000]}]}, opener)
@@ -172,7 +172,7 @@ def upcoming_digest(days=30):
                        and v["release_date"] <= limit), key=lambda v: v["release_date"])
     lines = [f'`{_fr_date(v["release_date"])}` **{v["series"]}** t.{v["number"]} — {v["publisher"]}' for v in rows]
     text = "\n".join(lines) or "Aucune sortie suivie sur la période."
-    post({"username": "MangaCollec Addon", "embeds": [{
+    post({"username": "MangaTrack", "embeds": [{
         "title": f"Planning des {days} prochains jours ({len(rows)} tomes)", "color": COLOR,
         "description": text[:4000]}]})
     return len(rows)

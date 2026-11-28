@@ -1,4 +1,4 @@
-# MangaCollec Addon
+# MangaTrack
 
 **Le gestionnaire de collection manga le plus complet, auto-hébergé et gratuit.**
 Tout ce que font les gestionnaires classiques (collection, manquants, planning, notes,

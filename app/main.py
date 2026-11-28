@@ -1,4 +1,4 @@
-"""MangaCollec Addon : API et interface web."""
+"""MangaTrack : API et interface web."""
 import hmac
 import ipaddress
 import json
@@ -15,13 +15,14 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import (auth, catalog, config, connectors, db, exports, features, ics_feed, notify, purchases, runtime, scheduler,
+from . import (auth, catalog, config, connectors, db, exports, features, ics_feed, notify, purchases, reading, runtime, scheduler,
                shops, standalone, sync, timeutil)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
-PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest"}
-PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "offline.js"}
+PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest",
+                 "icon-192.png", "icon-512.png", "icon-maskable-512.png"}
+PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "offline.js", "reading.js", "store.js"}
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
 
 
@@ -38,7 +39,7 @@ async def lifespan(_app):
     scheduler.stop()
 
 
-app = FastAPI(title="MangaCollec Addon", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app = FastAPI(title="MangaTrack", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(features.router)  # fonctions collectionneur v2 (app/features.py)
 app.include_router(standalone.router)  # v3 : corrections, connecteurs, exemplaires, commandes, budget
@@ -436,13 +437,8 @@ class ReadingInput(BaseModel):
 @app.put("/api/editions/{edition_id}/reading", dependencies=[Auth])
 def edition_reading(edition_id: str, values: ReadingInput):
     """« Lu jusqu'au tome N » (0 = rien lu) ; null = lecture non suivie pour cette édition."""
-    with db.session() as connection:
-        if values.read_upto is None:
-            connection.execute("DELETE FROM reading WHERE edition_id=?", (edition_id,))
-        else:
-            connection.execute("INSERT OR REPLACE INTO reading VALUES(?,?,?)",
-                               (edition_id, values.read_upto, timeutil.now_iso()))
-    return {"status": "ok"}
+    # Tome par tome (dates de lecture) : app/reading.py tient aussi « reading » à jour.
+    return reading.set_upto(edition_id, values.read_upto)
 
 
 # ---- calendrier des sorties (abonnement .ics) ------------------------------------------
@@ -607,6 +603,7 @@ class ShopInput(BaseModel):
     auto: bool = False
     preview: Literal["", "jsonld", "vinted"] = ""
     browser_ua: bool = False
+    buy_url: Optional[str] = Field(default=None, pattern=r"^(https://.*)?$", max_length=500)  # fiche produit ({isbn}, {isbn10})
 
 
 class ToolInput(BaseModel):
@@ -620,6 +617,7 @@ class ToolInput(BaseModel):
 class SettingsInput(BaseModel):
     price_by_type: Optional[dict[str, float]] = None
     price_default: Optional[float] = Field(default=None, ge=0, le=1000)
+    price_by_publisher: Optional[dict[str, float]] = Field(default=None, max_length=300)
     price_special: Optional[float] = Field(default=None, ge=0, le=1000)
     special_keywords: Optional[list[str]] = Field(default=None, max_length=50)
     used_ratio: Optional[float] = Field(default=None, ge=0, le=2)

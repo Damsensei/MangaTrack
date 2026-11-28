@@ -105,6 +105,8 @@ DEFAULT_SETTINGS = {
         "Roman": 8.50, "BD": 14.50, "Anime Comics": 9.99, "Guidebook": 12.00,
     },
     "price_default": 7.50,
+    # Prix moyen par éditeur (titre exact) ; vide par défaut, proposé depuis vos prix payés/relevés.
+    "price_by_publisher": {},
     "price_special": 13.50,
     "special_keywords": ["perfect", "deluxe", "collector", "ultimate", "kanzenban",
                          "intégrale", "integrale", "luxe", "master", "full color", "couleur"],
@@ -116,7 +118,8 @@ DEFAULT_SETTINGS = {
     # Autres outils de suivi où reporter les changements faits dans l'addon.
     # {query} = titre de la série ; {mangacollec} = page MangaCollec de la série si connue.
     "tools": [
-        {"id": "mangacollec", "name": "MangaCollec", "url": "{mangacollec}", "active": True},
+        # Inactif par défaut : MangaCollec n'est qu'un outil facultatif parmi d'autres.
+        {"id": "mangacollec", "name": "MangaCollec", "url": "{mangacollec}", "active": False},
         {"id": "nautiljon", "name": "Nautiljon", "url": "https://www.google.com/search?q=site%3Anautiljon.com%2Fmangas+{query}", "active": False},
         {"id": "manganews", "name": "Manga-news", "url": "https://www.google.com/search?q=site%3Amanga-news.com+{query}", "active": False},
     ],
@@ -133,7 +136,8 @@ DEFAULT_SETTINGS = {
          "url": "https://www.bdfugue.com/catalogsearch/result/?q={isbn}",
          "auto": True, "preview": "jsonld", "browser_ua": False},
         {"id": "amazon", "name": "Amazon", "condition": "neuf",
-         "url": "https://www.amazon.fr/s?k={isbn}", "auto": False, "preview": "", "browser_ua": False},
+         "url": "https://www.amazon.fr/s?k={isbn}", "buy_url": "https://www.amazon.fr/dp/{isbn10}",
+         "auto": False, "preview": "", "browser_ua": False},
         {"id": "fnac", "name": "FNAC", "condition": "neuf",
          "url": "https://www.fnac.com/SearchResult/ResultList.aspx?Search={isbn}",
          "auto": False, "preview": "", "browser_ua": False},
@@ -202,16 +206,25 @@ def reset_for_tests():
         _connection = None
 
 
+def _complete(key, value):
+    """Boutiques enregistrées avant l'ajout d'un champ (ex. buy_url) : le champ manquant
+    reprend la valeur par défaut de la même boutique ; les choix enregistrés priment."""
+    if key == "shops" and isinstance(value, list):
+        defaults = {shop["id"]: shop for shop in DEFAULT_SETTINGS["shops"]}
+        return [{**{k: v for k, v in defaults.get(shop.get("id"), {}).items() if k not in shop}, **shop} for shop in value]
+    return value
+
+
 def get_setting(connection, key):
     row = connection.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-    return json.loads(row["value"]) if row else DEFAULT_SETTINGS.get(key)
+    return _complete(key, json.loads(row["value"])) if row else DEFAULT_SETTINGS.get(key)
 
 
 def all_settings(connection):
     values = dict(DEFAULT_SETTINGS)
     for row in connection.execute("SELECT key, value FROM settings"):
         if row["key"] in DEFAULT_SETTINGS:
-            values[row["key"]] = json.loads(row["value"])
+            values[row["key"]] = _complete(row["key"], json.loads(row["value"]))
     return values
 
 

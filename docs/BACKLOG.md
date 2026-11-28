@@ -4,8 +4,8 @@ Légende : P0 bloquant · P1 important · P2 confort. Chaque élément a un crit
 
 | Id | Prio | Élément | Critère d'acceptation | Motif du report |
 | --- | --- | --- | --- | --- |
-| B-01 | P1 | Mode magasin / convention : scan ISBN en rafale, panier du jour, total et impact budget en direct | scanner 5 ISBN fictifs → panier avec « déjà possédé / commandé », total, reste du budget ; testé en 390 px | le scanner et la simulation de panier (`/api/plan` `cart`) existent ; reste l'écran dédié |
-| B-02 | P1 | Actions groupées par plage (« posséder t. 3-12 ») depuis la fiche édition | une saisie « 3-12 » marque 10 tomes, un seul enregistrement dans ⇄ | `parse_numbers` prêt, interface à faire |
+| ~~B-01~~ | ✅ | Mode magasin — livré en 3.1.0 / convention : scan ISBN en rafale, panier du jour, total et impact budget en direct | scanner 5 ISBN fictifs → panier avec « déjà possédé / commandé », total, reste du budget ; testé en 390 px | le scanner et la simulation de panier (`/api/plan` `cart`) existent ; reste l'écran dédié |
+| ~~B-02~~ | ✅ | Actions groupées par plage — livré en 3.1.0 ; (« posséder t. 3-12 ») depuis la fiche édition | une saisie « 3-12 » marque 10 tomes, un seul enregistrement dans ⇄ | `parse_numbers` prêt, interface à faire |
 | B-03 | P1 | Objectifs par série / édition / univers (compléter N séries, budget annuel) | objectif créé, progression affichée à l'accueil | après budget |
 | B-04 | P1 | Lecture des coffrets MangaCollec (contenu, prix) | coffrets possédés affichés avec leurs tomes | structure du store MangaCollec non vérifiée sur données réelles |
 | B-05 | P1 | Alertes internes et Discord « prix cible atteint » | relevé ≤ cible → une alerte dédoublonnée | dépend du connecteur boutiques activé |

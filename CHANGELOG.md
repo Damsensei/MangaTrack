@@ -1,5 +1,32 @@
 # Journal des versions
 
+## 3.1.0 — 2026-11-28 (branche feature/standalone-v3, non déployée)
+
+**MangaTrack** : nouveau nom affiché, nouvelle identité visuelle, lecture suivie.
+
+- **Nom** : MangaTrack (titres, logo, manifeste, notifications, calendrier, signature HTTP).
+  Identifiants techniques inchangés (projet compose, volume Docker, chemin Ansible, base)
+  pour ne pas couper le déploiement ni les données.
+- **Palette** sobre neutres « zinc » + accent indigo-violet, clair et sombre ; pictogrammes
+  au trait au lieu des émojis ; nouveau logo et icônes PNG (192, 512, maskable).
+- **MangaCollec n'est plus qu'un connecteur** : liens, popularité, synchronisation, pseudo et
+  adoption n'apparaissent que s'il est actif ; l'outil de report « MangaCollec » est inactif
+  par défaut ; rien à « reporter » tant qu'aucun outil n'est actif.
+- **Lecture** (Collection → Lecture) : pile à lire, ma liste de lecture ordonnée, en cours,
+  pas commencées, « ✓ Lu t.N » ; statistiques (lus, % de la collection, pages, rythme
+  mensuel, durée estimée pour finir la pile, genres et auteurs lus, séries terminées,
+  historique 12 mois). Lectures datées tome par tome (migration v5, reprise de « lu jusqu'au tome N »).
+- **Installer l'application** : bouton « Installer l'app » (Chrome, Edge, Android) et
+  marche à suivre iPhone/iPad dans Réglages → Application mobile.
+- **Base tarifaire** : prix moyen **par éditeur** (proposé depuis vos prix payés et relevés,
+  médiane, à valider) ; **achat direct** : bouton « Acheter sur Amazon » vers la fiche produit par ISBN.
+- **Mode magasin** (Achats → Mode magasin, ou ＋ Ajouter) : ISBN au clavier, à la douchette
+  ou à la caméra en rafale, panier « il vous manque / déjà possédé / déjà commandé », total,
+  budget restant, « J'ai acheté ces tomes » (ajoutés à la collection et au budget).
+- **Posséder une plage de tomes** (« 3-12, 15 ») depuis la fiche édition.
+- Correctifs : compte rendu d'import qui disparaissait au rechargement ; panier du mode
+  magasin écrasé par un rendu plus ancien lors d'un scan rapide.
+
 ## 3.0.0 — 2026-11-28 (branche feature/standalone-v3, non déployée)
 
 Application autonome : la collection ne dépend plus d'aucun site.

@@ -17,15 +17,15 @@ Branche : `feature/standalone-v3` (dépôt DMS-PROD). **Aucun commit, push ni d�
 | P1-3 Interface v3 (`static/v3.js`) | ✅ | E2E desktop 1280 / mobile 390, captures `tests/e2e/screenshots/` |
 | P2-1 PWA hors serveur, file d'attente, conflits, purge | ✅ | E2E `test_offline_pwa_queue_replay_and_purge` (3 exécutions consécutives vertes) |
 | Docs | ✅ | DATA-MODEL, CONNECTORS, TEST-PLAN, SECURITY, ROADMAP, BACKLOG, DECISIONS, DEVELOPMENT-WORKFLOW, architecture, README, CHANGELOG 3.0.0 |
-| Suite | ⬜ | `docs/BACKLOG.md` — prochaine : **B-01 mode magasin** |
+| 3.1 Demandes utilisateur : MangaTrack (nom affiché), palette et pictogrammes, MangaCollec réduit à un connecteur, Lecture (listes + statistiques, migration v5), installation PWA, prix par éditeur, achat direct, mode magasin, plage de tomes | ✅ | `ReadingTests`, `PricingTests`, `SettingsCompletionTests`, E2E `test_reading_*`, `test_store_mode_*`, `test_dark_mode_screens` |
+| Suite | ⬜ | `docs/BACKLOG.md` — prochaine : **B-03 objectifs**, puis B-05 alertes prix cible |
 
-## Dernier résultat (2026-11-28)
+## Dernier résultat (2026-11-28, lot 3.1)
 
-- `.venv/Scripts/python -m unittest discover -s tests -t .` → **Ran 104 tests, OK (skipped=7)** (les 7 ignorés sont les tests navigateur, lancés à part).
-- `E2E=1 .venv/Scripts/python -m unittest tests.e2e.test_e2e` → **Ran 7 tests, OK**.
-- `ruff check` (E,F,W,B) sur les modules v3 → OK. `pip-audit -r requirements.txt` → aucune vulnérabilité connue.
-- Lancement réel `uvicorn app.main:app` sur base vide : `/health` 200, connexion OK, schéma v4, `/sw.js` 200, aucune erreur au journal.
-- Traces « HTTP 503 » et « panne simulée » dans le journal des tests : pannes volontaires.
+- `.venv/Scripts/python -m unittest discover -s tests -t .` → **Ran 113 tests, OK (skipped=10)** (les 10 ignorés = tests navigateur).
+- `E2E=1 .venv/Scripts/python -m unittest tests.e2e.test_e2e` → **Ran 10 tests, OK**, 4 exécutions consécutives vertes.
+- Deux concurrences corrigées grâce aux E2E : compte rendu d'import effacé par le rechargement ; rendu du panier magasin écrasé par un rendu plus ancien.
+- `pip-audit` (lot 3.0) : aucune vulnérabilité ; pas de nouvelle dépendance en 3.1.
 
 ## Environnement (bootstrap)
 
@@ -44,6 +44,7 @@ Branche : `feature/standalone-v3` (dépôt DMS-PROD). **Aucun commit, push ni d�
 
 ## Prochaine action
 
-B-01 mode magasin (écran scan en rafale + panier via `/api/plan` `cart`), puis B-03 objectifs.
+B-03 objectifs (compléter N séries, budget annuel) puis B-05 alertes « prix cible atteint ».
+
 Avant déploiement (accord requis) : construire l'image en CI, déployer via Semaphore, vérifier
-la sauvegarde `backups/pre-migration-v3-*.db` créée par la migration de la base réelle.
+la sauvegarde `backups/pre-migration-v0-*.db` créée par la migration de la base réelle (v0 → v5).

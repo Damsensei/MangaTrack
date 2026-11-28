@@ -3,21 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#16161d">
-  <title>MangaCollec Addon</title>
+  <meta name="theme-color" content="#5b4fe0">
+  <title>MangaTrack</title>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <link rel="manifest" href="/assets/manifest.webmanifest">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#accueil"><img src="/assets/icon.svg" alt="" width="28" height="28"><span>MangaCollec <span class="accent">Addon</span></span></a>
+    <a class="brand" href="#accueil"><img src="/assets/icon.svg" alt="" width="28" height="28"><span>Manga<span class="accent">Track</span></span></a>
     <!-- Quatre destinations : ce que j'ai, ce qu'il me reste à acheter, ce que je pourrais découvrir. -->
     <nav class="tabs" id="tabs" aria-label="Sections">
-      <a href="#accueil" data-view="accueil"><span class="ico">⌂</span><span>Accueil</span></a>
-      <a href="#collection" data-view="collection"><span class="ico">▤</span><span>Collection</span></a>
-      <a href="#achats" data-view="achats"><span class="ico">🛒</span><span>Achats</span></a>
-      <a href="#suggestions" data-view="suggestions"><span class="ico">✦</span><span>Découvrir</span></a>
+      <a href="#accueil" data-view="accueil"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span>Accueil</span></a>
+      <a href="#collection" data-view="collection"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="m16.5 5.2 3.6-1 3 15.4-3.6 1z" transform="translate(-2 0)"/></svg><span>Collection</span></a>
+      <a href="#achats" data-view="achats"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Achats</span></a>
+      <a href="#suggestions" data-view="suggestions"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Découvrir</span></a>
     </nav>
     <div class="top-actions">
       <div class="sync-chip" id="sync-chip" title="Synchronisation"></div>
@@ -49,6 +50,8 @@
   <script src="/assets/library.js"></script>
   <script src="/assets/app.js"></script>
   <script src="/assets/v3.js"></script>
+  <script src="/assets/reading.js"></script>
+  <script src="/assets/store.js"></script>
   <script src="/assets/offline.js"></script>
 </body>
 </html>

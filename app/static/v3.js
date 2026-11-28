@@ -396,3 +396,115 @@ async function renderEditionV3(section, e) {
     });
   });
 }
+
+
+// ---------------------------------------------------------------- installer l'application (PWA)
+// Chrome / Edge / Android : l'événement beforeinstallprompt permet un vrai bouton « Installer ».
+// iPhone / iPad (Safari) : pas d'API, on explique Partager → « Sur l'écran d'accueil ».
+const Install = { prompt: null };
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function installButton() {
+  let button = $("#install-btn");
+  if (isStandalone() || (!Install.prompt && !isIos())) { button?.remove(); return; }
+  if (!button) {
+    button = document.createElement("button");
+    button.id = "install-btn";
+    button.type = "button";
+    button.className = "btn ghost small install-btn";
+    button.textContent = "Installer l'app";
+    button.title = "Installer MangaTrack comme une application";
+    $(".top-actions").prepend(button);
+    button.addEventListener("click", installApp);
+  }
+}
+
+async function installApp() {
+  if (Install.prompt) {
+    Install.prompt.prompt();
+    const choice = await Install.prompt.userChoice.catch(() => null);
+    Install.prompt = null;
+    if (choice?.outcome === "accepted") toast("MangaTrack est installé : retrouvez-le sur votre écran d'accueil.");
+    installButton();
+    return;
+  }
+  openDialog(`<div class="dialog-head"><div><h2>Installer MangaTrack</h2>
+      <p class="muted">L'application s'ouvre ensuite en plein écran, comme une app, et reste consultable sans le serveur.</p></div>
+      <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
+    ${installHelp()}`);
+}
+
+function installHelp() {
+  return `<ol class="install-steps">
+      <li><strong>iPhone / iPad (Safari)</strong> : bouton <em>Partager</em> ⬆︎ → <em>Sur l'écran d'accueil</em> → <em>Ajouter</em>.</li>
+      <li><strong>Android (Chrome)</strong> : menu ⋮ → <em>Installer l'application</em> (ou le bouton « Installer l'app » en haut).</li>
+      <li><strong>Ordinateur (Chrome, Edge)</strong> : icône d'installation dans la barre d'adresse, ou bouton « Installer l'app ».</li>
+    </ol>
+    <p class="muted">Condition : une adresse HTTPS dont le certificat est approuvé par l'appareil (certificat Caddy du serveur importé, ou nom de domaine). Sinon le navigateur ne propose pas l'installation.</p>`;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  Install.prompt = event;
+  installButton();
+});
+window.addEventListener("appinstalled", () => { Install.prompt = null; installButton(); });
+document.addEventListener("DOMContentLoaded", installButton);
+
+const _reglagesInstall = VIEWS.reglages;
+VIEWS.reglages = (root) => {
+  _reglagesInstall(root);
+  const grid = $(".grid", root);
+  if (!grid) return;
+  const card = document.createElement("section");
+  card.className = "card";
+  card.id = "install-card";
+  card.innerHTML = `<h2>Application mobile</h2>
+    <p>${isStandalone() ? '<span class="badge good">Installée</span> Vous utilisez déjà MangaTrack en mode application.'
+      : `<button class="btn primary" type="button" data-install>Installer MangaTrack</button>`}</p>${installHelp()}`;
+  grid.append(card);
+  $("[data-install]", card)?.addEventListener("click", installApp);
+};
+
+
+// ---------------------------------------------------------------- base tarifaire : prix par éditeur
+const _reglagesPrices = VIEWS.reglages;
+VIEWS.reglages = (root) => {
+  _reglagesPrices(root);
+  const grid = $(".grid", root);
+  if (!grid) return;
+  const card = document.createElement("section");
+  card.className = "card";
+  card.id = "publisher-prices-card";
+  grid.append(card);
+  renderPublisherPrices(card);
+};
+
+function renderPublisherPrices(card, proposal = null) {
+  const current = { ...(S.data.settings.price_by_publisher || {}) };
+  const publishers = [...new Set(S.data.editions.map((e) => e.publisher).filter((p) => p && p !== "Éditeur inconnu"))].sort((a, b) => a.localeCompare(b, "fr"));
+  const proposed = Object.fromEntries((proposal?.publishers || []).map((r) => [r.name, r]));
+  card.innerHTML = `<h2>Prix par éditeur</h2>
+    <p class="muted">Ordre de valorisation d'un tome : prix neuf relevé → prix de l'édition (fiche) → édition spéciale → <strong>prix de l'éditeur</strong> → prix du type → défaut. Vide = prix du type.</p>
+    <div class="toolbar"><button class="btn small" type="button" data-learn>Proposer depuis mes prix payés et relevés</button></div>
+    ${proposal ? `<p class="muted">${proposal.samples} prix analysés ; proposition = médiane, au moins ${proposal.min_samples} exemples par éditeur, éditions spéciales et occasion exclues.${proposal.publishers.length ? "" : " Pas encore assez de données."}</p>` : ""}
+    <form class="form-grid" data-publisher-prices>
+      ${publishers.map((p) => `<label>${esc(p)}${proposed[p] ? ` <span class="badge accent">proposé ${eur(proposed[p].median)} · ${proposed[p].samples} ex.</span>` : ""}
+        <input type="number" step="0.01" min="0" name="${esc(p)}" value="${proposed[p] ? proposed[p].median : current[p] ?? ""}" placeholder="prix du type"></label>`).join("")}
+      <div class="toolbar"><button class="btn primary" type="submit">Enregistrer</button></div>
+    </form>`;
+  $("[data-learn]", card).addEventListener("click", (e) => guarded(e.target, async () => {
+    renderPublisherPrices(card, await getJSON("/api/prices/learn"));
+    card.classList.add("open");
+  }));
+  $("[data-publisher-prices]", card).addEventListener("submit", (e) => {
+    e.preventDefault();
+    const values = {};
+    for (const [name, value] of new FormData(e.target).entries()) if (value !== "") values[name] = Number(value);
+    guarded(e.submitter, async () => {
+      S.data.settings = await send("/api/settings", "PUT", { price_by_publisher: values });
+      toast("Prix par éditeur enregistrés."); await reload();
+    });
+  });
+}

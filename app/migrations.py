@@ -130,7 +130,20 @@ def _v4(connection):
              AND release_date = substr(first_seen, 1, 10)""")
 
 
-MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4)]
+def _v5(connection):
+    """Lecture : tome par tome (date de lecture) et liste de lecture ordonnée.
+    Reprise de l'existant : « lu jusqu'au tome N » devient N tomes lus, date inconnue."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS reads (volume_id TEXT PRIMARY KEY, read_at TEXT, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS reading_queue (edition_id TEXT PRIMARY KEY, position INTEGER NOT NULL, added_at TEXT NOT NULL)
+    """)
+    connection.execute(
+        """INSERT OR IGNORE INTO reads(volume_id, read_at, created_at)
+           SELECT v.id, NULL, r.updated_at FROM reading r JOIN volumes v ON v.edition_id = r.edition_id
+           WHERE v.number IS NOT NULL AND v.number <= r.read_upto""")
+
+
+MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5)]
 LATEST = MIGRATIONS[-1][0]
 
 

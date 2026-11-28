@@ -78,7 +78,8 @@ class BrowserTests(unittest.TestCase):
                 "title": title, "publisher": publisher, "released": released, "total": total, "owned": owned,
                 "status": "terminee" if released == total else "en_cours"}).json()
         data = api.get("/api/data").json()
-        missing = [v for v in data["volumes"] if v["state"] == "manquant"]
+        # Ordre déterministe (l'ordre de l'API n'est pas garanti) : Lame d'Encre t.10-12, puis Le Dernier Sabre t.18-20.
+        missing = sorted((v for v in data["volumes"] if v["state"] == "manquant"), key=lambda v: (v["series"], v["number"]))
         for v in missing[:3]:
             api.post("/api/todos", headers=headers, data={"kind": "volume", "ref_id": v["id"],
                                                           "label": f"{v['series']} t.{v['number']}", "price": 7.5})
@@ -87,6 +88,11 @@ class BrowserTests(unittest.TestCase):
         api.put("/api/settings", headers=headers, data={"monthly_budget": 40, "budget_strict": True})
         cls.volume_id = missing[0]["id"]
         cls.offline_volume = missing[1]["id"]
+        # ISBN fictifs (clé valide) pour le mode magasin : un tome manquant, un possédé.
+        owned = next(v for v in data["volumes"] if v["state"] == "possede")
+        cls.store_missing, cls.store_owned = missing[-1], owned
+        api.put(f"/api/catalog/volume/{missing[-1]['id']}", headers=headers, data={"field": "isbn", "value": "9782505088288"})
+        api.put(f"/api/catalog/volume/{owned['id']}", headers=headers, data={"field": "isbn", "value": "9782723492607"})
         context.close()
 
     def open(self, width, height):
@@ -121,6 +127,7 @@ class BrowserTests(unittest.TestCase):
         context, page, external, errors = self.open(width, height)
         try:
             for view, selector in (("accueil", ".tiles"), ("collection", "#view .card, #view .shelf, #view table, #view .wall"),
+                                   ("lecture", "#reading-body .tiles"),
                                    ("manquants", "#view"), ("todo", "#budget .tiles"), ("suggestions", "#view"),
                                    ("reglages", "#connectors-card .shop-list")):
                 page.goto(f"/#{view}")
@@ -263,6 +270,75 @@ class BrowserTests(unittest.TestCase):
             page.wait_for_selector("#toast:has-text('1 tome(s) ajouté(s)')", timeout=10000)
             volumes = page.evaluate("fetch('/api/data').then(r => r.json())")["volumes"]
             self.assertIn(12, [v["number"] for v in volumes if v["edition_id"] == edition["id"] and v["state"] == "possede"])
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+    def test_reading_view_mark_read_and_queue(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            page.goto("/#lecture")
+            page.wait_for_selector("#reading-body [data-queue]", timeout=15000)
+            page.click("#reading-body [data-queue]")
+            page.wait_for_selector("#toast:has-text('liste de lecture')")
+            page.wait_for_selector("#reading-body [data-unqueue]", timeout=10000)
+            page.click("#reading-body [data-read]")
+            page.wait_for_selector("#toast:has-text('Lu')")
+            stats = page.evaluate("fetch('/api/reading').then(r => r.json())")["stats"]
+            self.assertEqual((stats["read_volumes"], stats["this_month"]), (1, 1))
+            page.wait_for_timeout(400)
+            self.assert_no_overflow(page, "mobile/lecture")
+            page.screenshot(path=str(SHOTS / "mobile-lecture-apres.png"), full_page=True)
+            for asset in ("/assets/manifest.webmanifest", "/assets/icon-192.png", "/assets/icon-512.png", "/assets/icon-maskable-512.png"):
+                self.assertEqual(context.request.get(asset).status, 200, asset)
+            manifest = context.request.get("/assets/manifest.webmanifest").json()
+            self.assertEqual(manifest["short_name"], "MangaTrack")
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+    def test_dark_mode_screens(self):
+        context = self.browser.new_context(base_url=self.base, viewport={"width": 390, "height": 844}, color_scheme="dark")
+        page = context.new_page()
+        try:
+            page.goto("/login")
+            page.fill("input[name=password]", PASSWORD)
+            page.click("button[type=submit]")
+            page.wait_for_selector("#view .tiles", timeout=15000)
+            background = page.evaluate("getComputedStyle(document.body).backgroundColor")
+            self.assertEqual(background, "rgb(14, 15, 19)")  # --bg sombre
+            page.screenshot(path=str(SHOTS / "mobile-sombre-accueil.png"), full_page=True)
+            page.goto("/#todo")
+            page.wait_for_selector("#budget .tiles", timeout=15000)
+            page.screenshot(path=str(SHOTS / "mobile-sombre-achats.png"))
+        finally:
+            context.close()
+
+    def test_store_mode_cart_and_purchase(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            page.goto("/#magasin")
+            page.wait_for_selector("[data-store-form]", timeout=15000)
+            for isbn in ("978-2-505-08828-8", "9782723492607", "9780000000002"):
+                page.fill("[data-store-form] input[name=isbn]", isbn)
+                page.press("[data-store-form] input[name=isbn]", "Enter")
+                page.wait_for_timeout(500)
+            page.wait_for_selector(".store-line:has-text('Il vous manque')", timeout=10000)
+            page.wait_for_selector(".store-line:has-text('Déjà possédé')")
+            page.wait_for_selector("#store-cart:has-text('9780000000002')")  # inconnu signalé
+            self.assert_no_overflow(page, "mobile/magasin")
+            page.screenshot(path=str(SHOTS / "mobile-magasin.png"), full_page=True)
+            page.click("[data-cart-bought]")
+            page.wait_for_selector("#toast:has-text('Achats enregistrés')", timeout=10000)
+            state = {v["id"]: v["state"] for v in page.evaluate("fetch('/api/data').then(r => r.json())")["volumes"]}
+            self.assertEqual(state[self.store_missing["id"]], "possede")
+            # Fiche du tome possédé avec ISBN : bouton d'achat direct (fiche produit Amazon).
+            page.evaluate(f"openVolume({json.dumps(self.store_owned['id'])})")
+            page.wait_for_selector("a:has-text('Acheter sur Amazon')", timeout=10000)
+            href = page.get_attribute("a:has-text('Acheter sur Amazon')", "href")
+            self.assertEqual(href, "https://www.amazon.fr/dp/2723492605")
         finally:
             context.close()
         self.assertEqual(external, [])

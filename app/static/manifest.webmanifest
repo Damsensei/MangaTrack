@@ -1,10 +1,20 @@
 {
-  "name": "MangaCollec Addon",
-  "short_name": "Mangas",
+  "id": "/",
+  "name": "MangaTrack — ma collection manga",
+  "short_name": "MangaTrack",
+  "description": "Collection, lecture, achats et budget manga — auto-hébergé, sans compte externe.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#16161d",
-  "theme_color": "#16161d",
+  "orientation": "portrait-primary",
+  "background_color": "#0e0f13",
+  "theme_color": "#5b4fe0",
   "lang": "fr",
-  "icons": [{ "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "categories": ["books", "lifestyle", "productivity"],
+  "icons": [
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

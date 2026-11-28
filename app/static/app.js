@@ -1,4 +1,4 @@
-/* MangaCollec Addon — interface (vanilla JS, sans build). */
+/* MangaTrack — interface (vanilla JS, sans build). */
 "use strict";
 
 const S = {
@@ -358,6 +358,7 @@ function relatedSection(e) {
 }
 
 const cover = (url, cls = "cover") => (url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="${cls}"></span>`);
+const mcOn = () => Boolean(S.data?.sources?.mangacollec); // connecteur MangaCollec actif
 const mcLink = (kind, id) => `https://www.mangacollec.com/${kind}/${encodeURIComponent(id)}`;
 
 function openEdition(id) {
@@ -381,7 +382,7 @@ function openEdition(id) {
     <div class="tiles">
       <div class="tile"><div class="label">Valeur neuf</div><div class="value">${eur(e.value_new)}</div><div class="sub">occasion ≈ ${eur(e.value_used)}</div></div>
       <div class="tile"><div class="label">Pour compléter</div><div class="value">${eur(e.missing_cost)}</div><div class="sub">${e.missing} tome(s)</div></div>
-      ${e.id.startsWith("local-") ? "" : `<div class="tile"><div class="label">Popularité</div><div class="value">${fmtN(e.popularity)}</div><div class="sub">collectionneurs MangaCollec</div></div>`}
+      ${e.id.startsWith("local-") || !mcOn() ? "" : `<div class="tile"><div class="label">Popularité</div><div class="value">${fmtN(e.popularity)}</div><div class="sub">collectionneurs MangaCollec</div></div>`}
     </div>
     <form id="price-form" class="toolbar">
       <label>Prix unitaire (${esc(e.unit_price_source)})<input name="price" type="number" step="0.01" min="0" value="${e.unit_price}"></label>
@@ -398,7 +399,7 @@ function openEdition(id) {
     <div class="toolbar">
       <button class="btn ghost" data-open-series="${e.series_id}">← Série et univers</button>
       ${missing.length ? `<button class="btn primary" data-add-missing>＋ ${missing.length} manquant(s) à la liste</button>` : ""}
-      ${e.id.startsWith("local-") ? "" : `<a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>`}
+      ${e.id.startsWith("local-") || !mcOn() ? "" : `<a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>`}
     </div>
     ${universeList(e.universe)}
     ${relatedSection(e)}`);
@@ -446,7 +447,7 @@ function openSeries(seriesId) {
       <div class="ed-head"><strong>${esc(title)}</strong>
         <span class="muted">${esc(e.publisher)} · ${esc(e.status_label)}${e.following !== "suivie" ? ` · ${esc(e.following)}` : ""}</span>
         ${collBadge(e.coll, e.missing)}<span class="spacer"></span>
-        ${e.following !== "suivie" ? `<button class="btn small" data-follow-ed="${e.id}" title="Suivre cette édition dans l'addon (sans MangaCollec)">＋ Suivre</button>` : ""}
+        ${e.following !== "suivie" ? `<button class="btn small" data-follow-ed="${e.id}" title="Suivre cette édition">＋ Suivre</button>` : ""}
         <button class="btn small ghost" data-edition="${e.id}">Fiche ›</button></div>
       ${volGrid(e.id)}</div>`;
   openDialog(`
@@ -470,7 +471,7 @@ function openSeries(seriesId) {
         ${toFind.map((m) => `<a class="extra todo" href="${mcLink("series", m.u.series_id)}" target="_blank" rel="noopener">○ ${esc(m.u.title)} <span class="muted">(${esc(m.u.kind)})</span></a>`).join("")}</div>` : ""}` : ""}
     <div class="toolbar mt">
       ${s.missing ? `<button class="btn primary" data-series-missing>＋ ${plural(s.missing, "manquant")} à la liste</button>` : ""}
-      ${seriesId.startsWith("local-") ? "" : `<a class="btn" href="${mcLink("series", seriesId)}" target="_blank" rel="noopener">MangaCollec ↗</a>`}</div>
+      ${seriesId.startsWith("local-") || !mcOn() ? "" : `<a class="btn" href="${mcLink("series", seriesId)}" target="_blank" rel="noopener">MangaCollec ↗</a>`}</div>
     <h3 class="mt">À propos</h3>
     <div id="series-info" class="series-info"><p class="muted">Chargement des infos (AniList, Wikipédia)…</p></div>
     <div id="series-actions"></div>`);
@@ -513,6 +514,8 @@ async function openVolume(id) {
       <p><span class="badge accent">${esc(STATE_LABEL[v.state])}</span> <span class="badge">${eur(v.price_new)} (${esc(v.price_source)})</span></p></div>
       <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
     <h3>Où l'acheter</h3>
+    ${info.links.some((l) => l.buy_url) ? `<div class="toolbar">${info.links.filter((l) => l.buy_url).map((l) =>
+      `<a class="btn primary small" href="${esc(l.buy_url)}" target="_blank" rel="noopener noreferrer" title="Fiche produit par ISBN">Acheter sur ${esc(l.name)} ↗</a>`).join("")}</div>` : ""}
     <div class="chips">${info.links.map((l) => `<a class="chip" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)} · ${esc(l.condition)} ↗</a>`).join("")}</div>
     <h3 class="mt">Prix relevés</h3>
     <div class="shop-list" id="price-list">${prices(info.prices)}</div>
@@ -559,7 +562,7 @@ VIEWS.accueil = (root) => {
   const done = collCounts.integrale + collCounts.complete;
   const day = (iso) => new Date(iso + "T00:00:00");
   root.innerHTML = `
-    <header class="hello"><h1>Bonjour${S.status?.user ? ` ${esc(S.status.user)}` : ""} 👋</h1>
+    <header class="hello"><h1>Bonjour${S.status?.user ? ` ${esc(S.status.user)}` : ""}</h1>
       <p class="muted">${fmtN(t.volumes)} tomes · ${fmtN(collCounts.total)} séries${S.data.last_sync ? ` · à jour du ${dfr(S.data.last_sync)}` : ""}</p></header>
     <div class="tiles four">
       <div class="tile hero"><div class="label">Valeur de la collection</div><div class="value">${eur(t.value_new)}</div><div class="sub">≈ ${eur(t.value_used)} en occasion</div></div>
@@ -589,8 +592,8 @@ VIEWS.accueil = (root) => {
         <div class="tile"><div class="label">À paraître</div><div class="value">${fmtN(t.upcoming)}</div><div class="sub">${eur(t.upcoming_cost)}</div></div>
         <div class="tile"><div class="label">Rythme</div><div class="value">${String(t.pace_12m).replace(".", ",")}</div><div class="sub">tomes/mois${t.best_month?.[0] ? ` · record ${monthFr(t.best_month[0])} (${t.best_month[1]})` : ""}</div></div>
         <div class="tile"><div class="label">Étagère</div><div class="value">≈ ${fmtN(Math.round(t.shelf_cm / 100))} m</div><div class="sub">${fmtN(t.boxes)} coffret(s) · ${fmtN(t.publishers)} éditeurs</div></div>
-        <div class="tile"><div class="label">Pile à lire</div><div class="value">${t.reading_tracked ? fmtN(t.to_read) : "—"}</div>
-          <div class="sub">${t.reading_tracked ? eur(t.to_read_value) : "à renseigner dans une fiche"}</div></div>
+        <a class="tile tile-link" href="#lecture"><div class="label">Pile à lire</div><div class="value">${t.reading_tracked ? fmtN(t.to_read) : "—"}</div>
+          <div class="sub">${t.reading_tracked ? eur(t.to_read_value) : "voir Lecture"}</div></a>
         <div class="tile"><div class="label">Payé réel</div><div class="value">${t.paid_volumes ? eur(t.paid_total) : "—"}</div>
           <div class="sub">${t.paid_volumes ? `${fmtN(t.paid_volumes)} tome(s) renseigné(s)` : "à saisir sur un tome"}</div></div>
         <div class="tile"><div class="label">Prêts</div><div class="value">${fmtN(t.loans)}</div><div class="sub">${t.loans ? "en cours" : "aucun tome prêté"}</div></div>
@@ -628,7 +631,7 @@ function renderHomeCharts() {
     top: ["Plus grosses séries", st.top_series, vols],
     value: ["Plus valorisées", st.top_value, eur],
     close: ["Presque complètes", st.closest_to_complete, (v) => plural(v, "manquant")],
-    popular: ["Plus populaires (MangaCollec)", st.most_popular, (v) => `${fmtN(v)} suivis`],
+    popular: ["Plus populaires", st.most_popular, (v) => `${fmtN(v)} suivis`],
     rare: ["Plus confidentielles", st.least_popular, (v) => `${fmtN(v)} suivis`],
   };
   const card = (id, title, options, current, attr) => {
@@ -1109,7 +1112,7 @@ VIEWS.suggestions = (root) => {
           <ul class="reasons">${s.reasons.slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
         <div class="actions">
           <button class="btn small primary" data-sugg-todo="${s.id}" ${s.in_todo ? "disabled" : ""}>${s.in_todo ? "Dans la liste" : "＋ À la liste"}</button>
-          <a class="btn small" href="${mcLink(["edition", "liee"].includes(s.category) ? "editions" : "series", s.id)}" target="_blank" rel="noopener">MangaCollec ↗</a>
+          ${mcOn() ? `<a class="btn small" href="${mcLink(["edition", "liee"].includes(s.category) ? "editions" : "series", s.id)}" target="_blank" rel="noopener">MangaCollec ↗</a>` : ""}
           <button class="btn small ghost" data-dismiss="${s.id}">Pas intéressé</button>
         </div></article>`).join("") || '<p class="empty">Aucune suggestion : lancez une synchronisation complète (les pages auteurs alimentent les idées).</p>'}</div>
     ${rows.length > (S.limits.sugg || 60) ? '<div class="more"><button class="btn" data-more-sugg>Afficher plus</button></div>' : ""}`;
@@ -1464,7 +1467,7 @@ VIEWS.reglages = (root) => {
   root.innerHTML = `
     ${pageHead("Réglages", "Touchez une rubrique pour l'ouvrir.")}
     <div class="grid two">
-      <section class="card wide" id="sources-card"><h2>Import, export et MangaCollec</h2><p class="muted">Chargement…</p></section>
+      <section class="card wide" id="sources-card"><h2>Import et export</h2><p class="muted">Chargement…</p></section>
       <section class="card"><h2>Compte et intégrations</h2>
         <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGACOLLEC_ADMIN_PASSWORD)" : ""}</p>
         ${account.source === "assistant" ? `<form id="password-form" class="form-grid">
@@ -1472,7 +1475,8 @@ VIEWS.reglages = (root) => {
           <label>Nouveau (10 caractères min.)<input name="new" type="password" autocomplete="new-password" minlength="10" required></label>
           <div><button class="btn" type="submit">Changer le mot de passe</button></div></form>` : ""}
         <form id="integrations-form" class="form-grid mt">
-          <label>Pseudo MangaCollec<input name="mc" value="${esc(status.user || "")}" ${account.user_locked ? "disabled title='Défini par le déploiement'" : "required"} pattern="[\\w.\\-]+"></label>
+          ${mcOn() ? "" : '<p class="muted">MangaCollec est un connecteur facultatif : activez-le dans « Connecteurs externes » pour importer un profil.</p>'}
+          <label ${mcOn() ? "" : "hidden"}>Pseudo MangaCollec (connecteur)<input name="mc" value="${esc(status.user || "")}" ${account.user_locked ? "disabled title='Défini par le déploiement'" : mcOn() ? "required" : ""} pattern="[\\w.\\-]+"></label>
           <label>Webhook Discord<input name="discord" type="url" placeholder="${account.discord_locked ? "Défini par le déploiement" : status.discord ? "Configuré — laisser vide pour conserver" : "https://discord.com/api/webhooks/…"}" ${account.discord_locked ? "disabled" : ""}></label>
           <label>Clé Brave Search (repli des boutiques bloquées)<input name="brave" type="password" autocomplete="off" placeholder="${account.brave_locked ? "Défini par le déploiement" : account.brave ? "Configurée — laisser vide pour conserver" : "facultatif"}" ${account.brave_locked ? "disabled" : ""}></label>
           <div class="toolbar"><button class="btn primary" type="submit">Enregistrer</button>
@@ -1480,7 +1484,7 @@ VIEWS.reglages = (root) => {
             ${account.brave && !account.brave_locked ? '<button class="btn ghost" type="button" data-clear-brave>Retirer la clé Brave</button>' : ""}</div>
         </form>
       </section>
-      <section class="card"><h2>Synchronisation MangaCollec</h2>
+      <section class="card" ${mcOn() ? "" : "hidden"}><h2>Connecteur MangaCollec : synchronisation</h2>
         <p class="muted">Profil public <strong>${esc(status.user || "")}</strong> · collection : ${dfr(S.data.last_sync)} · complète : ${dfr(S.data.last_full_sync)}</p>
         <div class="toolbar">
           <button class="btn" data-sync="rapide">Rapide (collection)</button>
@@ -1504,7 +1508,7 @@ VIEWS.reglages = (root) => {
         </form>
       </section>
       <section class="card"><h2>Valorisation</h2>
-        <p class="muted">MangaCollec ne fournit pas de prix : chaque tome vaut le dernier prix neuf relevé en boutique, sinon le prix unitaire de son édition (modifiable dans la fiche), sinon ces prix moyens.</p>
+        <p class="muted">Chaque tome vaut le dernier prix neuf relevé en boutique, sinon le prix unitaire de son édition (modifiable dans la fiche), sinon ces prix moyens.</p>
         <form id="price-settings" class="form-grid">
           ${Object.entries(st.price_by_type).map(([k, v]) => `<label>${esc(k)}<input type="number" step="0.01" min="0" name="type:${esc(k)}" value="${v}"></label>`).join("")}
           <label>Autres types<input type="number" step="0.01" min="0" name="default" value="${st.price_default}"></label>
@@ -1653,10 +1657,12 @@ function openQuickAdd() {
     <div class="quick-add">
       <button class="quick" data-qa="scan"><span class="qa-ico">📷</span><strong>Scanner un tome</strong><span class="muted">Code-barres au dos du livre</span></button>
       <button class="quick" data-qa="series"><span class="qa-ico">🔎</span><strong>Ajouter une série</strong><span class="muted">Par son titre</span></button>
+      <button class="quick" data-qa="store"><span class="qa-ico">🛍</span><strong>Mode magasin</strong><span class="muted">Scan en rafale, panier et budget</span></button>
       <button class="quick" data-qa="import"><span class="qa-ico">⤒</span><strong>Importer</strong><span class="muted">Fichier CSV, Excel ou liste d'ISBN</span></button>
     </div>`);
   const body = $("#dialog-body");
   $("[data-qa=scan]", body).addEventListener("click", () => { closeDialog(); Features.startScan(); });
+  $("[data-qa=store]", body).addEventListener("click", () => { closeDialog(); location.hash = "magasin"; });
   // Une recherche sans résultat dans la collection devient le point de départ de l'ajout.
   $("[data-qa=series]", body).addEventListener("click", () => { closeDialog(); Library.openAddSeries({ query: $("#search").value.trim() }); });
   $("[data-qa=import]", body).addEventListener("click", () => {
@@ -1682,7 +1688,7 @@ function setupSettingsAccordion(root) {
 // ---------------------------------------------------------------- cycle de vie
 function render() {
   const view = VIEWS[S.view] ? S.view : "accueil";
-  const tab = isBuy(view) ? "achats" : view;
+  const tab = isBuy(view) ? "achats" : view === "lecture" ? "collection" : view;
   document.querySelectorAll("#tabs a, .top-actions a[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === tab));
   const root = $("#view");
   // La recherche est mise de côté avant le rendu (innerHTML la détruirait), puis replacée
@@ -1694,8 +1700,8 @@ function render() {
   if (!S.data) { root.innerHTML = '<p class="empty">Chargement…</p>'; return; }
   if (!S.data.volumes.length && view !== "reglages") {
     root.innerHTML = `<div class="empty card"><h2>Votre collection est vide</h2><p>${S.status?.sync?.running
-      ? "Synchronisation MangaCollec en cours… les données apparaîtront automatiquement."
-      : "Ajoutez une série, importez un fichier (Réglages → Sources), ou synchronisez MangaCollec."}</p>
+      ? "Synchronisation en cours… les données apparaîtront automatiquement."
+      : "Ajoutez une série, scannez un tome ou importez un fichier (Réglages → Import et export)."}</p>
       <div class="toolbar"><button class="btn primary" data-empty-add>＋ Ajouter une série</button><a class="btn" href="#reglages">Sources et import</a></div></div>`;
     $("[data-empty-add]", root).addEventListener("click", () => Library.openAddSeries());
     return;

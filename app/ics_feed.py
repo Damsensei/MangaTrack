@@ -23,7 +23,7 @@ def _fold(line):
 
 def ics(volumes):
     stamp = timeutil.now().strftime("%Y%m%dT%H%M%S")
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MangaCollec Addon//Sorties//FR",
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MangaTrack//Sorties//FR",
              "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Sorties mangas", "X-WR-TIMEZONE:Europe/Paris"]
     for volume in sorted(volumes, key=lambda v: v["release_date"] or ""):
         if not volume.get("release_date"):

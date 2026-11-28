@@ -24,6 +24,9 @@ Sous Windows avec le venv du projet : `.venv/Scripts/python …`.
 | Migration versionnée, copie, inventaire, rollback | `test_legacy_database_migrates_without_loss_and_with_backup`, `test_failed_migration_rolls_back` | ✅ (base fictive ; base réelle jamais touchée) |
 | Parcours desktop / mobile (1280 / 390 px), sans débordement ni erreur console | E2E `test_desktop_tour`, `test_mobile_tour` | ✅ |
 | PWA hors serveur + resynchronisation + purge à la déconnexion | E2E `test_offline_pwa_queue_replay_and_purge` | ✅ |
+| Lecture : listes, marquage, statistiques, reprise de l'existant | `ReadingTests` (3), E2E `test_reading_view_mark_read_and_queue` | ✅ |
+| Mode magasin, achat direct, prix par éditeur | E2E `test_store_mode_cart_and_purchase`, `PricingTests` | ✅ |
+| Mode sombre, manifeste et icônes installables | E2E `test_dark_mode_screens`, `test_reading_view_…` (manifeste, icônes 200) | ✅ |
 | Image Docker | CI `tests.yml` (job `image`) | ⚠️ non construite localement (Docker absent du poste) |
 
 ## Données

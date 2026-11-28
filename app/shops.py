@@ -40,13 +40,20 @@ def links(volume, shops):
     isbn = volume.get("isbn") or ""
     query = volume.get("query") or query_for(volume)
     result = []
+    isbn10 = isbn10_of(isbn) if len(isbn) == 13 else (isbn if len(isbn) == 10 else None)
     for shop in shops:
         template = shop["url"]
-        if "{isbn}" in template and not isbn:
-            template = template.replace("{isbn}", "{query}")
-        url = template.replace("{isbn}", urllib.parse.quote(isbn)).replace("{query}", urllib.parse.quote_plus(query))
+        if ("{isbn}" in template or "{isbn10}" in template) and not isbn:
+            template = template.replace("{isbn10}", "{query}").replace("{isbn}", "{query}")
+        url = (template.replace("{isbn10}", urllib.parse.quote(isbn10 or isbn)).replace("{isbn}", urllib.parse.quote(isbn))
+               .replace("{query}", urllib.parse.quote_plus(query)))
+        # Achat direct : fiche produit par ISBN quand la boutique a une adresse stable (sinon recherche).
+        buy = shop.get("buy_url") or ""
+        buy_url = None
+        if buy and isbn and ("{isbn10}" not in buy or isbn10):
+            buy_url = buy.replace("{isbn10}", urllib.parse.quote(isbn10 or "")).replace("{isbn}", urllib.parse.quote(isbn))
         result.append({"id": shop["id"], "name": shop["name"], "condition": shop["condition"], "url": url,
-                       "auto": bool(shop.get("auto")), "preview": shop.get("preview") or "",
+                       "buy_url": buy_url, "auto": bool(shop.get("auto")), "preview": shop.get("preview") or "",
                        "browser_ua": bool(shop.get("browser_ua"))})
     return result
 

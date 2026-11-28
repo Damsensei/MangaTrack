@@ -111,6 +111,8 @@ class LocalLibraryTests(Base):
         self.assertIn("Boruto - Naruto Next Generations", self.series_states())
 
     def test_outbox_merges_and_closes_per_tool(self):
+        self.client.put("/api/settings", headers=H, json={"tools": [
+            {"id": "mangacollec", "name": "MangaCollec", "url": "{mangacollec}", "active": True}]})
         self.client.put("/api/volumes/v-o2/owned", headers=H, json={"owned": True})
         self.client.put("/api/volumes/v-o3/owned", headers=H, json={"owned": True})
         items = self.client.get("/api/outbox").json()

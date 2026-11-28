@@ -20,7 +20,7 @@ ACCEPTED = ("mangacollec-addon/personal-v1", FORMAT)
 PERSONAL_TABLES = ["todos", "series_personal", "volume_notes", "loans", "local_follows", "local_possessions",
                    "edition_prices", "reading", "dismissed", "settings", "prices", "price_history", "series_info",
                    "outbox", "imports", "overrides", "external_ids", "local_box_possessions", "copies",
-                   "connectors", "budgets"]
+                   "connectors", "budgets", "reads", "reading_queue"]
 # Catalogue créé dans l'application (identifiants local-…) : seule source de ces lignes,
 # donc indispensable à la restauration ; les lignes des sources externes ne sont pas touchées.
 LOCAL_CATALOG_TABLES = ["types", "publishers", "series", "editions", "volumes", "boxes"]
@@ -52,7 +52,7 @@ def personal_json():
 def restore_personal(data):
     """Remplace les données personnelles par celles du fichier (le catalogue n'est pas touché)."""
     if not isinstance(data, dict) or data.get("format") not in ACCEPTED:
-        raise ValueError("Fichier non reconnu (format attendu : sauvegarde personnelle MangaCollec Addon).")
+        raise ValueError("Fichier non reconnu (format attendu : sauvegarde personnelle MangaTrack).")
     restored = {}
     tables_data = data.get("tables")
     if not isinstance(tables_data, dict):
