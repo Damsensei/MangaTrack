@@ -604,3 +604,85 @@ details > summary { cursor: pointer; min-height: 32px; display: list-item; }
 .summary { line-height: 1.6; white-space: pre-line; }
 
 .shop-direct { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+
+/* =====================================================================================
+   Refonte visuelle 3.3 — couche de surcharge (réversible : supprimer cette section).
+   Principes : typographie affirmée, surfaces calmes (bordure fine, ombre douce au survol),
+   couvertures mises en avant, accent réservé aux actions et à l'information clé.
+   ===================================================================================== */
+:root { --radius: 16px; --radius-sm: 10px; --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  --elev: 0 1px 2px rgba(16,18,27,.04), 0 8px 24px -8px rgba(16,18,27,.12);
+  --hero: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 62%, #d946ef) 100%); }
+
+/* Typographie */
+h1, .page-head h1 { font-size: clamp(1.45rem, 1.1rem + 1.2vw, 1.9rem); font-weight: 800; letter-spacing: -.025em; }
+h2 { font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; }
+h3 { font-size: .98rem; color: var(--text); font-weight: 700; text-transform: none; letter-spacing: -.005em; }
+.muted { color: var(--muted); }
+.hello h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.2rem); }
+
+/* En-tête translucide et navigation */
+/* Le flou est porté par un pseudo-élément : un backdrop-filter sur .topbar elle-même en ferait
+   le repère des éléments « position: fixed » (la barre d'onglets mobile remonterait en haut). */
+.topbar { background: transparent; isolation: isolate; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); }
+.tabs a { border-radius: 999px; font-weight: 600; }
+.subnav a, .settings-nav a { transition: background .15s, color .15s, border-color .15s; }
+.subnav a.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+/* Surfaces */
+.card, .tile { border-color: color-mix(in srgb, var(--border) 85%, transparent); box-shadow: none; border-radius: var(--radius); }
+.card { padding: 1.1rem 1.15rem; }
+.tile-link, .shelf-item, .read-item, .card.sugg { transition: transform .15s ease, box-shadow .15s ease, border-color .15s; }
+.tile-link:hover, .card.sugg:hover { box-shadow: var(--elev); transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+
+/* Tuiles chiffrées */
+.tiles { gap: .8rem; }
+.tile { padding: 1rem 1.1rem; }
+.tile .label { text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 600; }
+.tile .value { font-size: clamp(1.5rem, 1.2rem + 1vw, 1.95rem); letter-spacing: -.03em; }
+.tile.hero { background: var(--hero); border: 0; box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+/* Boutons */
+.btn { border-radius: var(--radius-sm); font-weight: 600; transition: background .15s, border-color .15s, box-shadow .15s, transform .05s; }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, .vol:focus-visible, .shelf-item:focus-visible, a:focus-visible { outline: none; box-shadow: var(--ring); }
+.btn.primary { background: var(--accent); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+.btn.primary:hover { filter: brightness(1.06); }
+.badge { font-weight: 650; padding: .14rem .5rem; }
+
+/* Mur de couvertures : la couverture est la vedette */
+.shelf { gap: 1.1rem .9rem; }
+.shelf-item:hover { transform: translateY(-3px); }
+.shelf-item:hover .shelf-cover { box-shadow: var(--elev); }
+.shelf-cover { border-radius: 12px; border-bottom-width: 0; aspect-ratio: 2 / 3; background: var(--surface-2); }
+.shelf-cover::after { content: ""; position: absolute; inset: auto 0 0 0; height: 4px; background: var(--border); }
+.shelf-item.coll-incomplete .shelf-cover::after { background: var(--accent); }
+.shelf-item.coll-a_jour .shelf-cover::after { background: var(--info); }
+.shelf-item.coll-complete .shelf-cover::after, .shelf-item.coll-integrale .shelf-cover::after { background: var(--good); }
+.shelf-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shelf-flag { border-radius: 999px; font-weight: 700; backdrop-filter: blur(6px); }
+.shelf-title { font-weight: 700; letter-spacing: -.01em; margin-top: .45rem; }
+.shelf-meta .progress { height: 4px; }
+
+/* Grilles de tomes */
+.vol-grid { gap: .4rem; }
+.vol { border-radius: 9px; font-weight: 700; transition: transform .08s, box-shadow .15s; }
+.vol:hover { transform: translateY(-1px); box-shadow: var(--elev); }
+
+/* Fiches (boîte de dialogue) */
+#dialog { border-radius: 20px; border: 1px solid var(--border); box-shadow: 0 30px 80px -20px rgba(0,0,0,.45); }
+#dialog::backdrop { background: rgba(10, 11, 16, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.dialog-head { gap: 1rem; padding-bottom: .9rem; margin-bottom: .9rem; border-bottom: 1px solid var(--border); }
+.dialog-head > img { width: 92px; height: 138px; object-fit: cover; border-radius: 10px; box-shadow: var(--elev); flex: none; }
+.dialog-head h2 { font-size: 1.35rem; letter-spacing: -.02em; }
+.mini-stats span { background: var(--surface-2); padding: .3rem .6rem; border-radius: 999px; }
+.ed-block { border: 1px solid var(--border); border-radius: 14px; padding: .8rem; margin: .6rem 0; }
+
+/* Lecture, magasin */
+.read-item { background: var(--surface); border: 1px solid var(--border); }
+.read-item:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+a.btn, a.btn:hover { text-decoration: none; }
