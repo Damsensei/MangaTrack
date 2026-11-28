@@ -175,7 +175,7 @@ def index(request: Request):
         return RedirectResponse("/setup", status_code=303)
     if not auth.read(request.cookies.get(auth.COOKIE)):
         return RedirectResponse("/login", status_code=303)
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/sw.js")
@@ -190,7 +190,9 @@ def asset(filename: str, request: Request):
         raise HTTPException(status_code=404)
     if filename in PRIVATE_ASSETS:
         current_user(request)
-    return FileResponse(STATIC / filename)
+    # « no-cache » = revalidation à chaque chargement (ETag / Last-Modified) : une nouvelle
+    # version (couleurs, scripts) s'affiche dès le déploiement, sans vider le cache.
+    return FileResponse(STATIC / filename, headers={"Cache-Control": "no-cache"})
 
 
 # ---- données ------------------------------------------------------------------
