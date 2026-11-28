@@ -45,6 +45,26 @@ def set_read(volume_id, read=True, read_at=None):
     return {"volume_id": volume_id, "read": read}
 
 
+def set_read_until(volume_id, read=True):
+    """Façon « vu jusqu'ici » : lu = ce tome et tous les précédents de l'édition ;
+    non lu = ce tome et tous les suivants. La lecture ne dépend pas de la possession
+    (un tome emprunté se lit aussi). Les dates de lecture existantes sont conservées."""
+    now, today = timeutil.now_iso(), timeutil.today()
+    with db.session() as connection:
+        volume = connection.execute("SELECT edition_id, number FROM volumes WHERE id=?", (volume_id,)).fetchone()
+        if not volume or volume["number"] is None:
+            raise ValueError("Tome inconnu.")
+        if read:
+            rows = connection.execute("SELECT id FROM volumes WHERE edition_id=? AND number<=?", (volume["edition_id"], volume["number"])).fetchall()
+            changed = sum(connection.execute("INSERT OR IGNORE INTO reads(volume_id, read_at, created_at) VALUES(?,?,?)",
+                                             (r["id"], today, now)).rowcount for r in rows)
+        else:
+            rows = connection.execute("SELECT id FROM volumes WHERE edition_id=? AND number>=?", (volume["edition_id"], volume["number"])).fetchall()
+            changed = sum(connection.execute("DELETE FROM reads WHERE volume_id=?", (r["id"],)).rowcount for r in rows)
+        _sync_upto(connection, volume["edition_id"])
+    return {"changed": changed, "read": read}
+
+
 def set_upto(edition_id, upto):
     """Compatibilité « Lu jusqu'au tome N » : tomes 1..N lus (date du jour si nouveaux),
     tomes au-delà non lus ; None = ne plus suivre la lecture de cette édition."""

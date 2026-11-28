@@ -387,3 +387,61 @@ class SettingsCompletionTests(Base):
             shops_saved = {s["id"]: s for s in db.get_setting(connection, "shops")}
         self.assertEqual(shops_saved["amazon"]["buy_url"], "https://www.amazon.fr/dp/{isbn10}")
         self.assertEqual(shops_saved["amazon"]["name"], "Amazon perso")
+
+
+class BulkReadTests(Base):
+    def test_read_until_marks_previous_and_unread_from_marks_next(self):
+        r = self.client.post("/api/volumes/v-n3/read-until", headers=H, json={}).json()
+        self.assertEqual(r["changed"], 3)
+        data = self.client.get("/api/data").json()
+        volumes = {v["id"]: v for v in data["volumes"]}
+        self.assertTrue(all(volumes[v]["read"] for v in ("v-n1", "v-n2", "v-n3")))
+        naruto = {e["id"]: e for e in data["editions"]}["e-naruto"]
+        self.assertEqual((naruto["read_count"], naruto["reading_state"], naruto["to_read"]), (3, "lu", 0))
+        self.client.post("/api/volumes/v-n2/read-until", headers=H, json={"read": False})
+        volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
+        self.assertEqual([volumes[v]["read"] for v in ("v-n1", "v-n2", "v-n3")], [True, False, False])
+        # Lire un tome non possédé (emprunté) est permis : lecture ≠ possession.
+        self.client.post("/api/volumes/v-o2/read-until", headers=H, json={})
+        volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
+        self.assertTrue(volumes["v-o2"]["read"] and volumes["v-o2"]["state"] != "possede")
+
+
+class DiscoverTests(Base):
+    def test_discover_sheet_summary_links_and_shops(self):
+        from app import enrich
+        enrich._discover_cache.clear()
+        media = {"id": 42, "siteUrl": "https://anilist.co/manga/42", "title": {"romaji": "Naruto", "english": "Naruto", "native": "ナルト"},
+                 "description": "A <b>ninja</b> story.", "status": "FINISHED", "volumes": 72, "averageScore": 80,
+                 "startDate": {"year": 1999}, "endDate": {"year": 2014}, "genres": ["Action"], "tags": [], "coverImage": {"large": "https://img/c.jpg"}}
+        with mock.patch.object(enrich, "anilist_fetch", return_value=media):
+            sheet = self.client.get("/api/discover/42").json()
+        self.assertEqual((sheet["title"], sheet["summary"], sheet["summary_source"]), ("Naruto", "A ninja story.", "AniList (anglais)"))
+        self.assertEqual(sheet["years"], [1999, 2014])
+        self.assertTrue(sheet["in_collection"])  # Naruto est dans la collection fictive
+        self.assertIn("Naruto+tome+1", {s["id"]: s["url"] for s in sheet["shops"]}["vinted"])
+        self.assertNotIn("google", " ".join(link["url"] for link in sheet["links"]))
+        with mock.patch.object(enrich, "anilist_fetch", return_value=None):
+            self.assertEqual(self.client.get("/api/discover/43").status_code, 422)
+
+
+class StatsTests(Base):
+    def test_stats_by_author_series_and_year(self):
+        self.client.post("/api/volumes/v-n2/read-until", headers=H, json={})
+        data = self.client.get("/api/stats").json()
+        author = {r["name"]: r for r in data["by_author"]}["Masashi Kishimoto"]
+        self.assertEqual((author["owned"], author["read"], author["to_read"], author["read_rate"]), (3, 2, 1, 67))
+        series = {r["name"]: r for r in data["by_series"]}
+        self.assertEqual((series["Naruto"]["read"], series["Saint Seiya - Les Chevaliers"]["owned"]), (2, 1))
+        this_year = next(y for y in data["by_year"] if y["year"] == fx.TODAY.isoformat()[:4])
+        self.assertEqual(this_year["read"], 2)
+        self.assertGreaterEqual(sum(y["released_owned"] for y in data["by_year"]), 4)
+
+
+class LocalAuthorTests(Base):
+    def test_manual_series_with_authors_feeds_author_stats(self):
+        self.client.post("/api/local/series/create", headers=H, json={"title": "Indé", "released": 2, "owned": "1-2",
+                                                                       "authors": "Masashi Kishimoto, Jeanne Démo"})
+        authors = {r["name"]: r for r in self.client.get("/api/stats").json()["by_author"]}
+        self.assertEqual(authors["Masashi Kishimoto"]["owned"], 5)  # auteur existant réutilisé (3 Naruto + 2)
+        self.assertEqual(authors["Jeanne Démo"]["owned"], 2)

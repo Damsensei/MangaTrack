@@ -223,6 +223,11 @@ async function renderVolumeV3(section, id) {
   const v = S.data.volumesById[id] || {};
   const copies = await getJSON(`/api/volumes/${encodeURIComponent(id)}/copies`);
   section.innerHTML = `
+    <h3 class="mt">Lecture</h3>
+    <div class="toolbar">${v.read
+      ? `<span class="badge good">✓ Lu${v.read_at ? ` le ${dfr(v.read_at)}` : ""}</span><button class="btn small ghost" type="button" data-read-one="0">Marquer non lu</button>`
+      : `<button class="btn small primary" type="button" data-read-one="1">✓ Lu</button>
+         ${v.number > 1 ? `<button class="btn small" type="button" data-read-until>Lu jusqu'ici (t.1 → ${v.number})</button>` : ""}`}</div>
     <h3 class="mt">Exemplaires <span class="muted">· ${copies.count}</span></h3>
     ${copies.extra.length ? `<div class="shop-list">${copies.extra.map((c) => `<div class="shop-row"><span>${esc(c.condition || "état ?")}${c.location ? ` · ${esc(c.location)}` : ""}${c.paid_price != null ? ` · ${eur(c.paid_price)}` : ""}</span>
       <span><select data-copy-status="${c.id}" aria-label="Statut de l'exemplaire">${[["possede", "Possédé"], ["a_vendre", "À vendre"], ["vendu", "Vendu"]].map(([k, l]) =>
@@ -248,6 +253,14 @@ async function renderVolumeV3(section, id) {
         <div class="toolbar"><button class="btn" type="submit">Enregistrer</button>
           ${String(id).startsWith("local-") ? "" : '<button class="btn ghost" type="button" data-fix-reset>Annuler mes corrections</button>'}</div>
       </form></details>`;
+  section.querySelectorAll("[data-read-one]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
+    await send(`/api/volumes/${encodeURIComponent(id)}/read`, "POST", { read: b.dataset.readOne === "1" });
+    await reload(); renderVolumeV3(section, id);
+  })));
+  $("[data-read-until]", section)?.addEventListener("click", (e) => guarded(e.target, async () => {
+    const r = await send(`/api/volumes/${encodeURIComponent(id)}/read-until`, "POST", { read: true });
+    toast(`${r.changed} tome(s) marqué(s) lus.`); await reload(); renderVolumeV3(section, id);
+  }));
   section.querySelectorAll("[data-copy-status]").forEach((s) => s.addEventListener("change", () => guarded(null, async () => {
     const body = { status: s.value };
     if (s.value === "vendu") {

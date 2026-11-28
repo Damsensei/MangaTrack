@@ -27,6 +27,9 @@ Sous Windows avec le venv du projet : `.venv/Scripts/python …`.
 | Lecture : listes, marquage, statistiques, reprise de l'existant | `ReadingTests` (3), E2E `test_reading_view_mark_read_and_queue` | ✅ |
 | Mode magasin, achat direct, prix par éditeur | E2E `test_store_mode_cart_and_purchase`, `PricingTests` | ✅ |
 | Mode sombre, manifeste et icônes installables | E2E `test_dark_mode_screens`, `test_reading_view_…` (manifeste, icônes 200) | ✅ |
+| Lecture en masse, coche « lu » partout, thème mémorisé | `BulkReadTests`, E2E `test_bulk_read_in_series_sheet_and_theme_toggle` | ✅ |
+| Statistiques par auteur/série/année, auteurs locaux | `StatsTests`, `LocalAuthorTests`, E2E (parcours `stats`) | ✅ |
+| Fiche découverte sans Google | `DiscoverTests` | ✅ |
 | Image Docker | CI `tests.yml` (job `image`) | ⚠️ non construite localement (Docker absent du poste) |
 
 ## Données

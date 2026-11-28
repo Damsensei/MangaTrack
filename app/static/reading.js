@@ -4,7 +4,8 @@
 
 const collectionNav = (active) => `<nav class="subnav" aria-label="Collection">
   <a href="#collection" class="${active === "collection" ? "active" : ""}">Mes séries</a>
-  <a href="#lecture" class="${active === "lecture" ? "active" : ""}">Lecture</a></nav>`;
+  <a href="#lecture" class="${active === "lecture" ? "active" : ""}">Lecture</a>
+  <a href="#stats" class="${active === "stats" ? "active" : ""}">Statistiques</a></nav>`;
 
 const _collectionV2 = VIEWS.collection;
 VIEWS.collection = (root) => {

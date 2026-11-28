@@ -341,3 +341,48 @@ def taste_profile(connection):
     top = lambda d: [{"label": k, "count": v} for k, v in sorted(d.items(), key=lambda kv: -kv[1])[:12]]  # noqa: E731
     enriched = connection.execute("SELECT COUNT(*) FROM series_info WHERE anilist_json IS NOT NULL").fetchone()[0]
     return {"genres": top(genres), "tags": top(tags), "enriched": enriched, "collection": len(cat.collection_series)}
+
+
+
+# ---- fiche découverte (œuvre hors collection) ------------------------------------------------
+_discover_cache = {}
+
+
+def discover(anilist_id):
+    """Descriptif d'une œuvre recommandée : résumé (Wikipédia FR si actif, sinon AniList en
+    anglais), infos, où l'acheter (boutiques des Réglages), liens. Sans réseau si les
+    connecteurs sont coupés : renvoie seulement ce qui est connu."""
+    if anilist_id in _discover_cache:
+        return _discover_cache[anilist_id]
+    from . import shops
+    info = {"anilist_id": anilist_id, "errors": []}
+    try:
+        media = compact(anilist_fetch(anilist_id=anilist_id), "")
+    except EnrichError as error:
+        media, info["errors"] = None, [str(error)]
+    if not media:
+        raise ValueError(info["errors"][0] if info["errors"] else "Œuvre introuvable sur AniList.")
+    title = media.get("title_en") or media.get("title") or ""
+    wiki = None
+    if connectors.is_enabled("wikipedia"):
+        try:
+            wiki = wiki_fetch(title)
+        except EnrichError as error:
+            info["errors"].append(str(error))
+    with db.session() as connection:
+        shop_list = db.get_setting(connection, "shops")
+        cat = catalog_module.Catalog(connection)
+    known = next((s for s, row in cat.series.items()
+                  if catalog_module.normalize(row["title"]) in {catalog_module.normalize(t) for t in (media.get("title"), media.get("title_en"), media.get("native")) if t}), None)
+    info.update({
+        "title": title, "native": media.get("native"), "cover": media.get("cover"), "score": media.get("score"),
+        "status": media.get("status"), "volumes_jp": media.get("volumes"), "genres": media.get("genres") or [],
+        "tags": media.get("tags") or [], "years": [y for y in media.get("years") or [] if y],
+        "summary": (wiki or {}).get("extract") or media.get("description_en") or "",
+        "summary_source": "Wikipédia" if wiki and wiki.get("extract") else ("AniList (anglais)" if media.get("description_en") else None),
+        "links": [link for link in ({"name": "Wikipédia", "url": (wiki or {}).get("url")}, {"name": "AniList", "url": media.get("url")}) if link["url"]],
+        "shops": shops.links({"isbn": None, "query": f"{title} tome 1"}, shop_list),
+        "series_id": known, "in_collection": known in cat.collection_series if known else False,
+    })
+    _discover_cache[anilist_id] = info
+    return info

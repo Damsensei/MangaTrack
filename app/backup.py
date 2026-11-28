@@ -23,7 +23,7 @@ PERSONAL_TABLES = ["todos", "series_personal", "volume_notes", "loans", "local_f
                    "connectors", "budgets", "reads", "reading_queue"]
 # Catalogue créé dans l'application (identifiants local-…) : seule source de ces lignes,
 # donc indispensable à la restauration ; les lignes des sources externes ne sont pas touchées.
-LOCAL_CATALOG_TABLES = ["types", "publishers", "series", "editions", "volumes", "boxes"]
+LOCAL_CATALOG_TABLES = ["types", "publishers", "series", "editions", "volumes", "boxes", "authors", "jobs", "tasks"]
 KEEP = int(os.getenv("BACKUP_KEEP", "14"))
 
 

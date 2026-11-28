@@ -127,7 +127,7 @@ class BrowserTests(unittest.TestCase):
         context, page, external, errors = self.open(width, height)
         try:
             for view, selector in (("accueil", ".tiles"), ("collection", "#view .card, #view .shelf, #view table, #view .wall"),
-                                   ("lecture", "#reading-body .tiles"),
+                                   ("lecture", "#reading-body .tiles"), ("stats", "#stats-table table, #stats-table .cards, #stats-table"),
                                    ("manquants", "#view"), ("todo", "#budget .tiles"), ("suggestions", "#view"),
                                    ("reglages", "#connectors-card .shop-list")):
                 page.goto(f"/#{view}")
@@ -286,7 +286,7 @@ class BrowserTests(unittest.TestCase):
             page.click("#reading-body [data-read]")
             page.wait_for_selector("#toast:has-text('Lu')")
             stats = page.evaluate("fetch('/api/reading').then(r => r.json())")["stats"]
-            self.assertEqual((stats["read_volumes"], stats["this_month"]), (1, 1))
+            self.assertGreaterEqual(stats["read_volumes"], 1); self.assertGreaterEqual(stats["this_month"], 1)
             page.wait_for_timeout(400)
             self.assert_no_overflow(page, "mobile/lecture")
             page.screenshot(path=str(SHOTS / "mobile-lecture-apres.png"), full_page=True)
@@ -339,6 +339,40 @@ class BrowserTests(unittest.TestCase):
             page.wait_for_selector("a:has-text('Acheter sur Amazon')", timeout=10000)
             href = page.get_attribute("a:has-text('Acheter sur Amazon')", "href")
             self.assertEqual(href, "https://www.amazon.fr/dp/2723492605")
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+    def test_bulk_read_in_series_sheet_and_theme_toggle(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            data = page.evaluate("fetch('/api/data').then(r => r.json())")
+            edition = next(e for e in data["editions"] if e["series"] == "Brume Céleste")
+            fourth = next(v for v in data["volumes"] if v["edition_id"] == edition["id"] and v["number"] == 4)
+            page.evaluate(f"openSeries({json.dumps(edition['series_id'])})")
+            page.wait_for_selector("#dialog [data-grid-mode=lecture]", timeout=10000)
+            page.click("#dialog [data-grid-mode=lecture]")
+            page.wait_for_selector("#dialog .vol-grid.reading-mode", timeout=10000)
+            page.click(f"#dialog .vol-grid.reading-mode [data-vol='{fourth['id']}']")
+            page.wait_for_selector("#toast:has-text('Lu jusqu')", timeout=10000)
+            page.wait_for_selector(f"#dialog [data-vol='{fourth['id']}'].read", timeout=10000)
+            page.screenshot(path=str(SHOTS / "mobile-serie-lecture.png"))
+            volumes = page.evaluate("fetch('/api/data').then(r => r.json())")["volumes"]
+            read = sorted(v["number"] for v in volumes if v["edition_id"] == edition["id"] and v["read"])
+            self.assertEqual(read, [1, 2, 3, 4])
+            page.keyboard.press("Escape")
+            page.goto("/#collection")
+            page.wait_for_selector(".shelf-read", timeout=10000)
+            page.click("#theme-btn")  # auto -> clair
+            self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "light")
+            page.click("#theme-btn")  # clair -> sombre
+            self.assertEqual(page.evaluate("getComputedStyle(document.body).backgroundColor"), "rgb(14, 15, 19)")
+            page.reload()
+            page.wait_for_selector("#view .shelf", timeout=10000)
+            self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "dark")  # mémorisé
+            page.screenshot(path=str(SHOTS / "mobile-collection-sombre.png"))
+            page.click("#theme-btn")  # retour automatique
         finally:
             context.close()
         self.assertEqual(external, [])

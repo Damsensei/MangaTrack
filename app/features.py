@@ -15,6 +15,11 @@ from pydantic import BaseModel, Field
 from . import auth, backup, catalog, db, enrich, library, mangacollec, runtime, shops, sync, timeutil
 
 router = APIRouter()
+
+
+def main_asset_version():
+    from .main import ASSET_VERSION  # import tardif : main importe ce module
+    return ASSET_VERSION
 Auth = [Depends(auth.require_user)]
 
 
@@ -309,7 +314,7 @@ def gift_page(token: str):
         <div class="chips">{"".join(f'<a class="chip" href="{esc(l["url"])}" target="_blank" rel="noopener noreferrer">{esc(l["name"])} ↗</a>' for l in i["links"])}</div></div></article>"""
         for i in items) or '<p class="empty">Rien pour le moment !</p>'
     page = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>{esc(title)}</title><link rel="stylesheet" href="/assets/style.css"></head>
+<meta name="robots" content="noindex"><title>{esc(title)}</title><link rel="stylesheet" href="/assets/style.css?v={main_asset_version()}"></head>
 <body class="gift-body"><main><header class="page-head"><div><h1>🎁 {esc(title)}</h1>
 <p class="muted">{len(items)} idée(s) · mise à jour le {timeutil.today()}. Liste en lecture seule : pensez à prévenir les autres pour éviter les doublons.</p></div></header>
 <div class="gift-list">{cards}</div></main></body></html>"""
@@ -385,13 +390,14 @@ class CreateSeriesInput(BaseModel):
     edition_title: Optional[str] = Field(default=None, max_length=100)
     cover: Optional[str] = Field(default=None, max_length=500, pattern=r"^(https://\S+)?$")
     isbn_first: Optional[str] = Field(default=None, max_length=20)
+    authors: str = Field(default="", max_length=300)  # « Prénom Nom, Autre Auteur »
 
 
 @router.post("/api/local/series/create", dependencies=Auth, status_code=201)
 def create_local_series(values: CreateSeriesInput):
     isbns = {1: re.sub(r"[^0-9Xx]", "", values.isbn_first)} if values.isbn_first else None
     return _guard(library.create_series, values.title, values.publisher, values.type_name, values.released,
-                  values.owned, values.status, values.edition_title, values.cover or None, isbns, values.total)
+                  values.owned, values.status, values.edition_title, values.cover or None, isbns, values.total, values.authors)
 
 
 class AddVolumeInput(BaseModel):

@@ -80,6 +80,7 @@ const Library = (() => {
   function renderManualForm(el, p = {}) {
     el.innerHTML = `<form class="form-grid" data-create>
       <label class="full">Titre<input name="title" required maxlength="200" value="${esc(p.title || "")}"></label>
+      <label>Auteur(s)<input name="authors" maxlength="300" value="${esc(p.authors || "")}" placeholder="ex. Eiichirō Oda" list="author-names"></label>
       <label>Éditeur (France)<input name="publisher" maxlength="100" value="${esc(p.publisher || "")}" list="publisher-names"></label>
       <label>Type<select name="type_name">${TYPES.map((t) => `<option ${t === (p.type || "Manga") ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Statut<select name="status">${STATUS.map(([k, l]) => `<option value="${k}" ${k === (p.status || "en_cours") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -88,6 +89,7 @@ const Library = (() => {
       <label>ISBN du tome 1<input name="isbn_first" maxlength="20" value="${esc(p.isbn || "")}" inputmode="numeric"></label>
       <label class="full">Couverture (lien https, facultatif)<input name="cover" maxlength="500" value="${esc(p.cover || "")}"></label>
       <div><button class="btn primary">Créer la série</button></div>
+      <datalist id="author-names">${[...new Set(S.data?.editions.flatMap((e) => e.authors) || [])].sort().map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
       <datalist id="publisher-names">${[...new Set(S.data?.editions.map((e) => e.publisher).filter((x) => x && x !== "Éditeur inconnu"))].sort().map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
     </form>
     <p class="muted">La série est gérée dans l'addon (indépendante de tout site). Les nouveaux tomes s'ajoutent depuis sa fiche.</p>`;

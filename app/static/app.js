@@ -60,7 +60,9 @@ const FIELDS = {
   editeur: "publisher", ed: "publisher", auteur: "authors", a: "authors", genre: "kinds", g: "kinds",
   type: "type", t: "type", statut: "status", s: "status", suivi: "following", annee: "year", an: "year",
   isbn: "isbn", prix: "price", tome: "number", serie: "series", categorie: "category", cat: "category", etat: "state",
+  lu: "reading", lecture: "reading", note: "rating", prete: "loaned", pret: "loaned",
 };
+const READING_LABEL = { lu: "Lue", en_cours: "En cours de lecture", non_commence: "Pas commencée" };
 function parseQuery(query) {
   const raw = query.match(/-?[\p{L}]+[:<>]"[^"]*"|-?"[^"]*"|\S+/gu) || [];
   return raw.map((token) => {
@@ -110,6 +112,7 @@ const FACETS = [
   { key: "type", label: "Type", get: (x) => x._s.type },
   { key: "status", label: "Parution", get: (x) => x._s.status },
   { key: "authors", label: "Auteur", get: (x) => x._s.authors },
+  { key: "reading", label: "Lecture", get: (x) => x._s.reading },
 ];
 const facetHas = (f, x, value) => { const v = f.get(x); return Array.isArray(v) ? v.includes(value) : v === value; };
 const facetMatch = (x, except) => Object.entries(S.facets).every(([k, v]) => k === except || facetHas(FACETS.find((f) => f.key === k), x, v));
@@ -150,9 +153,9 @@ function volGrid(editionId, compact = true) {
   const vols = S.data.volumesByEdition[editionId] || [];
   if (!vols.length) return '<p class="muted">Tomes non connus (synchronisation complète nécessaire).</p>';
   return `<div class="vol-grid${compact ? " compact" : ""}">${vols.map((v) =>
-    `<button class="vol ${v.state}" data-vol="${v.id}" title="Tome ${v.number ?? "?"} — ${STATE_LABEL[v.state]} — ${dfr(v.release_date)}">${v.number ?? "?"}</button>`).join("")}</div>`;
+    `<button class="vol ${v.state}${v.read ? " read" : ""}" data-vol="${v.id}" title="Tome ${v.number ?? "?"} — ${STATE_LABEL[v.state]}${v.read ? " — lu" : ""} — ${dfr(v.release_date)}">${v.number ?? "?"}</button>`).join("")}</div>`;
 }
-const legend = () => `<div class="legend"><span class="vol possede">1</span> possédé <span class="vol manquant">2</span> manquant <span class="vol a_paraitre">3</span> à paraître <span class="vol date_inconnue">4</span> date inconnue</div>`;
+const legend = () => `<div class="legend"><span class="vol possede">1</span> possédé <span class="vol manquant">2</span> manquant <span class="vol a_paraitre">3</span> à paraître <span class="vol date_inconnue">4</span> date inconnue <span class="vol possede read">5</span> lu</div>`;
 
 // État de collection, du point de vue du collectionneur :
 // complète = série finie (terminée, arrêtée, inachevée) et tous les tomes parus possédés ;
@@ -182,7 +185,8 @@ function indexData(data) {
     e._s = {
       series: e.series, publisher: e.publisher, authors: e.authors, kinds: e.kinds, type: e.type,
       status: e.status_label, following: e.following, price: e.unit_price, number: e.owned, state: COLL[e.coll].label,
-      text: norm([e.series, e.edition, e.publisher, e.type, e.status_label, e.following, COLL[e.coll].label, ...e.authors, ...e.kinds].join(" ")),
+      reading: READING_LABEL[e.reading_state] || "Pas commencée", rating: e.rating,
+      text: norm([e.series, e.edition, e.publisher, e.type, e.status_label, e.following, COLL[e.coll].label, READING_LABEL[e.reading_state] || "", ...e.authors, ...e.kinds].join(" ")),
     };
   }
   for (const v of data.volumes) {
@@ -192,6 +196,7 @@ function indexData(data) {
       series: v.series, publisher: v.publisher, authors: e.authors, kinds: e.kinds, type: v.type,
       status: e.status_label, following: e.following, year: (v.release_date || "").slice(0, 4), isbn: v.isbn,
       price: v.price_new, number: v.number, state: STATE_LABEL[v.state],
+      reading: v.read ? "oui lu" : "non", loaned: v.loaned_to ? `oui ${v.loaned_to}` : "non", rating: e.rating,
       text: norm([v.series, v.edition, v.publisher, v.type, `t${v.number}`, `tome ${v.number}`, v.isbn, ...e.authors, ...e.kinds].join(" ")),
     };
   }
@@ -377,7 +382,7 @@ function openEdition(id) {
            ${e.upcoming ? `<span class="badge warn">${e.upcoming} à paraître</span>` : ""}</p></div>
       <button class="btn ghost small close" data-close aria-label="Fermer">✕</button></div>
     <div class="progress"><span data-w="${e.completion}"></span></div>
-    <div class="vol-grid">${vols.map((v) => `<button class="vol ${v.state}" data-vol="${v.id}" title="${esc(STATE_LABEL[v.state])} — ${dfr(v.release_date)}">${v.number ?? "?"}</button>`).join("")}</div>
+    <div class="vol-grid">${vols.map((v) => `<button class="vol ${v.state}${v.read ? " read" : ""}" data-vol="${v.id}" title="${esc(STATE_LABEL[v.state])}${v.read ? " — lu" : ""} — ${dfr(v.release_date)}">${v.number ?? "?"}</button>`).join("")}</div>
     <p class="muted">${esc(e.kinds.join(" · "))}</p>
     <div class="tiles">
       <div class="tile"><div class="label">Valeur neuf</div><div class="value">${eur(e.value_new)}</div><div class="sub">occasion ≈ ${eur(e.value_used)}</div></div>
@@ -586,6 +591,7 @@ VIEWS.accueil = (root) => {
       ${recent.length ? `<section class="card wide"><div class="card-head"><h3>Derniers ajouts</h3><a href="#collection">Ma collection</a></div>
         <div class="cover-strip">${recent.map((v) => `<button class="strip-item" data-vol="${v.id}" title="${esc(v.series)} t.${v.number ?? "?"}">${cover(v.image, "strip-cover")}<span>${esc(v.series)}</span><small class="muted">t.${v.number ?? "?"}</small></button>`).join("")}</div></section>` : ""}
     </div>
+    <div class="toolbar"><a class="btn ghost" href="#stats">Statistiques par auteur, série, année →</a><a class="btn ghost" href="#lecture">Ma lecture →</a></div>
     <details class="more-stats" ${S.home.open ? "open" : ""}><summary>Statistiques détaillées</summary>
       <div class="tiles">
         <div class="tile"><div class="label">Complétion</div><div class="value">${t.completion} %</div><div class="sub">${fmtN(t.missing)} manquants</div></div>
@@ -797,13 +803,13 @@ function seriesRows(editions) {
   for (const e of editions) {
     let g = groups.get(e.series_id);
     if (!g) {
-      g = { id: e.series_id, series: e.series, editions: [], owned: 0, released: 0, upcoming: 0, missing: 0,
+      g = { id: e.series_id, series: e.series, editions: [], owned: 0, released: 0, upcoming: 0, missing: 0, read: 0,
             value_new: 0, missing_cost: 0, cover: e.cover, publishers: new Set(), statuses: new Set(),
             type: e.type, authors: e.authors, kinds: e.kinds, last_acquired: null };
       groups.set(e.series_id, g);
     }
     g.editions.push(e);
-    g.owned += e.owned; g.released += e.released; g.upcoming += e.upcoming; g.missing += e.missing;
+    g.owned += e.owned; g.released += e.released; g.upcoming += e.upcoming; g.missing += e.missing; g.read += e.read_count || 0;
     g.value_new += e.value_new; g.missing_cost += e.missing_cost;
     g.publishers.add(e.publisher); g.statuses.add(e.status_label);
     g.cover ||= e.cover;
@@ -882,9 +888,10 @@ function renderShelf(el, rows) {
   const limit = S.limits.shelf || 120;
   el.innerHTML = rows.length ? `<div class="shelf">${rows.slice(0, limit).map((s) => `
     <button class="shelf-item coll-${s.coll}" data-series="${s.id}">
-      <span class="shelf-cover">${cover(s.cover, "shelf-img")}<span class="shelf-flag">${s.coll === "incomplete" ? `−${s.missing}` : COLL_SHORT[s.coll].slice(0, 1)}</span></span>
+      <span class="shelf-cover">${cover(s.cover, "shelf-img")}<span class="shelf-flag">${s.coll === "incomplete" ? `Manque ${s.missing}` : esc(COLL_SHORT[s.coll])}</span>
+        ${s.read ? `<span class="shelf-read ${s.read >= s.owned && s.owned ? "done" : ""}" title="Tomes lus">${s.read >= s.owned && s.owned ? "Lu" : `Lus ${s.read}`}</span>` : ""}</span>
       <span class="shelf-title">${esc(s.series)}</span>
-      <span class="shelf-meta"><span class="progress"><span data-w="${s.completion}"></span></span><small>${s.owned}/${s.released}</small></span>
+      <span class="shelf-meta"><span class="progress"><span data-w="${s.completion}"></span></span><small>${s.owned}/${s.released}${s.upcoming ? ` · +${s.upcoming}` : ""}</small></span>
     </button>`).join("")}</div>
     ${rows.length > limit ? `<div class="more"><button class="btn" data-more-shelf>Afficher plus (${fmtN(rows.length - limit)})</button></div>` : ""}`
     : '<p class="empty">Aucune série ne correspond.</p>';
@@ -922,7 +929,18 @@ VIEWS.collection = (root) => {
   const stateOk = (coll) => S.collState === "tous" || coll === S.collState;
   const rowClass = (row) => `coll-${row.coll}`;
   if (S.collMode === "grille") {
-    const rows = units.filter((s) => stateOk(s.coll)).sort((a, b) => a.series.localeCompare(b.series, "fr"));
+    // Tri du mur : choix mémorisé pendant la session.
+    const SORTS = {
+      titre: (a, b) => a.series.localeCompare(b.series, "fr"),
+      ajout: (a, b) => (b.last_acquired || "").localeCompare(a.last_acquired || ""),
+      manquants: (a, b) => b.missing - a.missing,
+      a_lire: (a, b) => (b.owned - b.read) - (a.owned - a.read),
+      valeur: (a, b) => b.value_new - a.value_new,
+    };
+    const rows = units.filter((s) => stateOk(s.coll)).sort((a, b) => (SORTS[S.shelfSort || "titre"])(a, b) || a.series.localeCompare(b.series, "fr"));
+    $("#coll-table").insertAdjacentHTML("beforebegin", `<label class="facet shelf-sort"><span>Trier</span><select data-shelf-sort>${[["titre", "Titre"], ["ajout", "Derniers ajouts"],
+      ["manquants", "Plus de manquants"], ["a_lire", "Plus à lire"], ["valeur", "Valeur"]].map(([k, l]) => `<option value="${k}" ${k === (S.shelfSort || "titre") ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
+    $("[data-shelf-sort]").addEventListener("change", (e) => { S.shelfSort = e.target.value; render(); });
     const all = withExtras(rows);
     $("#coll-summary").textContent = `${plural(rows.length, "série")} · ${fmtN(all.reduce((a, s) => a + s.owned, 0))} tomes · ${eur(all.reduce((a, s) => a + s.value_new, 0))}`;
     S.tables.collection = { title: "Collection — séries", columns: withHidden(seriesColumns), rows };
@@ -1182,6 +1200,10 @@ function shopBlock(r) {
     ? `${matching}${matching !== n ? `/${n}` : ""} ${label.replace("résultats", matching > 1 ? "résultats" : "résultat")}`
     : label;
   const ordered = [...r.results].sort((a, b) => (b.match !== false) - (a.match !== false));
+  // Résumé façon comparateur : « 3 offres dès 4,50 € » (offres du bon tome seulement).
+  const priced = r.results.filter((x) => x.match !== false && x.price != null);
+  const best = priced.length ? Math.min(...priced.map((x) => x.price)) : null;
+  const summary = best != null ? `<span class="badge good">${priced.length > 1 ? `${priced.length} offres dès ` : ""}${eur(best)}</span>` : "";
   const body = n
     ? `<div class="shop-results">${ordered.map((x) => `
         <a class="shop-card${x.match === false ? " dim" : ""}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">
@@ -1192,14 +1214,13 @@ function shopBlock(r) {
           ${x.snippet ? `<span class="shop-snippet muted">${esc(x.snippet)}</span>` : ""}
           <strong>${x.price != null ? eur(x.price) : x.snippet ? "prix sur le site" : "—"}${x.total ? ` <span class="muted">(${eur(x.total)} avec frais)</span>` : ""}</strong>
         </a>`).join("")}</div>`
-    : `<p class="muted">${{
-        lien: "Aperçu indisponible : ce site refuse les recherches automatiques. Utiliser le lien.",
-        bloque: "Le site a refusé la requête (protection anti-robot). Utiliser le lien, ou activer « UA navigateur » pour cette boutique dans Réglages si vous l'acceptez.",
-        aucun: "Aucun résultat sur ce site.", injoignable: "Site injoignable pour le moment.",
-      }[r.status] || ""}</p>`;
+    : ["lien", "bloque"].includes(r.status)
+      ? `<div class="shop-direct"><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Voir les offres sur ${esc(r.name)} ↗</a>
+          <span class="muted">Ce site n'autorise pas la lecture automatique des prix : la page s'ouvre directement sur la bonne recherche.</span></div>`
+      : `<p class="muted">${{ aucun: "Aucun résultat sur ce site.", injoignable: "Site injoignable pour le moment." }[r.status] || ""}</p>`;
   return `<section class="card shop-block">
     <div class="shop-head"><strong>${esc(r.name)}</strong> <span class="badge">${esc(r.condition)}</span>
-      <span class="badge ${cls}">${esc(count)}</span>${r.cached ? '<span class="badge" title="Résultat de moins de 6 h">cache</span>' : ""}
+      ${["lien", "bloque"].includes(r.status) ? '<span class="badge">lien direct</span>' : `<span class="badge ${cls}">${esc(count)}</span>`}${summary}${r.cached ? '<span class="badge" title="Résultat de moins de 6 h">cache</span>' : ""}
       <span class="spacer"></span>
       ${r.google_url ? `<a class="btn small ghost" href="${esc(r.google_url)}" target="_blank" rel="noopener noreferrer" title="site: + ISBN ou tome, dans votre navigateur">Chercher via Google ↗</a>` : ""}
       <a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Ouvrir sur le site ↗</a></div>
@@ -1672,23 +1693,34 @@ function openQuickAdd() {
 
 // Réglages en accordéon : on ne voit que les titres, on ouvre ce qu'on cherche.
 function setupSettingsAccordion(root) {
-  const grid = $(".grid", root);
-  if (!grid) return;
-  grid.classList.add("settings");
-  grid.querySelectorAll(":scope > section.card").forEach((card) => {
-    if (card.id === S.openSetting) card.classList.add("open");
+  // Rubriques ouvertes mémorisées (par titre) : un rechargement des données ne les referme pas.
+  S.openCards = S.openCards || new Set();
+  const key = (card) => card.id || $(":scope > h2", card)?.textContent.trim();
+  const grids = root.querySelectorAll(".grid.settings, .settings-group .grid, :scope > .grid");
+  grids.forEach((grid) => {
+    grid.classList.add("settings");
+    grid.querySelectorAll(":scope > section.card").forEach((card) => {
+      if (card.id === S.openSetting) S.openCards.add(key(card));
+      card.classList.toggle("open", S.openCards.has(key(card)));
+    });
   });
-  grid.addEventListener("click", (e) => {
-    const title = e.target.closest(".settings > .card > h2");
-    if (title) title.parentElement.classList.toggle("open");
-  });
+  if (!root.dataset.accordion) {
+    root.dataset.accordion = "1";
+    root.addEventListener("click", (e) => {
+      const title = e.target.closest(".settings > .card > h2");
+      if (!title) return;
+      const card = title.parentElement;
+      card.classList.toggle("open");
+      if (card.classList.contains("open")) S.openCards.add(key(card)); else S.openCards.delete(key(card));
+    });
+  }
   S.openSetting = null;
 }
 
 // ---------------------------------------------------------------- cycle de vie
 function render() {
   const view = VIEWS[S.view] ? S.view : "accueil";
-  const tab = isBuy(view) ? "achats" : view === "lecture" ? "collection" : view;
+  const tab = isBuy(view) ? "achats" : ["lecture", "stats"].includes(view) ? "collection" : view;
   document.querySelectorAll("#tabs a, .top-actions a[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === tab));
   const root = $("#view");
   // La recherche est mise de côté avant le rendu (innerHTML la détruirait), puis replacée

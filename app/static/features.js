@@ -163,15 +163,15 @@ const Features = (() => {
       </section>
       ${items.length ? `<div class="cards mt">${items.slice(0, S.limits.reco || 48).map((i) => `
         <article class="card sugg">${i.cover ? `<img src="${esc(i.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="cover"></span>'}
-          <div><div class="title">${esc(i.title)}</div>
+          <div><button class="title link-like" type="button" data-discover="${i.anilist_id}">${esc(i.title)}</button>
             <div class="muted">${i.score ? `★ ${i.score}/100 · ` : ""}${esc(i.genres.slice(0, 3).join(", "))}${i.country && i.country !== "JP" ? ` · ${esc({ KR: "manhwa", CN: "manhua" }[i.country] || i.country)}` : ""}</div>
             <p class="reasons">Les fans de <strong>${esc(i.because.slice(0, 3).join(", "))}</strong>${i.because.length > 3 ? ` et ${i.because.length - 3} autre(s)` : ""} l'adorent.</p>
-            ${i.in_mangacollec ? '<span class="badge good">Édité en France</span>' : '<span class="badge">Pas trouvé dans le catalogue local</span>'}</div>
+            ${i.in_mangacollec ? '<span class="badge good">Édité en France</span>' : '<span class="badge">Pas encore dans votre catalogue</span>'}</div>
           <div class="actions">
             ${i.series_id ? `<button class="btn small primary" data-reco-todo="${i.anilist_id}">＋ À la liste</button>
               ${mcOn() ? `<a class="btn small" href="${mcLink("series", i.series_id)}" target="_blank" rel="noopener">MangaCollec ↗</a>` : ""}`
-              : `<a class="btn small" href="https://www.google.com/search?${new URLSearchParams({ q: `site:mangacollec.com ${i.title}` })}" target="_blank" rel="noopener">Chercher en France ↗</a>`}
-            <a class="btn small ghost" href="${esc(i.url)}" target="_blank" rel="noopener">AniList ↗</a></div></article>`).join("")}</div>
+              : ""}
+            <button class="btn small" type="button" data-discover="${i.anilist_id}">Voir la fiche</button></div></article>`).join("")}</div>
         ${items.length > (S.limits.reco || 48) ? '<div class="more"><button class="btn" data-more-reco>Afficher plus</button></div>' : ""}`
         : '<p class="empty">Pas encore de recommandations : lancez « Analyser ma collection » (≈ 1 série par seconde).</p>'}`;
     $("[data-enrich]", box).addEventListener("click", (e) => guarded(e.target, async () => {
@@ -231,8 +231,7 @@ const Features = (() => {
     if (r.error) { out.innerHTML = `<p class="warn">${esc(r.error)}</p>`; return; }
     if (!r.found) {
       out.innerHTML = `<div class="scan-card unknown"><strong>ISBN ${esc(r.isbn)}</strong><p>Inconnu de votre catalogue (série non suivie ou absente du catalogue).</p>
-        <div class="toolbar"><button class="btn primary" data-scan-create>＋ Créer ce tome</button><button class="btn" data-scan-prices>⌕ Comparer les prix</button>
-        <a class="btn" href="https://www.google.com/search?${new URLSearchParams({ q: `site:mangacollec.com ${r.isbn}` })}" target="_blank" rel="noopener">Chercher la série ↗</a></div></div>`;
+        <div class="toolbar"><button class="btn primary" data-scan-create>＋ Créer ce tome</button><button class="btn" data-scan-prices>⌕ Comparer les prix</button></div></div>`;
       $("[data-scan-create]").addEventListener("click", (e) => guarded(e.target, () => Library.identifyAndCreate(r.isbn)));
       $("[data-scan-prices]").addEventListener("click", () => {
         closeDialog(); Object.assign(S.shopSearch, { input: r.isbn, volume_id: null, data: null, pending: true }); location.hash = "boutiques"; if (S.view === "boutiques") render();

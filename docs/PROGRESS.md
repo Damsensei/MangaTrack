@@ -18,7 +18,8 @@ Branche : `feature/standalone-v3` (dépôt DMS-PROD). **Aucun commit, push ni d�
 | P2-1 PWA hors serveur, file d'attente, conflits, purge | ✅ | E2E `test_offline_pwa_queue_replay_and_purge` (3 exécutions consécutives vertes) |
 | Docs | ✅ | DATA-MODEL, CONNECTORS, TEST-PLAN, SECURITY, ROADMAP, BACKLOG, DECISIONS, DEVELOPMENT-WORKFLOW, architecture, README, CHANGELOG 3.0.0 |
 | 3.1 Demandes utilisateur : MangaTrack (nom affiché), palette et pictogrammes, MangaCollec réduit à un connecteur, Lecture (listes + statistiques, migration v5), installation PWA, prix par éditeur, achat direct, mode magasin, plage de tomes | ✅ | `ReadingTests`, `PricingTests`, `SettingsCompletionTests`, E2E `test_reading_*`, `test_store_mode_*`, `test_dark_mode_screens` |
-| Suite | ⬜ | `docs/BACKLOG.md` — prochaine : **B-03 objectifs**, puis B-05 alertes prix cible |
+| 3.2 Lecture en masse, lu partout, statistiques, Découvrir, prix « offres dès », Réglages en 5 rubriques, thème, cache des assets | ✅ | `BulkReadTests`, `StatsTests`, `DiscoverTests`, `LocalAuthorTests`, E2E 11/11 ; brainstorm `docs/BRAINSTORM-3.2.md` |
+| Suite | ⬜ | B-17 date de lecture au choix, B-18 fiche auteur, B-03 objectifs |
 
 ## Dernier résultat (2026-11-28, lot 3.1)
 

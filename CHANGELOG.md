@@ -1,5 +1,32 @@
 # Journal des versions
 
+## 3.2.0 — 2026-11-29 (branche feature/standalone-v3)
+
+Issue du brainstorming `docs/BRAINSTORM-3.2.md` (audit collectionneur + comparatif BetaSeries,
+Trakt, MyAnimeList, StoryGraph, Letterboxd, BDGest…).
+
+- **Couleurs enfin visibles après déploiement** : adresses des fichiers versionnées
+  (`style.css?v=…`) ; un navigateur ne peut plus garder l'ancienne feuille de style.
+- **Thème au choix** : automatique / clair / sombre (bouton dans l'en-tête, Réglages → Apparence),
+  appliqué avant l'affichage, mémorisé sur l'appareil.
+- **Lecture en masse façon « vu jusqu'ici »** : fiche série ou édition en mode *Lecture*,
+  toucher le tome N marque 1→N lus ; retoucher un tome lu annule à partir de lui. Fiche tome :
+  « ✓ Lu », « Lu jusqu'ici », « Marquer non lu ». Lecture indépendante de la possession.
+- **Lu partout** : coche « lu » dans toutes les grilles de tomes, badge « Lus N / Lu » sur le
+  mur, filtre « Lecture », recherche `lu:oui`, `lecture:"en cours"`, `note>7`, `prete:oui`.
+- **Mur de couvertures** : libellés clairs (« Manque 2 », « Complète »…), tri par titre,
+  derniers ajouts, manquants, à lire, valeur.
+- **Statistiques** (Collection → Statistiques) : par auteur, série, éditeur, genre, type
+  (possédés, lus, à lire, % lu, manquants, à paraître, valeur, payé ; triables, exportables)
+  et par année (ajoutés, lus, pages, dépensé, parutions).
+- **Auteurs** saisissables à la création manuelle d'une série (réutilise un auteur connu).
+- **Découvrir** : « Voir la fiche » remplace la recherche Google — résumé (Wikipédia FR ou
+  AniList), infos, pourquoi c'est proposé, où l'acheter, liens, ajout à la collection ou aux envies.
+- **Prix** : « N offres dès X € » quand l'aperçu est possible ; pour les sites qui refusent la
+  lecture automatique, bouton « Voir les offres sur … » (plus de message « bloqué »).
+- **Réglages** en 5 rubriques (Ma collection, Prix et boutiques, Alertes, Connecteurs,
+  Compte et appareil) avec sommaire ; les rubriques ouvertes restent ouvertes après une action.
+
 ## 3.1.0 — 2026-11-28 (branche feature/standalone-v3, non déployée)
 
 **MangaTrack** : nouveau nom affiché, nouvelle identité visuelle, lecture suivie.

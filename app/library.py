@@ -108,7 +108,7 @@ def _type_id(connection, name):
 
 
 def create_series(title, publisher="", type_name="Manga", released=1, owned="", status="en_cours",
-                  edition_title=None, cover=None, isbns=None, total=None):
+                  edition_title=None, cover=None, isbns=None, total=None, authors=""):
     """Crée une série locale (série + édition + tomes 1..N parus) et marque les tomes possédés."""
     title = (title or "").strip()
     if not title:
@@ -142,8 +142,30 @@ def create_series(title, publisher="", type_name="Manga", released=1, owned="", 
             if number in owned_numbers:
                 connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,1,?)", (volume_id, now))
         connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (edition_id, now))
+        set_authors(connection, series_id, authors)
     record("creation", series_id, f"{total} tome(s)" + (f", possédés t. {_ranges(owned_numbers)}" if owned_numbers else ""))
     return {"series_id": series_id, "edition_id": edition_id, "volumes": total, "owned": len(owned_numbers)}
+
+
+def set_authors(connection, series_id, authors):
+    """« Prénom Nom, Autre Auteur » : auteurs d'une série locale (rapprochés par nom exact
+    des auteurs déjà connus, sinon créés en local). Remplace les auteurs locaux existants."""
+    names = [n.strip() for n in re.split(r"[,;/&]", authors or "") if n.strip()][:10]
+    connection.execute("DELETE FROM tasks WHERE series_id=? AND id LIKE 'local-%'", (series_id,))
+    if not names:
+        return
+    job = connection.execute("SELECT id FROM jobs WHERE title='Auteur'").fetchone()
+    job_id = job["id"] if job else LOCAL + "job-auteur"
+    connection.execute("INSERT OR IGNORE INTO jobs VALUES(?, 'Auteur')", (job_id,))
+    known = {catalog_module.normalize(catalog_module.author_label(r)): r["id"] for r in connection.execute("SELECT * FROM authors")}
+    for name in names:
+        author_id = known.get(catalog_module.normalize(name))
+        if not author_id:
+            author_id = new_id()
+            first, _, last = name.rpartition(" ")
+            connection.execute("INSERT INTO authors(id, name, first_name, fetched_at) VALUES(?,?,?,NULL)", (author_id, last or name, first or None))
+            known[catalog_module.normalize(name)] = author_id
+        connection.execute("INSERT INTO tasks VALUES(?,?,?,?)", (new_id(), series_id, author_id, job_id))
 
 
 def add_edition(series_id, title, publisher="", released=1, total=None, owned="", status="en_cours"):

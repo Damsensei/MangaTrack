@@ -8,6 +8,7 @@
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <link rel="manifest" href="/assets/manifest.webmanifest">
+  <script src="/assets/theme.js"></script>
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -24,6 +25,7 @@
       <div class="sync-chip" id="sync-chip" title="Synchronisation"></div>
       <button class="outbox-chip" id="outbox-chip" type="button" hidden></button>
       <button class="btn primary add-btn" id="add-btn" type="button" aria-label="Ajouter"><span>＋</span><span class="add-label">Ajouter</span></button>
+      <button class="theme-btn" id="theme-btn" type="button" aria-label="Thème"></button>
       <a class="icon-btn" href="#reglages" data-view="reglages" aria-label="Réglages" title="Réglages">⚙</a>
     </div>
   </header>
@@ -36,7 +38,7 @@
     </div>
     <div class="search-help" id="search-help" hidden>
       <p>Mots libres (tous requis), <code>"expression exacte"</code>, exclusion avec <code>-mot</code>. Les listes « Filtres » font la même chose sans rien taper.</p>
-      <p>Avancé : <code>editeur:</code> <code>auteur:</code> <code>genre:</code> <code>type:</code> <code>statut:</code> <code>suivi:</code> <code>etat:</code> <code>annee:2024</code> <code>isbn:</code> <code>prix&gt;10</code> <code>tome&lt;5</code></p>
+      <p>Avancé : <code>editeur:</code> <code>auteur:</code> <code>genre:</code> <code>type:</code> <code>statut:</code> <code>suivi:</code> <code>etat:</code> <code>lu:oui</code> <code>lecture:"en cours"</code> <code>note&gt;7</code> <code>prete:oui</code> <code>annee:2024</code> <code>isbn:</code> <code>prix&gt;10</code> <code>tome&lt;5</code></p>
     </div>
   </div>
 
@@ -51,7 +53,11 @@
   <script src="/assets/app.js"></script>
   <script src="/assets/v3.js"></script>
   <script src="/assets/reading.js"></script>
+  <script src="/assets/stats.js"></script>
   <script src="/assets/store.js"></script>
+  <script src="/assets/series.js"></script>
+  <script src="/assets/discover.js"></script>
+  <script src="/assets/settings.js"></script>
   <script src="/assets/offline.js"></script>
 </body>
 </html>

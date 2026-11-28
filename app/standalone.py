@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import auth, connectors, db, library, migrations, overrides, purchases, reading
+from . import auth, connectors, db, enrich, library, migrations, overrides, purchases, reading, stats
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -134,6 +134,16 @@ def edition_owned_range(edition_id: str, values: RangeInput):
     return _guard(library.set_owned_range, edition_id, values.numbers, values.owned)
 
 
+@router.get("/api/discover/{anilist_id}", dependencies=Auth)
+def discover_sheet(anilist_id: int):
+    return _guard(enrich.discover, anilist_id)
+
+
+@router.get("/api/stats", dependencies=Auth)
+def detailed_stats():
+    return stats.overview()
+
+
 @router.get("/api/prices/learn", dependencies=Auth)
 def prices_learn():
     return purchases.learn_prices()
@@ -157,6 +167,11 @@ def reading_overview():
 @router.post("/api/volumes/{volume_id}/read", dependencies=Auth)
 def volume_read(volume_id: str, values: ReadInput):
     return _guard(reading.set_read, volume_id, values.read, values.read_at)
+
+
+@router.post("/api/volumes/{volume_id}/read-until", dependencies=Auth)
+def volume_read_until(volume_id: str, values: ReadInput):
+    return _guard(reading.set_read_until, volume_id, values.read)
 
 
 @router.post("/api/reading/queue/{edition_id}", dependencies=Auth, status_code=201)

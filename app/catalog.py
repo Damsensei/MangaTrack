@@ -91,6 +91,7 @@ class Catalog:
         self.loaned = {r["volume_id"]: r["borrower"] for r in q("SELECT volume_id, borrower FROM loans WHERE returned_at IS NULL")}
         self.edition_prices = {r["edition_id"]: r["unit_price"] for r in q("SELECT * FROM edition_prices")}
         self.reading = {r["edition_id"]: r["read_upto"] for r in q("SELECT * FROM reading")}
+        self.reads = {r["volume_id"]: r["read_at"] for r in q("SELECT volume_id, read_at FROM reads")}
         self.dismissed = {(r["kind"], r["ref_id"]) for r in q("SELECT * FROM dismissed")}
         self.todo_refs = {(r["kind"], r["ref_id"]) for r in q("SELECT kind, ref_id FROM todos WHERE ref_id IS NOT NULL")}
         self.volumes_by_edition = defaultdict(list)
@@ -263,7 +264,9 @@ class Catalog:
         cover = next((v["image_url"] for v in volumes if v["image_url"]), None)
         total = edition["volumes_count"] or len(volumes)
         read_upto = self.reading.get(edition_id)
-        unread = [v for v in owned if read_upto is None or (v["number"] or 0) > read_upto]
+        # Tome par tome (reads) ; « lu jusqu'au tome N » n'est plus qu'un résumé.
+        unread = [v for v in owned if v["id"] not in self.reads]
+        read_count = sum(1 for v in volumes if v["id"] in self.reads)
         status = edition_status(edition)
         following = self.follows.get(edition_id)
         return {
@@ -296,6 +299,8 @@ class Catalog:
             "universe": self.universe(edition["series_id"]),
             # Pile à lire : sans saisie, l'édition n'est pas comptée (lecture non suivie).
             "read_upto": read_upto,
+            "read_count": read_count,
+            "reading_state": ("lu" if owned and not unread and read_count else "en_cours" if read_count else "non_commence"),
             "to_read": len(unread) if read_upto is not None else None,
             "to_read_value": round(sum(self.volume_price(v, edition)[0] for v in unread), 2) if read_upto is not None else None,
             "rating": (self.personal.get(edition["series_id"]) or {}).get("rating"),
@@ -342,6 +347,9 @@ class Catalog:
             "local": volume["id"] in self.local_possessions,
             "paid": self.paid.get(volume["id"]),
             "loaned_to": self.loaned.get(volume["id"]),
+            # Lecture indépendante de la possession (tome emprunté, lu en bibliothèque…).
+            "read": volume["id"] in self.reads,
+            "read_at": self.reads.get(volume["id"]),
         }
 
     def collection(self):

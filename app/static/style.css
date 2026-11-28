@@ -7,14 +7,22 @@
   --radius: 14px; --tabbar: 64px;
   color-scheme: light;
 }
+/* Thème : automatique (système), ou forcé par data-theme sur <html> (static/theme.js). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0e0f13; --surface: #16181d; --surface-2: #1d2026; --border: #2a2e36;
     --text: #e8eaef; --muted: #979dab; --accent: #8b85ff; --accent-ink: #0e0f13;
     --accent-soft: #25234a; --bar: #8b85ff; --bar-track: #23262e; --good: #4cc79a; --warn: #e2a63b;
     --bad: #ff7b72; --shadow: 0 1px 2px rgba(0,0,0,.5);
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+    --bg: #0e0f13; --surface: #16181d; --surface-2: #1d2026; --border: #2a2e36;
+    --text: #e8eaef; --muted: #979dab; --accent: #8b85ff; --accent-ink: #0e0f13;
+    --accent-soft: #25234a; --bar: #8b85ff; --bar-track: #23262e; --good: #4cc79a; --warn: #e2a63b;
+    --bad: #ff7b72; --shadow: 0 1px 2px rgba(0,0,0,.5);
+    color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -288,7 +296,8 @@ textarea { font: inherit; color: var(--text); background: var(--surface); border
 
 /* ---- état de collection : collection complète / série complète / à jour / incomplète ---- */
 :root { --info: #2f62c4; --gold: #8f6a00; }
-@media (prefers-color-scheme: dark) { :root { --info: #7fb0ec; --gold: #f0c24b; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --info: #7fb0ec; --gold: #f0c24b; } }
+:root[data-theme="dark"] { --info: #7fb0ec; --gold: #f0c24b; }
 .badge.info { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); }
 .badge.gold { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
 .gold-text { color: var(--gold); } .info-text { color: var(--info); }
@@ -563,3 +572,35 @@ details > summary { cursor: pointer; min-height: 32px; display: list-item; }
 /* Mode magasin */
 .store-line > span { display: flex; gap: .6rem; align-items: center; min-width: 0; }
 .store-line .cover { width: 36px; height: 50px; border-radius: 5px; object-fit: cover; background: var(--border); flex: none; }
+
+/* Bouton de thème (en-tête) */
+.theme-btn { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.theme-btn svg { width: 18px; height: 18px; }
+
+/* Lecture dans les grilles et le mur */
+.vol.read { position: relative; }
+.vol.read::after { content: "✓"; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink); font-size: 10px; line-height: 16px; text-align: center; font-weight: 800; }
+.shelf-read { position: absolute; left: 6px; bottom: 6px; padding: .1rem .4rem; border-radius: 6px; font-size: .7rem; font-weight: 700;
+  background: var(--accent); color: var(--accent-ink); }
+.shelf-read.done { background: var(--good); color: #fff; }
+.grid-mode { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+.grid-mode .hint { font-size: .85rem; }
+.vol-grid.reading-mode .vol { cursor: pointer; outline-offset: 2px; }
+.vol-grid.reading-mode .vol:hover { outline: 2px solid var(--accent); }
+
+/* Réglages groupés */
+.settings-nav { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .4rem; margin-bottom: .6rem; scrollbar-width: none; }
+.settings-nav a { flex: none; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); text-decoration: none; font-size: .88rem; font-weight: 600; }
+.settings-group { margin: 1.2rem 0 1.6rem; scroll-margin-top: 72px; }
+.settings-group > header { margin-bottom: .6rem; }
+.settings-group .group-title { font-size: 1.05rem; margin: 0 0 .15rem; }
+.settings-group > header p { margin: 0; }
+
+/* Fiche découverte */
+.link-like { all: unset; cursor: pointer; font-weight: 700; display: block; }
+.link-like:hover, .link-like:focus-visible { color: var(--accent); text-decoration: underline; }
+.summary { line-height: 1.6; white-space: pre-line; }
+
+.shop-direct { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }

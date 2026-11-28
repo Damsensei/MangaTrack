@@ -1,4 +1,5 @@
 """MangaTrack : API et interface web."""
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -12,7 +13,7 @@ from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from . import (auth, catalog, config, connectors, db, exports, features, ics_feed, notify, purchases, reading, runtime, scheduler,
@@ -20,10 +21,30 @@ from . import (auth, catalog, config, connectors, db, exports, features, ics_fee
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
-PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest",
+PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "theme.js", "icon.svg", "manifest.webmanifest",
                  "icon-192.png", "icon-512.png", "icon-maskable-512.png"}
-PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "offline.js", "reading.js", "store.js"}
+PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "offline.js", "reading.js", "store.js", "series.js", "settings.js", "discover.js", "stats.js"}
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
+
+
+def _asset_version():
+    """Empreinte des fichiers statiques : ajoutée aux adresses (?v=…) pour qu'un navigateur
+    ne réutilise jamais une ancienne feuille de style ou un ancien script après déploiement."""
+    digest = hashlib.sha256()
+    for path in sorted(STATIC.iterdir()):
+        if path.is_file():
+            digest.update(path.name.encode() + path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
+ASSET_VERSION = _asset_version()
+_ASSET_URL = re.compile(r"(/assets/[\w.-]+)(?=[\"'])")
+
+
+def page(name):
+    """Page HTML avec adresses d'assets versionnées ; jamais mise en cache sans revalidation."""
+    html = _ASSET_URL.sub(lambda m: f"{m.group(1)}?v={ASSET_VERSION}", (STATIC / name).read_text(encoding="utf-8"))
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @asynccontextmanager
@@ -87,7 +108,7 @@ def health():
 def login_page():
     if auth.setup_needed():
         return RedirectResponse("/setup", status_code=303)
-    return FileResponse(STATIC / "login.html")
+    return page("login.html")
 
 
 # ---- première installation ----------------------------------------------------------
@@ -104,7 +125,7 @@ def local_client(request: Request):
 def setup_page():
     if not auth.setup_needed():
         return RedirectResponse("/login", status_code=303)
-    return FileResponse(STATIC / "setup.html")
+    return page("setup.html")
 
 
 @app.get("/api/setup")
@@ -175,7 +196,7 @@ def index(request: Request):
         return RedirectResponse("/setup", status_code=303)
     if not auth.read(request.cookies.get(auth.COOKIE)):
         return RedirectResponse("/login", status_code=303)
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    return page("index.html")
 
 
 @app.get("/sw.js")
