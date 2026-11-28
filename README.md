@@ -20,14 +20,14 @@ Comparaison détaillée avec Nautiljon, BDGest', Himiko… : [docs/comparatif.md
 | Écran | Contenu |
 | --- | --- |
 | **Accueil** | Valeur neuf / occasion, tomes, éditions, complétion, budget pour compléter, rythme d'achat, record mensuel, courbe de croissance, répartitions par éditeur, genre, type, auteur, statut, année de parution, séries les plus grosses, les plus valorisées, les plus populaires et les plus confidentielles, prochaines sorties |
-| **Collection** | Éditions ou tomes en tableau triable, couvertures, progression, fiche détaillée par édition (grille des tomes, prix unitaire modifiable) |
-| **Manquants** | Tomes parus non possédés des éditions suivies, budget neuf/occasion, sélection multiple → liste d'achats ou relevé de prix |
-| **Sorties** | Planning des tomes à paraître regroupé par mois, envoi du planning sur Discord |
+| **Collection** | Mur de couvertures (état en couleur), ou séries, éditions et tomes en tableau triable, progression, fiche détaillée par édition (grille des tomes, prix unitaire modifiable) |
+| **Achats → À compléter** | Tomes parus non possédés des éditions suivies, budget neuf/occasion, sélection multiple → liste d'achats ou relevé de prix |
+| **Achats → Sorties** | Planning des tomes à paraître regroupé par mois, envoi du planning sur Discord |
 | **Fiche série** | Grilles de tomes par édition, univers (extras et dérivés), note AniList, statut et tomes au Japon (« N à venir en France »), résumé Wikipédia FR, ma note ★ et mon avis, « les fans aiment aussi » |
-| **Idées** | **Les fans aiment aussi** (recommandations de la communauté AniList, pondérées par vos notes, profil de lecteur) ; séries des mêmes auteurs (*Naruto* → *Boruto*) et du même univers ; rééditions à part |
-| **Prix** | Comparateur de boutiques par ISBN ou « série tome N », avec aperçu des résultats |
-| **Budget** | Budget mensuel, dépenses réelles, prévisionnel 6 mois, **plan d'achat automatique** (sorties du mois, risque d'épuisement, éditions presque complètes), liste d'achats |
-| **Réglages** | Synchronisation, alertes Discord, prix moyens, boutiques, classeur complet |
+| **Découvrir** | **Les fans aiment aussi** (recommandations de la communauté AniList, pondérées par vos notes, profil de lecteur) ; séries des mêmes auteurs (*Naruto* → *Boruto*) et du même univers ; rééditions à part |
+| **Achats → Prix** | Comparateur de boutiques par ISBN ou « série tome N », avec aperçu des résultats |
+| **Achats → Liste & budget** | Budget mensuel, dépenses réelles, prévisionnel 6 mois, **plan d'achat automatique** (sorties du mois, risque d'épuisement, éditions presque complètes), liste d'achats |
+| **Réglages** (⚙) | Rubriques en accordéon : sources, synchronisation, alertes Discord, prix moyens, boutiques, sauvegardes |
 
 Transverse :
 

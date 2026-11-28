@@ -2,16 +2,25 @@
 
 ## Navigation
 
-Sur téléphone, les sections sont dans la barre du bas (Réglages : icône ⚙ en haut à
-droite) ; sur ordinateur, en haut. La
-pastille en haut à droite indique la dernière synchronisation (ou sa progression).
+Quatre onglets (en bas sur téléphone, en haut sur ordinateur) :
+
+| Onglet | Pour |
+| --- | --- |
+| **Accueil** | l'essentiel : valeur, séries complètes, tomes à compléter, budget du mois ; sorties à venir, séries presque complètes, derniers ajouts. « Statistiques détaillées » déplie le reste. |
+| **Collection** | le mur de couvertures de vos séries (ou la liste, les éditions, les tomes) |
+| **Achats** | tout ce qui mène à un achat : **À compléter** (manquants), **Sorties**, **Liste & budget**, **Prix** |
+| **Découvrir** | les séries à essayer : « Pour vous » (goûts de la communauté) et mêmes auteurs / univers |
+
+En haut à droite : **＋ Ajouter** (scanner un tome, ajouter une série, importer un
+fichier), **⇄** (changements à reporter sur vos autres sites, s'il y en a) et **⚙
+Réglages** (rubriques en accordéon : toucher un titre pour l'ouvrir). Les anciennes
+adresses (`#manquants`, `#sorties`, `#todo`, `#boutiques`) restent valables.
 Sur téléphone, « Ajouter à l'écran d'accueil » installe l'application en plein écran.
 
 ## Structure des pages
 
-Chaque page : **en-tête** (titre, résumé chiffré, actions Excel / E-mail à droite) →
-**recherche** → **Filtres** (panneau repliable, ouvert par défaut sur ordinateur) →
-contenu. Les filtres en listes (Éditeur, Genre, Type, Parution, Auteur, Suivi…) ne
+Chaque page : **en-tête** (titre, résumé chiffré, menu « ⤓ Exporter » : Excel ou e-mail) →
+**recherche** → **Filtres** (repliés par défaut) → contenu. Les filtres en listes (Éditeur, Genre, Type, Parution, Auteur, Suivi…) ne
 proposent que des valeurs présentes, avec leur nombre ; les filtres actifs apparaissent
 en puces « ✕ » au-dessus du contenu, « Tout effacer » les retire. Ils restent appliqués
 en passant de Collection à Manquants ou Sorties.
@@ -59,15 +68,18 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
 
 ## Collection
 
-- **Séries / Éditions / Tomes** : bascule la granularité. En mode **Séries** (par défaut),
-  une ligne regroupe toutes les éditions d'une série et ses extras.
+- **Couvertures / Liste / Éditions / Tomes** : bascule l'affichage. **Couvertures** (par
+  défaut) montre une vignette par série : liseré et pastille de couleur = état (rouge
+  « −3 » = 3 tomes à compléter, bleu ↻ à jour, vert ✓ complète, or ★ intégrale), barre
+  de progression et « possédés / parus ». **Liste** : une ligne par série avec ses extras.
+- Puces d'état au-dessus : **Toutes, À compléter, À jour, Complètes, ★ Intégrales**.
 - **Fiche série** (toucher une série, ou « ← Série et univers » depuis une édition) :
   possédés / manquants / à paraître / valeur, puis chaque **édition en grille de tomes**
   (plein = possédé, pointillé rouge = manquant, pointillé orange = à paraître ; toucher un
   tome ouvre ses prix), puis l'**univers** : chaque extra ou dérivé possédé avec sa propre
   grille, et la liste « À trouver » (liens MangaCollec). « ＋ manquants à la liste » en bas.
-- **Suivies / Abandonnées / Toutes** filtre selon le suivi MangaCollec (« abandonnée » =
-  édition que vous ne suivez plus).
+- **Filtres → Afficher** : Ma collection, Séries abandonnées (éditions que vous ne
+  suivez plus) ou Tout.
 - **État de collection** (filtres avec compteurs, badge et bande de couleur sur chaque ligne) :
 
   | État | Signification |
@@ -97,14 +109,14 @@ Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa
   ouvre sa fiche ; sinon, sa page MangaCollec.
 - Toucher un tome ouvre ses **liens boutiques** et **prix relevés**.
 
-## Manquants
+## Achats → À compléter
 
 Tomes parus non possédés des éditions suivies (« Inclure les tomes à paraître » dans les
 Filtres pour élargir).
 
 - **Par série** (par défaut) : une carte par édition avec la grille complète (ce que vous
   avez et ce qui manque), « Manquent : t. 6–13 », le nombre et le coût, et les actions
-  « Tous à la liste », « Prix du t.N », « Fiche série ». Tri : les plus proches d'être
+  « Tous à la liste », « Prix du t.N » ; toucher le titre ouvre la fiche série. Tri : les plus proches d'être
   complètes, coût, risque d'épuisement d'abord, alphabétique.
 - **Liste** : un tome par ligne, sélection multiple, relevé de prix par lot.
 - L'export Excel donne toujours la liste des tomes, dans l'ordre affiché. **⚠ épuisement** signale un tome d'une édition en arrêt de commercialisation :
@@ -113,13 +125,13 @@ son stock ne sera pas renouvelé. Cocher des lignes puis :
 - **Ajouter à la liste** : crée les éléments dans À faire (sans doublon) ;
 - **Relever les prix** : interroge les boutiques « auto » (15 tomes maximum par lot).
 
-## Sorties
+## Achats → Sorties
 
 Tomes à paraître des éditions suivies sur l'horizon choisi (90 jours par défaut),
 regroupés par mois avec le budget mensuel. **＋** ajoute un tome à la liste ;
 **Envoyer sur Discord** publie le planning des 30 prochains jours.
 
-## Idées
+## Découvrir
 
 | Catégorie | Règle |
 | --- | --- |

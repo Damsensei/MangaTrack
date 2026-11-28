@@ -140,7 +140,7 @@ const Features = (() => {
   // ---------------------------------------------------------------- idées : communauté
   async function renderCommunity(root) {
     root.innerHTML = `
-      ${pageHead("Idées", "Ce que recommandent les lecteurs qui aiment les mêmes séries que vous (votes de la communauté AniList).")}
+      ${pageHead("Découvrir", "Ce qu'aiment les lecteurs qui ont les mêmes goûts que vous.")}
       <div class="view-controls">${segmented("ideatab", IDEA_TABS, S.ideaTab)}
         <label class="facet check"><input type="checkbox" data-only-fr ${S.onlyFr ? "checked" : ""}> Seulement les séries trouvées sur MangaCollec</label></div>
       <div id="community"><p class="empty">Chargement…</p></div>`;

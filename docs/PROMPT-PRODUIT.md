@@ -43,18 +43,21 @@ planning, budget, comparateur de prix, alertes Discord, exports Excel à partage
 
 ## 4. Principes d'ergonomie (à respecter sur chaque écran)
 
-1. **Structure de page unique** : en-tête (titre, résumé chiffré, actions Excel/E-mail
-   à droite) → recherche → **filtres en listes** (repliables) → contenu.
+1. **Structure de page unique** : en-tête (titre, résumé chiffré, menu « ⤓ Exporter »)
+   → recherche → **filtres en listes** (repliés) → contenu.
 2. **Filtrer sans taper** : chaque critère de la syntaxe (`editeur:`, `genre:`…) existe
    aussi en liste déroulante avec compteurs ; filtres actifs en puces retirables.
 3. **Une question par carte** : pas de mur de graphiques ; un sélecteur par carte.
 4. **Lisible d'un coup d'œil** : grilles de tomes (possédé plein / manquant pointillé
    rouge / à paraître pointillé orange) ; couleurs d'état constantes (voir §5).
-5. **Mobile d'abord** : barre d'onglets en bas (7 max), cartes au lieu de tableaux,
+5. **Mobile d'abord** : barre d'onglets en bas (4), couvertures et cartes au lieu de tableaux,
    cibles ≥ 40 px, rien ne déborde à 390 px.
 6. **Tout est actionnable depuis là où on le voit** : ajouter à la liste, comparer les
    prix, ouvrir la fiche série, exporter.
 7. **Pas de « ? »** ni de jargon technique : libellés explicites (« Éditeur inconnu »).
+8. **Simple d'abord** : 4 onglets (Accueil, Collection, Achats, Découvrir) + ＋ Ajouter +
+   ⚙ ; l'essentiel visible, le détail replié (statistiques, filtres, réglages en
+   accordéon, exports en menu). Une nouvelle fonction se range dans un onglet existant.
 
 ## 5. Glossaire métier
 
@@ -109,6 +112,7 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | 32 | Ne plus dépendre de MangaCollec : l'addon = interface centrale de tous mes sites (MangaCollec compris), ajout et suppression de séries | ✅ | base locale de référence, connecteurs, ＋ Ajouter une série, retirer/supprimer, adopter puis désactiver MangaCollec, import CSV/Excel/ISBN, export |
 | 33 | Ajouter une série d'un côté → proposer de mettre à jour les autres outils | ✅ (assisté) | ⇄ À reporter : un lien par outil et par changement, ✓ quand fait ; écriture automatique impossible sans API privées |
 | 34 | Être innovant, proposer | 🟡 | propositions §7 « Idées innovantes » |
+| 35 | Interface trop compliquée : moderne, légère, simple, intuitive | ✅ | v2.2 : 4 onglets, hub Achats, ＋ Ajouter, mur de couvertures, accueil épuré, réglages en accordéon |
 
 ## 7. Reste à faire (priorisé)
 

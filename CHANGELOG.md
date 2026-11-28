@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 2.2.0 — 2026-11-28
+
+Interface simplifiée : moins d'écrans, l'essentiel d'abord.
+
+- **4 onglets** au lieu de 8 : Accueil, Collection, **Achats** (À compléter, Sorties,
+  Liste & budget, Prix réunis avec compteurs), Découvrir ; Réglages derrière ⚙.
+- Bouton **＋ Ajouter** global : scanner un tome, ajouter une série, importer.
+- **Collection en mur de couvertures** (état en couleur, progression), puces d'état en
+  langage courant, filtres repliés, exports dans un menu « ⤓ Exporter ».
+- **Accueil épuré** : 4 chiffres clés, sorties à venir, séries presque complètes,
+  derniers ajouts ; statistiques détaillées repliées.
+- Fiche série : tomes et actions d'abord, infos AniList/Wikipédia ensuite.
+- **Réglages en accordéon** ; anciennes adresses (`#manquants`…) conservées.
+
 ## 2.1.0 — 2026-11-28
 
 L'addon devient la référence de la collection ; les sites sont des connecteurs.

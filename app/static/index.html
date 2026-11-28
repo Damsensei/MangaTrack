@@ -12,19 +12,19 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#accueil"><img src="/assets/icon.svg" alt="" width="28" height="28"><span>MangaCollec <span class="accent">Addon</span></span></a>
+    <!-- Quatre destinations : ce que j'ai, ce qu'il me reste à acheter, ce que je pourrais découvrir. -->
     <nav class="tabs" id="tabs" aria-label="Sections">
-      <a href="#accueil" data-view="accueil"><span class="ico">◧</span><span>Accueil</span></a>
+      <a href="#accueil" data-view="accueil"><span class="ico">⌂</span><span>Accueil</span></a>
       <a href="#collection" data-view="collection"><span class="ico">▤</span><span>Collection</span></a>
-      <a href="#manquants" data-view="manquants"><span class="ico">◌</span><span>Manquants</span></a>
-      <a href="#sorties" data-view="sorties"><span class="ico">◷</span><span>Sorties</span></a>
-      <a href="#suggestions" data-view="suggestions"><span class="ico">✦</span><span>Idées</span></a>
-      <a href="#boutiques" data-view="boutiques" title="Comparer les boutiques"><span class="ico">⌕</span><span>Prix</span></a>
-      <a href="#todo" data-view="todo" title="Budget et liste d'achats"><span class="ico">€</span><span>Budget</span></a>
-      <a href="#reglages" data-view="reglages"><span class="ico">⚙</span><span>Réglages</span></a>
+      <a href="#achats" data-view="achats"><span class="ico">🛒</span><span>Achats</span></a>
+      <a href="#suggestions" data-view="suggestions"><span class="ico">✦</span><span>Découvrir</span></a>
     </nav>
-    <button class="outbox-chip" id="outbox-chip" type="button" hidden></button>
-    <div class="sync-chip" id="sync-chip" title="Synchronisation"></div>
-    <a class="top-settings" href="#reglages" aria-label="Réglages">⚙</a>
+    <div class="top-actions">
+      <div class="sync-chip" id="sync-chip" title="Synchronisation"></div>
+      <button class="outbox-chip" id="outbox-chip" type="button" hidden></button>
+      <button class="btn primary add-btn" id="add-btn" type="button" aria-label="Ajouter"><span>＋</span><span class="add-label">Ajouter</span></button>
+      <a class="icon-btn" href="#reglages" data-view="reglages" aria-label="Réglages" title="Réglages">⚙</a>
+    </div>
   </header>
 
   <!-- Déplacée par render() dans l'emplacement .search-slot de la page courante. -->
