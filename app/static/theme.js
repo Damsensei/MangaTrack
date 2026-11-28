@@ -21,6 +21,24 @@
     apply(mode);
   };
   window.Theme = { get, set, LABEL };
+  // Une erreur de script ne doit jamais passer inaperçue : bandeau visible avec le détail
+  // (fichier, ligne) à transmettre, au lieu d'un écran incomplet sans explication.
+  window.addEventListener("error", (event) => {
+    if (!event.message) return;
+    const show = () => {
+      let bar = document.getElementById("script-error");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "script-error";
+        bar.className = "script-error";
+        bar.setAttribute("role", "alert");
+        document.body.prepend(bar);
+      }
+      const where = (event.filename || "").split("/").pop().split("?")[0];
+      bar.textContent = `Erreur d'affichage : ${event.message}${where ? ` (${where}:${event.lineno})` : ""} — version ${document.querySelector('meta[name="app-version"]')?.content || "?"}`;
+    };
+    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  });
   apply(get());
   document.addEventListener("DOMContentLoaded", () => {
     apply(get());

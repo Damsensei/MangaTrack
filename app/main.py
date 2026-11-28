@@ -38,12 +38,14 @@ def _asset_version():
 
 
 ASSET_VERSION = _asset_version()
+APP_VERSION = "3.3"  # affichée (connexion, Réglages) : permet de vérifier ce qui tourne réellement
 _ASSET_URL = re.compile(r"(/assets/[\w.-]+)(?=[\"'])")
 
 
 def page(name):
     """Page HTML avec adresses d'assets versionnées ; jamais mise en cache sans revalidation."""
     html = _ASSET_URL.sub(lambda m: f"{m.group(1)}?v={ASSET_VERSION}", (STATIC / name).read_text(encoding="utf-8"))
+    html = html.replace("__APP_VERSION__", f"{APP_VERSION} · {ASSET_VERSION}")
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 

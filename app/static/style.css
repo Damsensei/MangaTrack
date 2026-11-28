@@ -686,3 +686,6 @@ h3 { font-size: .98rem; color: var(--text); font-weight: 700; text-transform: no
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 a.btn, a.btn:hover { text-decoration: none; }
+
+.script-error { position: sticky; top: 0; z-index: 100; background: var(--bad); color: #fff; padding: .6rem 1rem; font-size: .88rem; }
+.app-version { text-align: center; font-size: .78rem; margin-top: 1rem; }

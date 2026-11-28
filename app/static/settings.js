@@ -13,7 +13,7 @@ const SETTINGS_GROUPS = [
   { id: "connecteurs", title: "Connecteurs", hint: "Sites et services externes, tous facultatifs.",
     cards: ["connectors-card", "Connecteurs externes", "Connecteur MangaCollec : synchronisation", "enrich-card", "Infos et recommandations"] },
   { id: "compte", title: "Compte et appareil", hint: "Mot de passe, intégrations, application mobile, apparence.",
-    cards: ["Compte et intégrations", "install-card", "Application mobile", "appearance-card"] },
+    cards: ["Compte et intégrations", "install-card", "Application mobile", "appearance-card", "about-card"] },
 ];
 
 const _reglagesGroups = VIEWS.reglages;
@@ -22,6 +22,7 @@ VIEWS.reglages = (root) => {
   const grid = $(".grid", root);
   if (!grid) return;
   appendAppearanceCard(grid);
+  appendAboutCard(grid);
   const cards = [...grid.querySelectorAll(":scope > section.card")];
   const groupOf = (card) => {
     const title = $(":scope > h2", card)?.textContent.trim();
@@ -54,6 +55,16 @@ function indexIn(group, card) {
   const title = $(":scope > h2", card)?.textContent.trim();
   const i = group.cards.findIndex((k) => k === card.id || k === title);
   return i < 0 ? 99 : i;
+}
+
+function appendAboutCard(grid) {
+  const card = document.createElement("section");
+  card.className = "card";
+  card.id = "about-card";
+  const version = document.querySelector('meta[name="app-version"]')?.content || "?";
+  card.innerHTML = `<h2>À propos</h2><p>MangaTrack <strong>${esc(version)}</strong></p>
+    <p class="muted">Si une nouveauté n'apparaît pas après une mise à jour, comparez ce numéro avec celui de la page de connexion, puis rechargez (Ctrl+F5).</p>`;
+  grid.append(card);
 }
 
 function appendAppearanceCard(grid) {
