@@ -98,10 +98,12 @@ def store_collection(connection, collection):
 def collection_series(connection):
     return [row[0] for row in connection.execute(
         """SELECT DISTINCT e.series_id FROM editions e
-           WHERE e.id IN (SELECT edition_id FROM follows)
+           WHERE e.id NOT LIKE 'local-%'
+             AND e.id NOT IN (SELECT edition_id FROM local_follows WHERE following=-1)
+             AND (e.id IN (SELECT edition_id FROM follows)
               OR e.id IN (SELECT edition_id FROM local_follows WHERE following=1)
               OR e.id IN (SELECT v.edition_id FROM volumes v JOIN possessions p ON p.volume_id=v.id)
-              OR e.id IN (SELECT v.edition_id FROM volumes v JOIN local_possessions l ON l.volume_id=v.id WHERE l.owned=1)""")]
+              OR e.id IN (SELECT v.edition_id FROM volumes v JOIN local_possessions l ON l.volume_id=v.id WHERE l.owned=1))""")]
 
 
 def has_local_collection(connection):
@@ -155,6 +157,9 @@ def run(mode="complet", client=None, notifier=None):
         with db.session() as connection:
             initial = db.get_meta(connection, "initial_sync_done") != "1"
         username = runtime.mangacollec_user()
+        with db.session() as connection:
+            if db.get_meta(connection, "mangacollec_disabled") == "1":
+                username = ""  # connecteur désactivé : la collection est 100 % locale
         if username:
             store = client.collection(username)
             collection = mangacollec.parse_collection(store, username)

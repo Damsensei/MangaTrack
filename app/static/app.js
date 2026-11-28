@@ -465,7 +465,8 @@ function openSeries(seriesId) {
         ${toFind.map((m) => `<a class="extra todo" href="${mcLink("series", m.u.series_id)}" target="_blank" rel="noopener">○ ${esc(m.u.title)} <span class="muted">(${esc(m.u.kind)})</span></a>`).join("")}</div>` : ""}` : ""}
     <div class="toolbar mt">
       ${s.missing ? `<button class="btn primary" data-series-missing>＋ ${plural(s.missing, "manquant")} à la liste</button>` : ""}
-      <a class="btn" href="${mcLink("series", seriesId)}" target="_blank" rel="noopener">MangaCollec ↗</a></div>`);
+      ${seriesId.startsWith("local-") ? "" : `<a class="btn" href="${mcLink("series", seriesId)}" target="_blank" rel="noopener">MangaCollec ↗</a>`}</div>
+    <div id="series-actions"></div>`);
   const body = $("#dialog-body");
   body.querySelectorAll("[data-vol]").forEach((b) => b.addEventListener("click", () => openVolume(b.dataset.vol)));
   body.querySelectorAll("[data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
@@ -475,6 +476,7 @@ function openSeries(seriesId) {
     await send(`/api/editions/${b.dataset.followEd}/follow`, "PUT", { following: true });
     await reload(); openSeries(seriesId); toast("Édition suivie (mode local).");
   })));
+  Library.renderSeriesActions(seriesId, $("#series-actions"));
   Features.loadSeriesInfo(seriesId, $("#series-info"));
 }
 
@@ -853,13 +855,14 @@ VIEWS.collection = (root) => {
     ["a_jour", COLL.a_jour.label, "info"], ["incomplete", COLL.incomplete.label, "accent"]];
   if (S.collMode !== "series" && S.collState === "integrale") S.collState = "complete";
   root.innerHTML = `
-    ${pageHead("Collection", "Ce que vous possédez, série par série.", exportButtons("collection"))}
+    ${pageHead("Collection", "Ce que vous possédez, série par série.", `<button class="btn small primary" data-add-series>＋ Ajouter une série</button>${exportButtons("collection")}`)}
     <div class="view-controls">${segmented("mode", [["series", "Séries"], ["editions", "Éditions"], ["volumes", "Tomes"]], S.collMode)}</div>
     ${facetPanel(searched, followSelect())}
     <div class="chips coll-chips">${states.map(([k, l, cls]) => `<button class="chip coll-chip ${cls}" data-coll="${k}" aria-pressed="${S.collState === k}">${l} <strong>${fmtN(counts[k] || 0)}</strong></button>`).join("")}</div>
     <p class="muted" id="coll-summary"></p>
     <div id="coll-table"></div>`;
   root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { S.collMode = b.dataset.mode; render(); }));
+  $("[data-add-series]", root).addEventListener("click", () => Library.openAddSeries({ query: $("#search").value.trim() }));
   root.querySelectorAll("[data-coll]").forEach((b) => b.addEventListener("click", () => { S.collState = b.dataset.coll; render(); }));
   bindFacets(root);
   bindFollow(root);
@@ -1403,8 +1406,9 @@ VIEWS.reglages = (root) => {
   const log = status.log || [];
   const account = status.account || {};
   root.innerHTML = `
-    ${pageHead("Réglages", "Compte, synchronisation, alertes, valorisation, boutiques et données.")}
+    ${pageHead("Réglages", "Sources, compte, synchronisation, alertes, valorisation, boutiques et données.")}
     <div class="grid two">
+      <section class="card wide" id="sources-card"><h2>Sources et connecteurs</h2><p class="muted">Chargement…</p></section>
       <section class="card"><h2>Compte et intégrations</h2>
         <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGACOLLEC_ADMIN_PASSWORD)" : ""}</p>
         ${account.source === "assistant" ? `<form id="password-form" class="form-grid">
@@ -1509,6 +1513,7 @@ VIEWS.reglages = (root) => {
   }));
   renderCalendarCard($("#calendar-card"));
   Features.renderSettingsCards(root);
+  Library.renderSourcesCard($("#sources-card"));
   $("[data-clear-brave]")?.addEventListener("click", (e) => guarded(e.target, async () => {
     await send("/api/account/integrations", "PUT", { brave_api_key: "" });
     await refreshStatus(); render(); toast("Clé retirée.");
@@ -1577,7 +1582,11 @@ function render() {
   wrap.hidden = true;
   if (!S.data) { root.innerHTML = '<p class="empty">Chargement…</p>'; return; }
   if (!S.data.volumes.length && view !== "reglages") {
-    root.innerHTML = `<div class="empty card"><h2>Première synchronisation</h2><p>${S.status?.sync?.running ? "En cours… les données apparaîtront automatiquement." : "Aucune donnée. Lancez une synchronisation depuis Réglages."}</p></div>`;
+    root.innerHTML = `<div class="empty card"><h2>Votre collection est vide</h2><p>${S.status?.sync?.running
+      ? "Synchronisation MangaCollec en cours… les données apparaîtront automatiquement."
+      : "Ajoutez une série, importez un fichier (Réglages → Sources), ou synchronisez MangaCollec."}</p>
+      <div class="toolbar"><button class="btn primary" data-empty-add>＋ Ajouter une série</button><a class="btn" href="#reglages">Sources et import</a></div></div>`;
+    $("[data-empty-add]", root).addEventListener("click", () => Library.openAddSeries());
     return;
   }
   VIEWS[view](root);
@@ -1594,6 +1603,7 @@ async function reload() {
   S.data = await getJSON("/api/data");
   indexData(S.data);
   render();
+  Library.refreshOutbox();
 }
 async function reloadTodos() {
   S.todos = await getJSON("/api/todos");
@@ -1618,6 +1628,7 @@ $("#search").addEventListener("input", (e) => {
   searchTimer = setTimeout(() => { S.tokens = parseQuery(e.target.value); S.limits = {}; render(); }, 120);
 });
 $("#search-help-btn").addEventListener("click", () => { $("#search-help").hidden = !$("#search-help").hidden; });
+$("#outbox-chip").addEventListener("click", () => Library.openOutbox());
 window.addEventListener("hashchange", () => { S.view = location.hash.slice(1) || "accueil"; S.selected.clear(); render(); window.scrollTo(0, 0); });
 
 (async () => {

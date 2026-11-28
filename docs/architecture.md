@@ -29,6 +29,16 @@ sans capacités Linux, utilisateur non root `10001`.
 | `scheduler.py` | synchronisation nocturne, alertes quotidiennes, première synchronisation |
 | `static/` | interface : `app.js` (vues, recherche, tableaux), `charts.js` (graphiques SVG) |
 
+## Principe : la base locale fait foi
+
+Collection effective = sources actives (MangaCollec : `follows`, `possessions`), puis
+**saisies locales prioritaires** : `local_follows` (1 suivi, 0 abandonné, −1 retiré) et
+`local_possessions` (1 possédé, 0 non possédé). Désactiver MangaCollec
+(`meta.mangacollec_disabled`) ignore ses tables ; « Adopter » les copie en local.
+Séries/éditions/tomes créés dans l'addon ont des identifiants `local-…` et ne sont jamais
+touchés par une synchronisation. Modules : `library.py` (création, retrait, imports,
+export, propagation), routes dans `features.py`, interface dans `static/library.js`.
+
 ## Modèle de données
 
 Copie locale du catalogue (écrasée à chaque lecture) :

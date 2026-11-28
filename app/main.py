@@ -20,7 +20,7 @@ from . import auth, catalog, config, db, exports, features, ics_feed, notify, ru
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
 PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest"}
-PRIVATE_ASSETS = {"app.js", "charts.js", "features.js"}
+PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js"}
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
 
 
@@ -589,6 +589,14 @@ class ShopInput(BaseModel):
     browser_ua: bool = False
 
 
+class ToolInput(BaseModel):
+    """Autre outil de suivi où reporter les changements ({query} = titre, {mangacollec} = page de la série)."""
+    id: str = Field(pattern=r"^[a-z0-9_-]{1,40}$")
+    name: str = Field(min_length=1, max_length=60)
+    url: str = Field(pattern=r"^(https://.+|\{mangacollec\})$", max_length=500)
+    active: bool = True
+
+
 class SettingsInput(BaseModel):
     price_by_type: Optional[dict[str, float]] = None
     price_default: Optional[float] = Field(default=None, ge=0, le=1000)
@@ -601,6 +609,7 @@ class SettingsInput(BaseModel):
     notify_enabled: Optional[bool] = None
     upcoming_days: Optional[int] = Field(default=None, ge=1, le=730)
     shops: Optional[list[ShopInput]] = Field(default=None, max_length=30)
+    tools: Optional[list[ToolInput]] = Field(default=None, max_length=20)
 
     @field_validator("notify_days_before")
     @classmethod

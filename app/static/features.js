@@ -231,8 +231,9 @@ const Features = (() => {
     if (r.error) { out.innerHTML = `<p class="warn">${esc(r.error)}</p>`; return; }
     if (!r.found) {
       out.innerHTML = `<div class="scan-card unknown"><strong>ISBN ${esc(r.isbn)}</strong><p>Inconnu de votre catalogue (série non suivie ou hors MangaCollec).</p>
-        <div class="toolbar"><button class="btn primary" data-scan-prices>⌕ Comparer les prix</button>
+        <div class="toolbar"><button class="btn primary" data-scan-create>＋ Créer ce tome</button><button class="btn" data-scan-prices>⌕ Comparer les prix</button>
         <a class="btn" href="https://www.google.com/search?${new URLSearchParams({ q: `site:mangacollec.com ${r.isbn}` })}" target="_blank" rel="noopener">Chercher la série ↗</a></div></div>`;
+      $("[data-scan-create]").addEventListener("click", (e) => guarded(e.target, () => Library.identifyAndCreate(r.isbn)));
       $("[data-scan-prices]").addEventListener("click", () => {
         closeDialog(); Object.assign(S.shopSearch, { input: r.isbn, volume_id: null, data: null, pending: true }); location.hash = "boutiques"; if (S.view === "boutiques") render();
       });
@@ -287,18 +288,8 @@ const Features = (() => {
   async function renderSettingsCards(root) {
     const local = $("#local-card", root), enrichCard = $("#enrich-card", root), backupCard = $("#backup-card", root);
     const t = S.data.stats.totals;
-    local.innerHTML = `<h2>Mode local (sans MangaCollec)</h2>
-      <p class="muted">Suivre une série et cocher ses tomes directement ici : ces choix priment sur MangaCollec (${plural(t.local_changes, "saisie locale")}).
-        Sans pseudo MangaCollec, l'addon fonctionne en 100 % local : seules les pages publiques des séries sont lues (tomes, dates, ISBN).</p>
-      <form class="toolbar" data-add-series><input name="reference" placeholder="Lien MangaCollec d'une série (…/series/…)" required><button class="btn primary">Suivre cette série</button></form>
-      <h3 class="mt">Prêts</h3><div id="loans-list"><p class="muted">Chargement…</p></div>`;
-    $("[data-add-series]", local).addEventListener("submit", (e) => {
-      e.preventDefault();
-      guarded(e.submitter, async () => {
-        const r = await send("/api/local/series", "POST", { reference: new FormData(e.target).get("reference").trim() });
-        await reload(); toast(`« ${r.title} » suivie.`); openSeries(r.series_id);
-      });
-    });
+    local.innerHTML = `<h2>Prêts</h2><p class="muted">${plural(t.loans, "tome")} prêté(s) actuellement ; prêter depuis la fiche d'un tome.</p>
+      <div id="loans-list"><p class="muted">Chargement…</p></div>`;
     getJSON("/api/loans").then((loans) => {
       const active = loans.filter((l) => !l.returned_at);
       $("#loans-list", local).innerHTML = active.length ? `<div class="shop-list">${active.map((l) => `<div class="shop-row"><span><strong>${esc(l.label)}</strong> → ${esc(l.borrower)}</span>

@@ -6,8 +6,11 @@ prêts, scan) — plus ce qu'aucun ne propose : **univers complet** (databooks, 
 **budget et plan d'achat**, **comparateur de prix**, **recommandations « les fans aiment
 aussi »**, **liste cadeaux** à partager, alertes Discord, exports Excel.
 
-Il s'appuie sur le profil public [MangaCollec](https://www.mangacollec.com) **ou
-fonctionne en mode local** (sans compte) ; rien n'est modifié sur MangaCollec.
+**Votre collection vous appartient** : l'addon en est la référence. Vous y ajoutez et
+retirez vos séries (recherche, AniList, ISBN, saisie manuelle, import CSV/Excel) ;
+[MangaCollec](https://www.mangacollec.com) et les autres sites ne sont que des
+connecteurs facultatifs, et chaque changement peut être reporté sur vos autres outils
+en un clic (⇄). Rien n'est modifié sur les sites.
 Comparaison détaillée avec Nautiljon, BDGest', Himiko… : [docs/comparatif.md](docs/comparatif.md).
 
 > Projet personnel, **non affilié** à MangaCollec. Voir [Sources et limites](docs/sources-et-limites.md).

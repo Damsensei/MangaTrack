@@ -164,13 +164,58 @@ emplacement (étagère, carton), note. Le total « Payé réel » apparaît sur 
 **Prêt** : « Prêter à… » (un tome ou toute l'édition), « Rendu » ; liste des prêts en
 cours dans Réglages. **Historique des prix** relevés et meilleur prix vu.
 
-## Mode local (sans MangaCollec)
+## Votre collection, indépendante des sites
 
-Tout ce que vous cochez dans l'addon prime sur MangaCollec et survit aux synchronisations :
-« Je l'ai » sur un tome, « ＋ Suivre » sur une édition (fiche série), ou Réglages → Mode
-local → coller le lien MangaCollec d'une série. Sans pseudo MangaCollec, l'addon
-fonctionne en 100 % local : seules les pages publiques des séries suivies sont relues
-(nouveaux tomes, dates, ISBN).
+L'addon est la **référence** : tout ce que vous y faites prime sur les sources et survit
+aux synchronisations. MangaCollec n'est qu'un connecteur, facultatif.
+
+### Ajouter une série
+
+Collection → **＋ Ajouter une série** :
+
+1. **Rechercher** dans le catalogue connu (séries lues sur MangaCollec, créations locales) :
+   « ✓ Dans la collection » ou **＋ Suivre** (les tomes sont récupérés automatiquement).
+2. Pas trouvé ? **Chercher sur AniList** → « Créer à partir de cette fiche » (titre,
+   nombre de tomes, couverture, statut pré-remplis).
+3. **Coller un lien MangaCollec** d'une série.
+4. **Créer la série à la main** : titre, éditeur, type, statut, tomes parus, tomes
+   possédés (« 1-5, 7 »), ISBN du tome 1, couverture.
+
+Un tome scanné inconnu (Prix → 📷) propose « ＋ Créer ce tome » : l'ISBN est identifié
+via Open Library (puis Google Books) et pré-remplit la création.
+
+### Gérer, retirer, supprimer
+
+Fiche série → **Gérer la série** :
+
+- **Retirer de ma collection** (toute série) : elle disparaît, même si MangaCollec la
+  contient encore ; « Annuler » juste après pour revenir en arrière.
+- Séries créées dans l'addon : **＋ Nouveau tome** (ISBN, date, possédé) et **Supprimer la série**.
+- Fiche d'un tome → « ✓ Je l'ai / Je ne l'ai plus », « ＋ Suivre » sur une édition.
+
+### Sources et connecteurs (Réglages, en tête)
+
+- **MangaCollec** : actif ou désactivé ; **Adopter en local** copie suivis et possessions
+  dans la collection locale → vous pouvez ensuite désactiver MangaCollec sans rien perdre
+  (son catalogue public reste utilisé pour les nouveaux tomes des séries suivies).
+  Désactiver sans adopter retire ses tomes de la collection (réversible).
+- **Importer** un CSV ou Excel (colonnes Série, Tome, ISBN, Possédé, Éditeur — export
+  d'un autre site ou votre tableur) : rapprochement par ISBN puis par « série + tome »,
+  création des séries inconnues (case à cocher) et rapport des lignes non reconnues.
+  Ou coller une **liste d'ISBN** (tomes possédés).
+- **Exporter toute la collection** en CSV réimportable (y compris prix payé, état,
+  emplacement, note) : votre collection vous appartient.
+
+### À reporter sur vos autres outils (⇄)
+
+Chaque changement fait dans l'addon (ajout, retrait, tome possédé, création, import)
+alimente la liste **⇄ À reporter** (badge en haut). Pour chaque outil actif, un bouton
+ouvre la bonne page (la série sur MangaCollec, une recherche sur Nautiljon ou Manga-news…)
+puis **✓** quand c'est reporté ; « Tout fait » solde la ligne. Les changements successifs
+d'une même série sont regroupés. Outils et liens se règlent dans Réglages → Sources
+(`{query}` = titre, `{mangacollec}` = page MangaCollec de la série).
+Écrire automatiquement chez eux demanderait leurs API privées et vos identifiants :
+la propagation reste donc assistée, en un clic par outil.
 
 ## Scanner un tome
 

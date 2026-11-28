@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 2.1.0 — 2026-11-28
+
+L'addon devient la référence de la collection ; les sites sont des connecteurs.
+
+- **＋ Ajouter une série** : catalogue connu, AniList (pré-remplissage), lien MangaCollec,
+  création manuelle ; tome scanné inconnu → identification Open Library / Google Books.
+- **Retirer de ma collection** (toute source, survit aux synchros, annulable) ; séries
+  locales : nouveau tome, suppression.
+- **Sources et connecteurs** : MangaCollec activable, **adoption** en local, import CSV /
+  Excel / liste d'ISBN avec rapprochement et création, **export CSV réimportable**,
+  historique des imports.
+- **⇄ À reporter** : propagation assistée des changements vers les autres outils
+  (MangaCollec, Nautiljon, Manga-news, configurables), regroupée par série.
+
 ## 2.0.0 — 2026-11-28
 
 Fonctions issues de l'analyse comparative (`docs/comparatif.md`).

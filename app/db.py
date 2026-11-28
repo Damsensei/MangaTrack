@@ -82,6 +82,13 @@ CREATE TABLE IF NOT EXISTS price_history (
     volume_id TEXT, shop TEXT, condition TEXT, price REAL, in_stock INTEGER, fetched_at TEXT
 );
 CREATE INDEX IF NOT EXISTS price_history_volume ON price_history(volume_id);
+-- Historique des imports (CSV, Excel, liste d'ISBN, adoption MangaCollec…).
+CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, label TEXT, at TEXT, summary TEXT);
+-- Changements faits dans l'addon, à reporter sur les autres outils (propagation assistée).
+CREATE TABLE IF NOT EXISTS outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, series_id TEXT, label TEXT NOT NULL,
+    detail TEXT, created_at TEXT NOT NULL, done TEXT NOT NULL DEFAULT '[]', closed INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS reading (edition_id TEXT PRIMARY KEY, read_upto INTEGER NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS dismissed (kind TEXT, ref_id TEXT, PRIMARY KEY (kind, ref_id));
 CREATE TABLE IF NOT EXISTS notified (volume_id TEXT, kind TEXT, sent_at TEXT, PRIMARY KEY (volume_id, kind));
@@ -103,6 +110,13 @@ DEFAULT_SETTINGS = {
                          "intégrale", "integrale", "luxe", "master", "full color", "couleur"],
     "used_ratio": 0.55,
     "monthly_budget": 60.0,
+    # Autres outils de suivi où reporter les changements faits dans l'addon.
+    # {query} = titre de la série ; {mangacollec} = page MangaCollec de la série si connue.
+    "tools": [
+        {"id": "mangacollec", "name": "MangaCollec", "url": "{mangacollec}", "active": True},
+        {"id": "nautiljon", "name": "Nautiljon", "url": "https://www.google.com/search?q=site%3Anautiljon.com%2Fmangas+{query}", "active": False},
+        {"id": "manganews", "name": "Manga-news", "url": "https://www.google.com/search?q=site%3Amanga-news.com+{query}", "active": False},
+    ],
     "notify_days_before": [7, 0],
     "notify_new_volumes": True,
     "notify_enabled": True,

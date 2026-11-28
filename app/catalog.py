@@ -58,12 +58,18 @@ class Catalog:
         self.authors = {r["id"]: author_label(r) for r in q("SELECT * FROM authors")}
         self.series = {r["id"]: dict(r) for r in q("SELECT * FROM series")}
         self.editions = {r["id"]: dict(r) for r in q("SELECT * FROM editions")}
-        self.follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM follows")}
-        self.possessions = {r["volume_id"]: r["created_at"] for r in q("SELECT * FROM possessions")}
-        # Mode local : ce qui est saisi dans l'addon prime sur MangaCollec (ou le remplace).
-        self.local_follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM local_follows")}
+        # Connecteur MangaCollec : ignoré s'il est désactivé (la base locale fait alors seule foi).
+        self.mangacollec_enabled = db.get_meta(connection, "mangacollec_disabled") != "1"
+        self.follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM follows")} if self.mangacollec_enabled else {}
+        self.possessions = {r["volume_id"]: r["created_at"] for r in q("SELECT * FROM possessions")} if self.mangacollec_enabled else {}
+        # Saisies locales : priment sur toute source. following : 1 suivi, 0 abandonné, -1 retiré.
+        raw_follows = {r["edition_id"]: r["following"] for r in q("SELECT * FROM local_follows")}
+        self.local_follows = {e: bool(f) for e, f in raw_follows.items() if f >= 0}
+        self.removed_editions = {e for e, f in raw_follows.items() if f < 0}
         self.local_possessions = {r["volume_id"]: (bool(r["owned"]), r["updated_at"]) for r in q("SELECT * FROM local_possessions")}
         self.follows.update(self.local_follows)
+        for edition_id in self.removed_editions:
+            self.follows.pop(edition_id, None)
         for volume_id, (owned, stamp) in self.local_possessions.items():
             if owned:
                 self.possessions.setdefault(volume_id, stamp)

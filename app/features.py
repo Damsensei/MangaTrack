@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import auth, backup, catalog, db, enrich, mangacollec, shops, sync, timeutil
+from . import auth, backup, catalog, db, enrich, library, mangacollec, runtime, shops, sync, timeutil
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -162,6 +162,10 @@ def set_owned(volume_id: str, values: OwnedInput):
         else:
             connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,?,?)",
                                (volume_id, int(values.owned), timeutil.now_iso()))
+        row = connection.execute("SELECT e.series_id, v.number FROM volumes v JOIN editions e ON e.id=v.edition_id WHERE v.id=?",
+                                 (volume_id,)).fetchone()
+    if row and values.owned is not None:
+        library.record("possede" if values.owned else "plus_possede", row["series_id"], f"t.{row['number']}")
     return {"status": "ok"}
 
 
@@ -177,6 +181,9 @@ def set_follow(edition_id: str, values: FollowInput):
         else:
             connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,?,?)",
                                (edition_id, int(values.following), timeutil.now_iso()))
+        row = connection.execute("SELECT series_id FROM editions WHERE id=?", (edition_id,)).fetchone()
+    if row and values.following is not None:
+        library.record("ajout" if values.following else "suivi", row["series_id"], "" if values.following else "abandonnée")
     return {"status": "ok"}
 
 
@@ -221,6 +228,7 @@ def add_series(values: AddSeriesInput):
             edition_id = row["id"]
         connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,?,?)", (edition_id, 1, timeutil.now_iso()))
         title = connection.execute("SELECT title FROM series WHERE id=?", (series_id,)).fetchone()["title"]
+    library.record("ajout", series_id)
     return {"series_id": series_id, "edition_id": edition_id, "title": title}
 
 
@@ -330,3 +338,171 @@ async def backup_restore(request: Request):
     except (ValueError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return JSONResponse({"restored": restored})
+
+
+# ---- bibliothèque locale : ajout / retrait / création de séries ------------------------
+def _guard(callable_, *args, **kwargs):
+    try:
+        return callable_(*args, **kwargs)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/api/catalog/search", dependencies=Auth)
+def catalog_search(q: str = ""):
+    return {"local": library.search_catalog(q)}
+
+
+@router.get("/api/catalog/anilist", dependencies=Auth)
+def catalog_anilist(q: str):
+    """Recherche AniList pour pré-remplir la création d'une série inconnue du catalogue."""
+    try:
+        media = enrich.anilist_search(q)
+    except enrich.EnrichError as error:
+        raise HTTPException(status_code=502, detail=f"AniList : {error}") from error
+    info = enrich.compact(media, q) if media else None
+    keys = ("anilist_id", "title", "title_en", "native", "volumes", "status", "score", "cover", "genres", "url", "match", "years")
+    return {"result": {k: info[k] for k in keys} if info else None}
+
+
+@router.post("/api/catalog/series/{series_id}/follow", dependencies=Auth, status_code=201)
+def catalog_follow(series_id: str):
+    result = _guard(library.follow_known_series, series_id)
+    if not result["known_volumes"] and not library.is_local(series_id):
+        # Série vue sur une page auteur mais jamais lue : récupérer ses tomes (page publique).
+        add_series(AddSeriesInput(reference=series_id))
+    return result
+
+
+class CreateSeriesInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    publisher: str = Field(default="", max_length=100)
+    type_name: str = Field(default="Manga", max_length=40)
+    released: int = Field(default=1, ge=0, le=1000)
+    total: Optional[int] = Field(default=None, ge=0, le=1000)
+    owned: str = Field(default="", max_length=500)
+    status: Literal["en_cours", "terminee", "arret"] = "en_cours"
+    edition_title: Optional[str] = Field(default=None, max_length=100)
+    cover: Optional[str] = Field(default=None, max_length=500, pattern=r"^(https://\S+)?$")
+    isbn_first: Optional[str] = Field(default=None, max_length=20)
+
+
+@router.post("/api/local/series/create", dependencies=Auth, status_code=201)
+def create_local_series(values: CreateSeriesInput):
+    isbns = {1: re.sub(r"[^0-9Xx]", "", values.isbn_first)} if values.isbn_first else None
+    return _guard(library.create_series, values.title, values.publisher, values.type_name, values.released,
+                  values.owned, values.status, values.edition_title, values.cover or None, isbns, values.total)
+
+
+class AddVolumeInput(BaseModel):
+    number: Optional[int] = Field(default=None, ge=0, le=10000)
+    release_date: Optional[str] = Field(default=None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    isbn: Optional[str] = Field(default=None, max_length=20)
+    owned: bool = False
+
+
+@router.post("/api/local/editions/{edition_id}/volumes", dependencies=Auth, status_code=201)
+def add_local_volume(edition_id: str, values: AddVolumeInput):
+    return _guard(library.add_volume, edition_id, values.number, values.release_date, values.isbn, values.owned)
+
+
+@router.delete("/api/local/series/{series_id}", dependencies=Auth)
+def delete_local_series(series_id: str):
+    _guard(library.delete_local_series, series_id)
+    return {"status": "ok"}
+
+
+@router.post("/api/series/{series_id}/remove", dependencies=Auth)
+def remove_series(series_id: str):
+    return library.remove_from_collection(series_id)
+
+
+@router.post("/api/series/{series_id}/restore", dependencies=Auth)
+def restore_series(series_id: str):
+    library.restore_to_collection(series_id)
+    return {"status": "ok"}
+
+
+@router.get("/api/isbn/{isbn}/identify", dependencies=Auth)
+def identify_isbn(isbn: str):
+    return {"result": library.isbn_lookup(isbn)}
+
+
+# ---- connecteurs, import / export --------------------------------------------------------
+@router.get("/api/sources", dependencies=Auth)
+def sources():
+    with db.session() as connection:
+        imports = [dict(r) for r in connection.execute("SELECT * FROM imports ORDER BY id DESC LIMIT 10")]
+        counts = {
+            "mangacollec_follows": connection.execute("SELECT COUNT(*) FROM follows").fetchone()[0],
+            "mangacollec_possessions": connection.execute("SELECT COUNT(*) FROM possessions").fetchone()[0],
+            "local_follows": connection.execute("SELECT COUNT(*) FROM local_follows WHERE following=1").fetchone()[0],
+            "local_possessions": connection.execute("SELECT COUNT(*) FROM local_possessions WHERE owned=1").fetchone()[0],
+            "local_series": connection.execute("SELECT COUNT(*) FROM series WHERE id LIKE 'local-%'").fetchone()[0],
+        }
+        enabled = library.mangacollec_enabled(connection)
+        last = db.get_meta(connection, "last_collection_sync")
+    return {"mangacollec": {"user": runtime.mangacollec_user(), "enabled": enabled, "last_sync": last},
+            "counts": counts, "imports": imports}
+
+
+class ToggleInput(BaseModel):
+    enabled: bool
+
+
+@router.put("/api/sources/mangacollec", dependencies=Auth)
+def toggle_mangacollec(values: ToggleInput):
+    library.set_mangacollec_enabled(values.enabled)
+    return {"status": "ok"}
+
+
+@router.post("/api/sources/mangacollec/adopt", dependencies=Auth)
+def adopt():
+    return library.adopt_mangacollec()
+
+
+@router.post("/api/import/csv", dependencies=Auth)
+async def import_csv(request: Request, create: bool = True, name: str = "CSV"):
+    text = (await request.body()).decode("utf-8-sig", errors="replace")
+    return _guard(library.import_rows, library.rows_from_csv(text), create, name[:80])
+
+
+@router.post("/api/import/xlsx", dependencies=Auth)
+async def import_xlsx(request: Request, create: bool = True, name: str = "Excel"):
+    body = await request.body()
+    try:
+        rows = library.rows_from_xlsx(body)
+    except Exception as error:  # noqa: BLE001 - fichier non Excel
+        raise HTTPException(status_code=422, detail="Fichier Excel illisible (.xlsx attendu).") from error
+    return _guard(library.import_rows, rows, create, name[:80])
+
+
+class IsbnListInput(BaseModel):
+    text: str = Field(min_length=10, max_length=200000)
+
+
+@router.post("/api/import/isbn", dependencies=Auth)
+def import_isbn(values: IsbnListInput):
+    return library.import_isbns(values.text)
+
+
+@router.get("/api/export/collection.csv", dependencies=Auth)
+def export_collection():
+    return Response(library.rows_to_csv(library.export_rows()), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="ma-collection-manga-{timeutil.today()}.csv"'})
+
+
+# ---- propagation assistée -----------------------------------------------------------------
+@router.get("/api/outbox", dependencies=Auth)
+def outbox():
+    return library.outbox_items()
+
+
+class OutboxDoneInput(BaseModel):
+    tool: Optional[str] = Field(default=None, max_length=40)
+
+
+@router.post("/api/outbox/{item_id}/done", dependencies=Auth)
+def outbox_done(item_id: int, values: OutboxDoneInput):
+    _guard(library.outbox_done, item_id, values.tool)
+    return {"status": "ok"}

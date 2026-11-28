@@ -106,6 +106,9 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | 29 | Suggestions selon les goûts des autres lecteurs | ✅ | Idées → « Les fans aiment aussi » (votes AniList), pondérées par vos notes |
 | 30 | Infos depuis un wiki | ✅ | Wikipédia FR (API officielle) |
 | 31 | À terme : Docker + appli mobile reliées, ou mobile local avec sauvegarde au choix (Drive…) | 🟡 | sauvegarde/restauration + sauvegarde nocturne ; appli : §7 |
+| 32 | Ne plus dépendre de MangaCollec : l'addon = interface centrale de tous mes sites (MangaCollec compris), ajout et suppression de séries | ✅ | base locale de référence, connecteurs, ＋ Ajouter une série, retirer/supprimer, adopter puis désactiver MangaCollec, import CSV/Excel/ISBN, export |
+| 33 | Ajouter une série d'un côté → proposer de mettre à jour les autres outils | ✅ (assisté) | ⇄ À reporter : un lien par outil et par changement, ✓ quand fait ; écriture automatique impossible sans API privées |
+| 34 | Être innovant, proposer | 🟡 | propositions §7 « Idées innovantes » |
 
 ## 7. Reste à faire (priorisé)
 
@@ -128,6 +131,27 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 - [ ] Catalogue indépendant : création manuelle de séries/tomes et import CSV/ISBN
       (Open Library / Google Books) pour les titres absents de MangaCollec.
 - [ ] Sauvegarde distante native (WebDAV/Nextcloud) depuis le serveur.
+
+### Connecteurs
+
+- [ ] **Nautiljon** et **Manga-news** en lecture (comme MangaCollec) : vérifier d'abord
+      que les pages de collection sont publiques, autorisées par leur `robots.txt`, et leur
+      structure ; sinon passer par leur export (import CSV existant).
+- [ ] Synchronisation bidirectionnelle réelle seulement via API officielle (aucune connue) ;
+      d'ici là : propagation assistée (⇄).
+- [ ] Détection des écarts entre sources (« sur MangaCollec mais pas ici », et inversement).
+
+### Idées innovantes (à arbitrer)
+
+- [ ] **Étagère virtuelle** : vue des tranches/couvertures dans l'ordre de rangement
+      (emplacement), avec trous visibles — « où ranger le prochain tome ».
+- [ ] **Mode convention** : scan en rafale, panier du jour, total et budget restant en direct.
+- [ ] **Objectifs** annuels : compléter N séries, budget annuel, défis (« 0 doublon »).
+- [ ] **Revente / doublons** : tomes en double ou marqués « à vendre », prix conseillé
+      d'après les annonces Vinted relevées, export prêt à publier.
+- [ ] **Assurance** : inventaire PDF (valeur, photos, ISBN) pour l'assureur.
+- [ ] **Alerte « dernier tome »** et **fin de série** (planning Nautiljon-like) dans Discord.
+- [ ] **Score de rareté** : popularité MangaCollec faible + arrêt de commercialisation.
 
 ### Prix
 
