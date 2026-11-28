@@ -11,7 +11,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, backup, config, db, enrich, main, sync  # noqa: E402
+from app import connectors, auth, backup, config, db, enrich, main, sync  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 
 H = {"X-Requested-With": "fetch"}
@@ -72,6 +72,8 @@ class EnrichTests(Base):
         self.assertLess(enrich.match_score("Saint Seiya", media(2, "Berserk")), 0.6)
 
     def test_series_info_fetch_cache_and_manual_fix(self):
+        connectors.set_enabled("anilist", True)  # consentement explicite
+        connectors.set_enabled("wikipedia", True)  # consentement explicite
         calls = []
 
         def opener(request, timeout):

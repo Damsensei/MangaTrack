@@ -18,14 +18,16 @@ const eur = (v) => (v == null || v === "" ? "—" : Number(v).toLocaleString("fr
 const dfr = (iso) => (iso ? new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("fr-FR") : "—");
 const monthFr = (ym) => new Date(ym + "-01T00:00:00").toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-const STATE_LABEL = { possede: "Possédé", manquant: "Manquant", a_paraitre: "À paraître", non_suivi: "Non suivi" };
+const STATE_LABEL = { possede: "Possédé", manquant: "Manquant", a_paraitre: "À paraître", date_inconnue: "Date inconnue", non_suivi: "Non suivi" };
 const TODO_LABEL = { a_acheter: "À acheter", commande: "Commandé", achete: "Acheté", abandonne: "Abandonné" };
 const CAT_LABEL = { auteur: "Mêmes auteurs", univers: "Même univers", liee: "Éditions liées", edition: "Autres éditions" };
 
 // ---------------------------------------------------------------- API
 async function api(path, options = {}) {
   const init = { ...options, headers: { "X-Requested-With": "fetch", ...(options.headers || {}) } };
-  if (init.body !== undefined && typeof init.body !== "string") {
+  // Objets simples en JSON ; fichiers binaires (ArrayBuffer, Blob) envoyés tels quels.
+  const binary = init.body instanceof ArrayBuffer || init.body instanceof Blob;
+  if (init.body !== undefined && typeof init.body !== "string" && !binary) {
     init.body = JSON.stringify(init.body);
     init.headers["Content-Type"] = "application/json";
   }
@@ -150,7 +152,7 @@ function volGrid(editionId, compact = true) {
   return `<div class="vol-grid${compact ? " compact" : ""}">${vols.map((v) =>
     `<button class="vol ${v.state}" data-vol="${v.id}" title="Tome ${v.number ?? "?"} — ${STATE_LABEL[v.state]} — ${dfr(v.release_date)}">${v.number ?? "?"}</button>`).join("")}</div>`;
 }
-const legend = () => `<div class="legend"><span class="vol possede">1</span> possédé <span class="vol manquant">2</span> manquant <span class="vol a_paraitre">3</span> à paraître</div>`;
+const legend = () => `<div class="legend"><span class="vol possede">1</span> possédé <span class="vol manquant">2</span> manquant <span class="vol a_paraitre">3</span> à paraître <span class="vol date_inconnue">4</span> date inconnue</div>`;
 
 // État de collection, du point de vue du collectionneur :
 // complète = série finie (terminée, arrêtée, inachevée) et tous les tomes parus possédés ;
@@ -379,7 +381,7 @@ function openEdition(id) {
     <div class="tiles">
       <div class="tile"><div class="label">Valeur neuf</div><div class="value">${eur(e.value_new)}</div><div class="sub">occasion ≈ ${eur(e.value_used)}</div></div>
       <div class="tile"><div class="label">Pour compléter</div><div class="value">${eur(e.missing_cost)}</div><div class="sub">${e.missing} tome(s)</div></div>
-      <div class="tile"><div class="label">Popularité</div><div class="value">${fmtN(e.popularity)}</div><div class="sub">collectionneurs MangaCollec</div></div>
+      ${e.id.startsWith("local-") ? "" : `<div class="tile"><div class="label">Popularité</div><div class="value">${fmtN(e.popularity)}</div><div class="sub">collectionneurs MangaCollec</div></div>`}
     </div>
     <form id="price-form" class="toolbar">
       <label>Prix unitaire (${esc(e.unit_price_source)})<input name="price" type="number" step="0.01" min="0" value="${e.unit_price}"></label>
@@ -396,7 +398,7 @@ function openEdition(id) {
     <div class="toolbar">
       <button class="btn ghost" data-open-series="${e.series_id}">← Série et univers</button>
       ${missing.length ? `<button class="btn primary" data-add-missing>＋ ${missing.length} manquant(s) à la liste</button>` : ""}
-      <a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>
+      ${e.id.startsWith("local-") ? "" : `<a class="btn" href="${mcLink("editions", e.id)}" target="_blank" rel="noopener">Voir sur MangaCollec ↗</a>`}
     </div>
     ${universeList(e.universe)}
     ${relatedSection(e)}`);
@@ -564,7 +566,7 @@ VIEWS.accueil = (root) => {
       <a class="tile tile-link" href="#collection"><div class="label">Séries complètes</div><div class="value">${fmtN(done)}<small> / ${fmtN(collCounts.total)}</small></div>
         <div class="progress"><span data-w="${collCounts.total ? Math.round((100 * done) / collCounts.total) : 0}"></span></div></a>
       <a class="tile tile-link" href="#manquants"><div class="label">À compléter</div><div class="value">${fmtN(t.missing)}<small> tomes</small></div><div class="sub">${eur(t.missing_cost)} au prix neuf</div></a>
-      <a class="tile tile-link ${budget.remaining < 0 ? "over" : ""}" href="#todo"><div class="label">Budget du mois</div><div class="value">${eur(budget.remaining)}</div>
+      <a class="tile tile-link ${budget.remaining < 0 ? "over" : ""}" href="#todo" data-home-budget><div class="label">Budget du mois</div><div class="value">${eur(budget.remaining)}</div>
         <div class="sub">${budget.budget ? `restant sur ${eur(budget.budget)}` : "à définir"}</div></a>
     </div>
     <div class="grid two">
@@ -1266,10 +1268,11 @@ function budgetState() {
   const todoVolume = (status) => new Set(S.todos.filter((t) => t.kind === "volume" && status.includes(t.status)).map((t) => t.ref_id));
   const handled = todoVolume(["commande", "achete"]); // déjà commandés ou achetés : hors prévision
   const followed = (v) => S.data.editionsById[v.edition_id]?.following === "suivie";
-  const spentIn = (m) => S.todos.filter((t) => t.status === "achete" && (t.purchased_at || "").startsWith(m)).reduce((a, t) => a + (t.price || 0), 0);
+  const cost = (t) => (t.price || 0) + (t.shipping || 0); // même règle que purchases.overview (serveur)
+  const spentIn = (m) => S.todos.filter((t) => t.status === "achete" && (t.purchased_at || "").startsWith(m)).reduce((a, t) => a + cost(t) - (t.refund || 0), 0);
   const releasesIn = (m) => S.data.volumes.filter((v) => (v.state === "a_paraitre" || v.state === "manquant") && followed(v)
     && (v.release_date || "").startsWith(m) && !handled.has(v.id));
-  const committed = S.todos.filter((t) => t.status === "commande").reduce((a, t) => a + (t.price || 0), 0);
+  const committed = S.todos.filter((t) => t.status === "commande").reduce((a, t) => a + cost(t), 0);
   const spent = spentIn(month);
   const monthReleases = releasesIn(month);
   const releasesCost = monthReleases.reduce((a, v) => a + v.price_new, 0);
@@ -1373,7 +1376,7 @@ VIEWS.todo = (root) => {
     <section class="card mt" id="gift-card"></section>
     <div class="section-head mt"><h2>Liste d'achats <span class="muted">· ${fmtN(open.length)} en cours · ${eur(open.reduce((a, t) => a + (t.price || 0), 0))}</span></h2>
       <div class="page-actions">${exportButtons("todo")}</div></div>
-    <p class="muted">Passer un élément à « Acheté » enregistre la date du jour (modifiable) : le prix saisi compte alors dans les dépenses du mois.</p>
+    <p class="muted">« Commander » engage le montant ; « Reçu » rend le tome possédé (une seule fois) et compte la dépense à la date d'achat. Un remboursement se saisit sur l'article reçu.</p>
     <div class="search-slot"></div>
     <form id="todo-form" class="toolbar">
       <input name="label" placeholder="Ajouter un élément libre (ex : coffret One Piece)" required maxlength="300">
@@ -1398,6 +1401,7 @@ VIEWS.todo = (root) => {
     columns: [
       { key: "label", label: "Libellé", primary: true, render: (t) => (t.kind === "volume" && S.data.volumesById[t.ref_id] ? `<a href="#" data-open-vol="${esc(t.ref_id)}">${esc(t.label)}</a>` : esc(t.label)) },
       { key: "status", label: "Statut", render: (t) => select(t, "status", TODO_LABEL), exportValue: (t) => TODO_LABEL[t.status] },
+      { key: "suivi", label: "Suivi", nosort: true, noexport: true, render: (t) => (typeof todoActions === "function" ? todoActions(t) : "") },
       { key: "priority", label: "Priorité", num: true, render: (t) => select(t, "priority", { 1: "Haute", 2: "Normale", 3: "Basse" }), exportValue: (t) => ({ 1: "Haute", 2: "Normale", 3: "Basse" }[t.priority]) },
       { key: "price", label: "Prix", money: true, num: true, render: (t) => `<input type="number" step="0.01" min="0" data-field="price" data-id="${t.id}" value="${t.price ?? ""}" aria-label="Prix">` },
       { key: "shop", label: "Boutique", render: (t) => `<input data-field="shop" data-id="${t.id}" value="${esc(t.shop || "")}" maxlength="100" aria-label="Boutique">` },
@@ -1460,7 +1464,7 @@ VIEWS.reglages = (root) => {
   root.innerHTML = `
     ${pageHead("Réglages", "Touchez une rubrique pour l'ouvrir.")}
     <div class="grid two">
-      <section class="card wide" id="sources-card"><h2>Sources et connecteurs</h2><p class="muted">Chargement…</p></section>
+      <section class="card wide" id="sources-card"><h2>Import, export et MangaCollec</h2><p class="muted">Chargement…</p></section>
       <section class="card"><h2>Compte et intégrations</h2>
         <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGACOLLEC_ADMIN_PASSWORD)" : ""}</p>
         ${account.source === "assistant" ? `<form id="password-form" class="form-grid">
@@ -1749,11 +1753,12 @@ $("#add-btn").addEventListener("click", openQuickAdd);
 const viewFromHash = () => { const h = location.hash.slice(1) || "accueil"; return h === "achats" ? S.buyTab : h; };
 window.addEventListener("hashchange", () => { S.view = viewFromHash(); S.selected.clear(); render(); window.scrollTo(0, 0); });
 
-(async () => {
+// Démarrage après le chargement de tous les scripts (v3.js, offline.js étendent ces fonctions).
+document.addEventListener("DOMContentLoaded", async () => {
   S.view = viewFromHash();
   render();
   try {
     await Promise.all([reload(), reloadTodos(), refreshStatus()]);
     render();
   } catch (error) { toast(error.message); }
-})();
+});

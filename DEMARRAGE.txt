@@ -1,0 +1,5 @@
+Ouvre la racine du projet existant dans VS Code. Copie CLAUDE.md et docs/MISSION-AUTONOME.md à la racine en préservant tout CLAUDE.md existant (fusion si nécessaire). Ce kit ne remplace aucun code applicatif. Dans Claude Code, en mode autorisant les modifications, colle :
+
+Lis CLAUDE.md et docs/MISSION-AUTONOME.md. Exécute la mission intégralement dès maintenant : bootstrap, installations, agents, audit, développement, tests, corrections et documentation. Ne t'arrête pas après le plan. Enchaîne les lots sans attendre mon accord sauf permissions, accès, dépenses ou opérations sensibles. Reprends automatiquement les tâches indépendantes en cas de blocage. Maintiens docs/PROGRESS.md pour permettre la reprise. Commence maintenant.
+
+Pour reprendre une session : Lis CLAUDE.md, docs/MISSION-AUTONOME.md et docs/PROGRESS.md. Reprends le premier lot incomplet et poursuis la mission.

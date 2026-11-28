@@ -71,6 +71,9 @@ class Client:
         self.requests = 0
 
     def page(self, path):
+        from . import connectors  # import tardif : connectors -> runtime -> db
+        if not connectors.is_enabled("mangacollec"):
+            raise SourceError("Connecteur MangaCollec désactivé.")
         wait = self.delay - (time.monotonic() - self._last)
         if wait > 0:
             time.sleep(wait)

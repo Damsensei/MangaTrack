@@ -1,0 +1,23 @@
+# Backlog (priorisé)
+
+Légende : P0 bloquant · P1 important · P2 confort. Chaque élément a un critère vérifiable.
+
+| Id | Prio | Élément | Critère d'acceptation | Motif du report |
+| --- | --- | --- | --- | --- |
+| B-01 | P1 | Mode magasin / convention : scan ISBN en rafale, panier du jour, total et impact budget en direct | scanner 5 ISBN fictifs → panier avec « déjà possédé / commandé », total, reste du budget ; testé en 390 px | le scanner et la simulation de panier (`/api/plan` `cart`) existent ; reste l'écran dédié |
+| B-02 | P1 | Actions groupées par plage (« posséder t. 3-12 ») depuis la fiche édition | une saisie « 3-12 » marque 10 tomes, un seul enregistrement dans ⇄ | `parse_numbers` prêt, interface à faire |
+| B-03 | P1 | Objectifs par série / édition / univers (compléter N séries, budget annuel) | objectif créé, progression affichée à l'accueil | après budget |
+| B-04 | P1 | Lecture des coffrets MangaCollec (contenu, prix) | coffrets possédés affichés avec leurs tomes | structure du store MangaCollec non vérifiée sur données réelles |
+| B-05 | P1 | Alertes internes et Discord « prix cible atteint » | relevé ≤ cible → une alerte dédoublonnée | dépend du connecteur boutiques activé |
+| B-06 | P2 | Liste des exemplaires « à vendre » + export prêt à publier ; prix conseillé | export CSV des copies `a_vendre` | statut déjà géré (`copies`) |
+| B-07 | P2 | Cache local facultatif des couvertures (aucune requête navigateur externe) | réglage activé → `img-src 'self'` possible | volumétrie / droits des images à évaluer |
+| B-08 | P2 | Inventaire assurance (PDF : valeur, ISBN, photos) | PDF généré hors ligne | photos non gérées |
+| B-09 | P2 | Photos d'exemplaire (stockage local) | upload borné, servi authentifié | stockage et sauvegarde à concevoir |
+| B-11 | P2 | Web Push | notification reçue sur mobile installé | nécessite HTTPS réel + clés VAPID |
+| B-12 | P2 | Sauvegarde WebDAV/Nextcloud native | sauvegarde nocturne déposée et rétention appliquée | secret à fournir par l'utilisateur |
+| B-13 | P2 | Étagère virtuelle par emplacement | vue triée par `location` avec trous | après emplacements multiples (`copies`) |
+| B-14 | P2 | Découper `app.js` (~1 780 lignes) | modules < 600 lignes, E2E verts | dette, sans impact utilisateur |
+| B-15 | P2 | Modifications hors ligne supplémentaires (exemplaires, commandes) | mises en file et rejouées | file limitée aux actions simples pour l'instant |
+| B-16 | P2 | Recommandations locales sans AniList (auteurs, genres, éditeurs de la collection) | idées affichées connecteurs coupés | algorithme existant dépend d'AniList pour « fans aiment aussi » |
+
+Réalisé dans ce lot : voir `CHANGELOG.md` 3.0.0 et `docs/PROGRESS.md`.

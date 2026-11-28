@@ -10,7 +10,7 @@ import logging
 import threading
 from datetime import datetime, timedelta
 
-from . import config, db, mangacollec, runtime, timeutil
+from . import config, connectors, db, mangacollec, runtime, timeutil
 
 log = logging.getLogger("mangacollec_addon.sync")
 
@@ -158,7 +158,7 @@ def run(mode="complet", client=None, notifier=None):
             initial = db.get_meta(connection, "initial_sync_done") != "1"
         username = runtime.mangacollec_user()
         with db.session() as connection:
-            if db.get_meta(connection, "mangacollec_disabled") == "1":
+            if db.get_meta(connection, "mangacollec_disabled") == "1" or not connectors.is_enabled("mangacollec", connection):
                 username = ""  # connecteur désactivé : la collection est 100 % locale
         if username:
             store = client.collection(username)

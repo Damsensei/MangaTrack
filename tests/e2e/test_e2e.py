@@ -1,0 +1,290 @@
+"""Parcours navigateur (Playwright Python) : installation neuve, sans compte externe, réseau
+externe bloqué, desktop 1280 px et mobile 390 px.
+
+Lancement : E2E=1 python -m unittest tests.e2e.test_e2e -v
+(prérequis : pip install -r requirements-dev.txt && python -m playwright install chromium)
+Captures : tests/e2e/screenshots/ (données fictives, non suivies par Git).
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SHOTS = Path(__file__).parent / "screenshots"
+PASSWORD = "motdepasse-e2e"
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:  # pragma: no cover - CI sans Playwright
+    sync_playwright = None
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@unittest.skipUnless(os.getenv("E2E") == "1" and sync_playwright, "E2E=1 et Playwright requis")
+class BrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.port = free_port()
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        env = {**os.environ, "DATA_DIR": cls.tmp.name, "SCHEDULER_ENABLED": "false", "COOKIE_SECURE": "false",
+               "ADMIN_USER": "admin", "ADMIN_PASSWORD": PASSWORD, "SESSION_SECRET": "e" * 40, "MANGACOLLEC_USER": "",
+               "DISCORD_WEBHOOK_URL": "", "BRAVE_API_KEY": "", "SMTP_HOST": "", "PYTHONDONTWRITEBYTECODE": "1"}
+        cls.server = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(cls.port)],
+                                      cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(cls.base + "/health", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.2)
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch()
+        SHOTS.mkdir(exist_ok=True)
+        cls.seed()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.terminate()
+        cls.server.wait(10)
+        cls.tmp.cleanup()
+
+    @classmethod
+    def seed(cls):
+        """Collection fictive créée par l'API : séries manuelles, achats, budget."""
+        context = cls.browser.new_context(base_url=cls.base)
+        api = context.request
+        headers = {"X-Requested-With": "fetch"}
+        assert api.post("/api/login", data={"username": "admin", "password": PASSWORD}, headers=headers).ok
+        made = {}
+        for title, released, total, owned, publisher in (("Lame d'Encre", 12, 14, "1-9", "Éditions Fictives"),
+                                                         ("Brume Céleste", 5, 5, "1-5", "Studio Démo"),
+                                                         ("Le Dernier Sabre", 20, 20, "1-17", "Éditions Fictives")):
+            made[title] = api.post("/api/local/series/create", headers=headers, data={
+                "title": title, "publisher": publisher, "released": released, "total": total, "owned": owned,
+                "status": "terminee" if released == total else "en_cours"}).json()
+        data = api.get("/api/data").json()
+        missing = [v for v in data["volumes"] if v["state"] == "manquant"]
+        for v in missing[:3]:
+            api.post("/api/todos", headers=headers, data={"kind": "volume", "ref_id": v["id"],
+                                                          "label": f"{v['series']} t.{v['number']}", "price": 7.5})
+        todos = api.get("/api/todos").json()
+        api.post(f"/api/todos/{todos[0]['id']}/order", headers=headers, data={"shipping": 2})
+        api.put("/api/settings", headers=headers, data={"monthly_budget": 40, "budget_strict": True})
+        cls.volume_id = missing[0]["id"]
+        cls.offline_volume = missing[1]["id"]
+        context.close()
+
+    def open(self, width, height):
+        context = self.browser.new_context(base_url=self.base, viewport={"width": width, "height": height})
+        page = context.new_page()
+        external, errors = [], []
+
+        def route(route_obj):
+            url = route_obj.request.url
+            if url.startswith(self.base):
+                return route_obj.continue_()
+            external.append(url)
+            return route_obj.abort()
+
+        page.route("**/*", route)
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto("/login")
+        page.fill("input[name=username]", "admin")
+        page.fill("input[name=password]", PASSWORD)
+        page.click("button[type=submit]")
+        page.wait_for_url("**/")
+        page.wait_for_selector("#view .tiles, #view .card", timeout=15000)
+        return context, page, external, errors
+
+    def assert_no_overflow(self, page, label):
+        width = page.evaluate("document.documentElement.scrollWidth")
+        inner = page.evaluate("window.innerWidth")
+        self.assertLessEqual(width, inner + 1, f"débordement horizontal : {label} ({width} > {inner})")
+
+    def tour(self, width, height, name):
+        context, page, external, errors = self.open(width, height)
+        try:
+            for view, selector in (("accueil", ".tiles"), ("collection", "#view .card, #view .shelf, #view table, #view .wall"),
+                                   ("manquants", "#view"), ("todo", "#budget .tiles"), ("suggestions", "#view"),
+                                   ("reglages", "#connectors-card .shop-list")):
+                page.goto(f"/#{view}")
+                if view == "reglages":  # rubriques en accordéon : ouvrir celle des connecteurs
+                    page.wait_for_selector("#connectors-card .shop-list", state="attached", timeout=15000)
+                    page.click("#connectors-card > h2")
+                page.wait_for_selector(selector, timeout=15000)
+                page.wait_for_timeout(300)
+                self.assert_no_overflow(page, f"{name}/{view}")
+                page.screenshot(path=str(SHOTS / f"{name}-{view}.png"), full_page=True)
+            # Fiche tome : exemplaires et corrections (v3)
+            page.goto("/#todo")
+            page.wait_for_selector("[data-todo-action]")
+            page.screenshot(path=str(SHOTS / f"{name}-commandes.png"), full_page=True)
+            page.evaluate(f"openVolume({json.dumps(self.volume_id)})")
+            page.wait_for_selector("#volume-v3 [data-copy-form]", state="attached", timeout=10000)
+            self.assert_no_overflow(page, f"{name}/fiche-tome")
+            page.screenshot(path=str(SHOTS / f"{name}-fiche-tome.png"))
+        finally:
+            context.close()
+        self.assertEqual(external, [], "aucune requête externe ne doit partir du navigateur")
+        self.assertEqual([e for e in errors if "favicon" not in e], [])
+
+    def test_desktop_tour(self):
+        self.tour(1280, 900, "desktop")
+
+    def test_mobile_tour(self):
+        self.tour(390, 844, "mobile")
+
+    def test_receive_order_in_browser(self):
+        context, page, _external, errors = self.open(1280, 900)
+        try:
+            page.goto("/#todo")
+            page.wait_for_selector("[data-todo-action=receive]")
+            page.click("[data-todo-action=receive]")
+            page.wait_for_selector("#toast:has-text('Reçu')")
+            data = page.evaluate("fetch('/api/budget/overview').then(r => r.json())")
+            self.assertEqual(data["committed"], 0)
+            self.assertGreater(data["paid"], 0)
+            # Deuxième réception impossible depuis l'interface : le bouton a disparu.
+            page.wait_for_timeout(500)
+            self.assertEqual(page.locator("[data-todo-action=receive]").count(), 0)
+        finally:
+            context.close()
+        self.assertEqual(errors, [])
+
+    def test_offline_pwa_queue_replay_and_purge(self):
+        context = self.browser.new_context(base_url=self.base, viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        try:
+            page.goto("/login")
+            page.fill("input[name=password]", PASSWORD)
+            page.click("button[type=submit]")
+            page.wait_for_selector("#view .tiles", timeout=15000)
+            page.evaluate("async () => { await navigator.serviceWorker.ready; }")
+            page.reload()  # cette fois servie via le service worker : la coquille est mise en cache
+            page.wait_for_selector("#view .tiles", timeout=15000)
+            page.wait_for_timeout(800)  # instantané IndexedDB écrit après le chargement
+            context.set_offline(True)
+            page.reload()
+            page.wait_for_selector("#offline-banner:has-text('Hors ligne')", timeout=15000)
+            page.wait_for_selector("#view .tiles", timeout=15000)
+            page.screenshot(path=str(SHOTS / "mobile-hors-ligne.png"), full_page=True)
+            result = page.evaluate(f"send('/api/volumes/{self.offline_volume}/owned', 'PUT', {{ owned: true }})")
+            self.assertTrue(result["queued"])
+            page.wait_for_selector("#offline-banner:has-text('1 modification')")
+            context.set_offline(False)
+            page.evaluate("offlineReplay()")
+            page.wait_for_selector("#toast:has-text('envoyée')", timeout=15000)
+            state = {v["id"]: v["state"] for v in context.request.get("/api/data").json()["volumes"]}
+            self.assertEqual(state[self.offline_volume], "possede")
+            # Déconnexion : bases locales, cache et service worker purgés.
+            page.evaluate("document.querySelector('[data-logout]') || (location.hash = 'reglages')")
+            page.wait_for_selector("[data-logout]", state="attached", timeout=10000)
+            page.evaluate("document.querySelector('[data-logout]').click()")
+            for _ in range(75):  # la navigation peut être relancée pendant la purge du service worker
+                if page.url.endswith("/login"):
+                    break
+                page.wait_for_timeout(200)
+            page.wait_for_selector("input[name=password]", timeout=15000)
+            left = page.evaluate("""async () => ({
+                dbs: (await indexedDB.databases()).map((d) => d.name).filter((n) => n.startsWith('manga-offline-')),
+                caches: await caches.keys(), user: localStorage.getItem('manga-offline-user') })""")
+            self.assertEqual(left, {"dbs": [], "caches": [], "user": None})
+        finally:
+            context.close()
+        self.assertEqual(errors, [])
+
+    def test_excel_import_preview_then_apply(self):
+        from openpyxl import Workbook
+        workbook = Workbook()
+        workbook.active.append(["Série", "Tome", "Possédé", "Éditeur"])
+        for number in (1, 2, 3):
+            workbook.active.append(["Import Excel Démo", number, "oui" if number < 3 else "non", "Éditions Fictives"])
+        path = Path(self.tmp.name) / "collection.xlsx"
+        workbook.save(path)
+        context, page, external, errors = self.open(1280, 900)
+        try:
+            page.goto("/#reglages")
+            page.wait_for_selector("#sources-card [data-import-file]", state="attached", timeout=15000)
+            page.click("#sources-card > h2")
+            page.set_input_files("#sources-card [data-import-file]", str(path))
+            page.wait_for_selector(".import-preview:has-text('Import Excel Démo')", timeout=15000)
+            page.screenshot(path=str(SHOTS / "desktop-import-apercu.png"))
+            titles = {e["series"] for e in page.evaluate("fetch('/api/data').then(r => r.json())")["editions"]}
+            self.assertNotIn("Import Excel Démo", titles)  # aperçu : rien d'écrit
+            page.click("[data-import-apply]")
+            page.wait_for_selector("#import-report:has-text('séries créées')", timeout=15000)
+            editions = {e["series"]: e for e in page.evaluate("fetch('/api/data').then(r => r.json())")["editions"]}
+            self.assertEqual(editions["Import Excel Démo"]["owned"], 2)
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+    def test_box_created_from_edition_dialog(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            data = page.evaluate("fetch('/api/data').then(r => r.json())")
+            edition = next(e for e in data["editions"] if e["series"] == "Lame d'Encre")
+            page.evaluate(f"openEdition({json.dumps(edition['id'])})")
+            page.wait_for_selector("#edition-v3 [data-box-form]", state="attached", timeout=10000)
+            page.click("#edition-v3 details summary:has-text('coffret')")
+            page.fill("[data-box-form] input[name=title]", "Coffret fin de série")
+            page.fill("[data-box-form] input[name=numbers]", "13-14")
+            page.check("[data-box-form] input[name=owned]")
+            page.click("[data-box-form] button[type=submit]")
+            page.wait_for_selector("#edition-v3 [data-box]:checked", timeout=10000)
+            self.assert_no_overflow(page, "mobile/fiche-edition")
+            page.screenshot(path=str(SHOTS / "mobile-fiche-edition.png"))
+            volumes = page.evaluate("fetch('/api/data').then(r => r.json())")["volumes"]
+            owned = sorted(v["number"] for v in volumes if v["edition_id"] == edition["id"] and v["state"] == "possede")
+            self.assertIn(13, owned)
+            self.assertIn(14, owned)
+            page.wait_for_selector("#edition-v3 [data-range-form]", state="attached", timeout=10000)
+            page.fill("[data-range-form] input[name=numbers]", "12")
+            page.click("[data-range-form] button[value='1']")
+            page.wait_for_selector("#toast:has-text('1 tome(s) ajouté(s)')", timeout=10000)
+            volumes = page.evaluate("fetch('/api/data').then(r => r.json())")["volumes"]
+            self.assertIn(12, [v["number"] for v in volumes if v["edition_id"] == edition["id"] and v["state"] == "possede"])
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+    def test_connector_toggle_in_settings(self):
+        context, page, _external, errors = self.open(1280, 900)
+        try:
+            page.goto("/#reglages")
+            page.wait_for_selector("[data-connector=anilist]", state="attached")
+            page.click("#connectors-card > h2")
+            self.assertFalse(page.is_checked("[data-connector=anilist]"))
+            page.check("[data-connector=anilist]")
+            page.wait_for_selector("#toast:has-text('Activé')")
+            listed = page.evaluate("fetch('/api/connectors').then(r => r.json())")
+            self.assertTrue(next(c for c in listed if c["id"] == "anilist")["enabled"])
+            page.uncheck("[data-connector=anilist]")
+            page.wait_for_timeout(500)
+        finally:
+            context.close()
+        self.assertEqual(errors, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

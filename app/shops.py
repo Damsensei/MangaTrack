@@ -152,7 +152,8 @@ def parse_vinted(page):
 
 
 def _fetch(url, browser_ua=False, opener=None):
-    """(statut, page, url finale) ; statut ∈ ok, bloque, http_XXX, injoignable."""
+    """(statut, page, url finale) ; statut ∈ ok, bloque, http_XXX, injoignable.
+    L'activation du connecteur « shops » est vérifiée par les routes appelantes (main.py)."""
     request = urllib.request.Request(url, headers={
         "User-Agent": BROWSER_UA if browser_ua else config.USER_AGENT,
         "Accept": "text/html,application/xhtml+xml", "Accept-Language": "fr-FR,fr;q=0.9"})

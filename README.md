@@ -47,6 +47,15 @@ Transverse :
 - **Première installation guidée** puis **connexion par mot de passe** (scrypt, cookie signé,
   limitation des essais), HTTPS par Caddy. Aucun secret à préparer.
 
+## Nouveautés 3.0 — application autonome
+
+Aucun compte externe requis, aucune requête externe sur une installation neuve : connecteurs
+activables un par un (Réglages → Connecteurs externes). Corrections manuelles verrouillées,
+exemplaires multiples et revente, coffrets, commandes → réception → remboursement, budget
+payé/engagé/estimé avec plan d'achat à stratégies, imports prévisualisés, consultation hors
+serveur (PWA). Détails : [CHANGELOG](CHANGELOG.md), [modèle de données](docs/DATA-MODEL.md),
+[connecteurs](docs/CONNECTORS.md), [plan de test](docs/TEST-PLAN.md), [sécurité](docs/SECURITY.md).
+
 ## Démarrage rapide
 
 ```sh
@@ -75,8 +84,17 @@ Le détail (certificat, Discord, e-mail, Ansible/Semaphore, sauvegarde) est dans
 
 ```sh
 python -m venv .venv && . .venv/bin/activate      # Windows : .venv\Scripts\activate
-pip install -r requirements.txt httpx
+pip install -r requirements-dev.txt
 python -m unittest discover -s tests -t . -v
+# tests navigateur (Chromium headless) :
+python -m playwright install chromium
+E2E=1 python -m unittest tests.e2e.test_e2e -v
+```
+
+Lancement local sans Docker (données dans `./data`, aucun connecteur actif) :
+
+```sh
+ADMIN_PASSWORD=motdepasse-local COOKIE_SECURE=false uvicorn app.main:app --port 8000
 ```
 
 Stack : Python 3.13, FastAPI, SQLite, openpyxl ; interface en JavaScript sans build ni

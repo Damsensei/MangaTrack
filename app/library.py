@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from . import catalog as catalog_module, config, db, timeutil
+from . import catalog as catalog_module, config, connectors, db, timeutil
 
 LOCAL = "local-"
 STATUSES = ("en_cours", "terminee", "arret")
@@ -58,12 +58,11 @@ def parse_numbers(text, limit=2000):
 
 # ---- connecteur MangaCollec ------------------------------------------------------------
 def mangacollec_enabled(connection):
-    return db.get_meta(connection, "mangacollec_disabled") != "1"
+    return db.get_meta(connection, "mangacollec_disabled") != "1" and connectors.is_enabled("mangacollec", connection)
 
 
 def set_mangacollec_enabled(enabled):
-    with db.session() as connection:
-        db.set_meta(connection, "mangacollec_disabled", "0" if enabled else "1")
+    connectors.set_enabled("mangacollec", enabled)
 
 
 def adopt_mangacollec():
@@ -75,9 +74,11 @@ def adopt_mangacollec():
             "INSERT OR IGNORE INTO local_follows SELECT edition_id, following, ? FROM follows", (now,)).rowcount
         owned = connection.execute(
             "INSERT OR IGNORE INTO local_possessions SELECT volume_id, 1, COALESCE(created_at, ?) FROM possessions", (now,)).rowcount
-        summary = f"{follows} éditions suivies et {owned} tomes copiés en local"
+        boxes = connection.execute(
+            "INSERT OR IGNORE INTO local_box_possessions SELECT box_id, 1, COALESCE(created_at, ?) FROM box_possessions", (now,)).rowcount
+        summary = f"{follows} éditions suivies, {owned} tomes et {boxes} coffrets copiés en local"
         log_import(connection, "adoption", "MangaCollec", summary)
-    return {"follows": follows, "owned": owned, "summary": summary}
+    return {"follows": follows, "owned": owned, "boxes": boxes, "summary": summary}
 
 
 def log_import(connection, kind, label, summary):
@@ -134,15 +135,68 @@ def create_series(title, publisher="", type_name="Manga", released=1, owned="", 
             # Les tomes « parus » sont datés du jour de la saisie (date réelle inconnue) ;
             # les annoncés n'ont pas de date tant qu'elle n'est pas renseignée.
             connection.execute(
-                "INSERT INTO volumes(id, edition_id, number, title, release_date, isbn, asin, image_url, nb_pages, not_sold, popularity, first_seen) "
-                "VALUES(?,?,?,NULL,?,?,NULL,?,NULL,0,0,?)",
+                "INSERT INTO volumes(id, edition_id, number, title, release_date, isbn, asin, image_url, nb_pages, not_sold, popularity, first_seen, date_precision) "
+                "VALUES(?,?,?,NULL,?,?,NULL,?,NULL,0,0,?,?)",
                 (volume_id, edition_id, number, today if number <= released else None, isbns.get(number),
-                 cover if number == 1 else None, now))
+                 cover if number == 1 else None, now, "paru" if number <= released else None))
             if number in owned_numbers:
                 connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,1,?)", (volume_id, now))
         connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (edition_id, now))
     record("creation", series_id, f"{total} tome(s)" + (f", possédés t. {_ranges(owned_numbers)}" if owned_numbers else ""))
     return {"series_id": series_id, "edition_id": edition_id, "volumes": total, "owned": len(owned_numbers)}
+
+
+def add_edition(series_id, title, publisher="", released=1, total=None, owned="", status="en_cours"):
+    """Nouvelle édition locale (perfect, collector, réédition…) d'une série existante,
+    qu'elle vienne d'une source externe ou de l'application."""
+    if status not in STATUSES:
+        raise ValueError("Statut inconnu.")
+    released = max(0, int(released or 0))
+    total = max(released, int(total or released))
+    owned_numbers = parse_numbers(owned)
+    if owned_numbers and max(owned_numbers) > total:
+        total = released = max(released, max(owned_numbers))
+    now, today = timeutil.now_iso(), timeutil.today()
+    edition_id = new_id()
+    with db.session() as connection:
+        if not connection.execute("SELECT 1 FROM series WHERE id=?", (series_id,)).fetchone():
+            raise ValueError("Série inconnue.")
+        connection.execute("INSERT INTO editions VALUES(?,?,?,?,NULL,?,?,?,0,0)",
+                           (edition_id, series_id, (title or "").strip() or None, _publisher_id(connection, publisher), total,
+                            total if status == "terminee" else None, 1 if status == "arret" else 0))
+        for number in range(1, total + 1):
+            volume_id = new_id()
+            connection.execute(
+                "INSERT INTO volumes(id, edition_id, number, title, release_date, isbn, asin, image_url, nb_pages, not_sold, popularity, first_seen, date_precision) "
+                "VALUES(?,?,?,NULL,?,NULL,NULL,NULL,NULL,0,0,?,?)",
+                (volume_id, edition_id, number, today if number <= released else None, now, "paru" if number <= released else None))
+            if number in owned_numbers:
+                connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,1,?)", (volume_id, now))
+        connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (edition_id, now))
+    record("ajout", series_id, f"nouvelle édition « {title} »")
+    return {"edition_id": edition_id, "volumes": total, "owned": len(owned_numbers)}
+
+
+def set_owned_range(edition_id, numbers, owned=True):
+    """« 3-12, 15 » : marque une plage de tomes d'une édition (une seule entrée à reporter)."""
+    wanted = parse_numbers(numbers)
+    if not wanted:
+        raise ValueError("Indiquer des numéros de tomes (ex. 3-12).")
+    now = timeutil.now_iso()
+    with db.session() as connection:
+        edition = connection.execute("SELECT series_id FROM editions WHERE id=?", (edition_id,)).fetchone()
+        if not edition:
+            raise ValueError("Édition inconnue.")
+        rows = connection.execute("SELECT id, number FROM volumes WHERE edition_id=?", (edition_id,)).fetchall()
+        found = [r for r in rows if r["number"] in wanted]
+        for row in found:
+            connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,?,?)", (row["id"], int(owned), now))
+        if owned and found:
+            connection.execute("INSERT OR IGNORE INTO local_follows VALUES(?,1,?)", (edition_id, now))
+    numbers_found = sorted(r["number"] for r in found)
+    if found:
+        record("possede" if owned else "plus_possede", edition["series_id"], f"t.{_ranges(numbers_found)}")
+    return {"changed": len(found), "missing_numbers": sorted(wanted - set(numbers_found))[:50]}
 
 
 def add_volume(edition_id, number=None, release_date=None, isbn=None, owned=False):
@@ -156,9 +210,10 @@ def add_volume(edition_id, number=None, release_date=None, isbn=None, owned=Fals
         number = int(number or last + 1)
         volume_id = new_id()
         connection.execute(
-            "INSERT INTO volumes(id, edition_id, number, title, release_date, isbn, asin, image_url, nb_pages, not_sold, popularity, first_seen) "
-            "VALUES(?,?,?,NULL,?,?,NULL,NULL,NULL,0,0,?)",
-            (volume_id, edition_id, number, release_date or timeutil.today(), isbn or None, timeutil.now_iso()))
+            "INSERT INTO volumes(id, edition_id, number, title, release_date, isbn, asin, image_url, nb_pages, not_sold, popularity, first_seen, date_precision) "
+            "VALUES(?,?,?,NULL,?,?,NULL,NULL,NULL,0,0,?,?)",
+            (volume_id, edition_id, number, release_date or timeutil.today(), isbn or None, timeutil.now_iso(),
+             None if release_date else "paru"))
         connection.execute("UPDATE editions SET volumes_count=MAX(COALESCE(volumes_count,0), ?) WHERE id=?", (number, edition_id))
         if owned:
             connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,1,?)", (volume_id, timeutil.now_iso()))
@@ -171,8 +226,9 @@ def update_volume(volume_id, release_date=None, isbn=None):
     if not is_local(volume_id):
         raise ValueError("Seuls les tomes créés dans l'addon se modifient à la main.")
     with db.session() as connection:
-        connection.execute("UPDATE volumes SET release_date=COALESCE(?, release_date), isbn=COALESCE(?, isbn) WHERE id=?",
-                           (release_date or None, isbn or None, volume_id))
+        connection.execute("UPDATE volumes SET release_date=COALESCE(?, release_date), isbn=COALESCE(?, isbn), "
+                           "date_precision=CASE WHEN ? IS NOT NULL THEN NULL ELSE date_precision END WHERE id=?",
+                           (release_date or None, isbn or None, release_date or None, volume_id))
 
 
 def delete_local_series(series_id):
@@ -263,6 +319,7 @@ def isbn_lookup(isbn, opener=None):
     headers = {"User-Agent": config.USER_AGENT, "Accept": "application/json"}
     open_url = opener or urllib.request.urlopen
     try:
+        connectors.guard("openlibrary")
         with open_url(urllib.request.Request(f"https://openlibrary.org/isbn/{digits}.json", headers=headers), timeout=15) as r:
             data = json.loads(r.read(1_000_000))
         title = data.get("title") or ""
@@ -270,9 +327,10 @@ def isbn_lookup(isbn, opener=None):
         return {"source": "Open Library", "isbn": digits, "title": title, "publisher": (data.get("publishers") or [""])[-1],
                 "number": int(number.group(1)) if number else None, "series_guess": guess_series(title),
                 "cover": f"https://covers.openlibrary.org/b/isbn/{digits}-M.jpg"}
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, connectors.ConnectorDisabled):
         pass
     try:
+        connectors.guard("googlebooks")
         url = "https://www.googleapis.com/books/v1/volumes?" + urllib.parse.urlencode({"q": f"isbn:{digits}"})
         with open_url(urllib.request.Request(url, headers=headers), timeout=15) as r:
             data = json.loads(r.read(1_000_000))
@@ -283,7 +341,7 @@ def isbn_lookup(isbn, opener=None):
             return {"source": "Google Books", "isbn": digits, "title": title, "publisher": info.get("publisher") or "",
                     "number": int(number.group(1)) if number else None, "series_guess": guess_series(title),
                     "cover": (info.get("imageLinks") or {}).get("thumbnail")}
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, connectors.ConnectorDisabled):
         pass
     return None
 
@@ -326,7 +384,7 @@ def rows_from_xlsx(content):
     return [["" if c is None else str(c) for c in row] for row in sheet.iter_rows(values_only=True)]
 
 
-def import_rows(rows, create_missing=True, label="import"):
+def import_rows(rows, create_missing=True, label="import", preview=False, allow_unown=False):
     """Lignes (1re = en-têtes) : série, tome, ISBN, possédé, éditeur. Rapproche par ISBN puis
     par série + tome ; sinon crée des séries locales (si create_missing)."""
     rows = [r for r in rows if any(str(c).strip() for c in r)]
@@ -341,15 +399,25 @@ def import_rows(rows, create_missing=True, label="import"):
         owned = catalog_module.normalize(rec.get("owned", "oui"))
         rec["owned"] = owned not in ("non", "no", "0", "false", "manquant", "a acheter", "souhait", "envie")
         records.append(rec)
-    return _apply_records(records, create_missing, label)
+    if len(records) > MAX_IMPORT_ROWS:
+        raise ValueError(f"Fichier trop long : {MAX_IMPORT_ROWS} lignes au maximum.")
+    return _apply_records(records, create_missing, label, preview, allow_unown)
 
 
-def import_isbns(text, label="liste d'ISBN"):
+MAX_IMPORT_ROWS = 50000
+
+
+def import_isbns(text, label="liste d'ISBN", preview=False):
     isbns = re.findall(r"97[89][\d-]{10,14}|\b\d{9}[\dXx]\b", text)
-    return _apply_records([{"isbn": i, "owned": True} for i in isbns], False, label)
+    return _apply_records([{"isbn": i, "owned": True} for i in isbns], False, label, preview)
 
 
-def _apply_records(records, create_missing, label):
+def _apply_records(records, create_missing, label, preview=False, allow_unown=False):
+    """Rapproche puis applique (ou, en aperçu, décrit sans rien écrire).
+
+    Idempotent : un tome déjà possédé n'est pas réécrit. Jamais d'écrasement silencieux :
+    une ligne « non possédé » sur un tome possédé est un conflit, appliqué seulement si
+    allow_unown est demandé explicitement."""
     with db.session() as connection:
         cat = catalog_module.Catalog(connection)
     by_isbn = {v["isbn"]: v for v in cat.volumes.values() if v["isbn"]}
@@ -362,6 +430,7 @@ def _apply_records(records, create_missing, label):
             if (title, v["number"]) not in by_key or v["edition_id"] in cat.collection_editions:
                 by_key[(title, v["number"])] = v
     matched, unmatched, to_create = 0, [], {}
+    added, already, conflicts = 0, 0, []
     now = timeutil.now_iso()
     with db.session() as connection:
         for rec in records:
@@ -372,6 +441,17 @@ def _apply_records(records, create_missing, label):
                 volume = by_key.get((catalog_module.normalize(rec["series"]), number))
             if volume:
                 matched += 1
+                owned_now = volume["id"] in cat.possessions
+                if rec["owned"] == owned_now:
+                    already += owned_now
+                    continue
+                if not rec["owned"] and not allow_unown:
+                    title = cat.series.get(cat.editions[volume["edition_id"]]["series_id"], {}).get("title", "?")
+                    conflicts.append(f"{title} t.{volume['number']} : possédé ici, « non possédé » dans le fichier")
+                    continue
+                added += bool(rec["owned"])
+                if preview:
+                    continue
                 connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,?,?)", (volume["id"], int(rec["owned"]), now))
                 if rec["owned"]:
                     connection.execute("INSERT OR IGNORE INTO local_follows VALUES(?,1,?)", (volume["edition_id"], now))
@@ -385,18 +465,25 @@ def _apply_records(records, create_missing, label):
                     group["isbns"][number] = isbn
             else:
                 unmatched.append(rec.get("isbn") or f'{rec.get("series", "?")} t.{rec.get("number", "?")}')
+    if preview:
+        return {"preview": True, "matched": matched, "added": added, "already": already,
+                "conflicts": conflicts[:100], "conflicts_count": len(conflicts),
+                "to_create": [{"title": g["title"], "volumes": g["max"], "owned": len(g["owned"])} for g in to_create.values()],
+                "unmatched": unmatched[:50], "unmatched_count": len(unmatched)}
     created = []
     for group in to_create.values():
         result = create_series(group["title"], group["publisher"], released=group["max"],
                                owned=",".join(map(str, sorted(group["owned"]))), isbns=group["isbns"])
         created.append(group["title"])
         matched += len(group["owned"])
-    summary = f"{matched} tomes rapprochés, {len(created)} séries créées, {len(unmatched)} non reconnus"
+    summary = (f"{matched} tomes rapprochés ({added} ajoutés, {already} déjà possédés), {len(created)} séries créées, "
+               f"{len(unmatched)} non reconnus" + (f", {len(conflicts)} conflits non appliqués" if conflicts else ""))
     with db.session() as connection:
         log_import(connection, "import", label, summary)
     if matched or created:
         record("import", None, f"{label} : {summary}")
-    return {"matched": matched, "created": created, "unmatched": unmatched[:50], "unmatched_count": len(unmatched), "summary": summary}
+    return {"matched": matched, "added": added, "already": already, "created": created, "conflicts": conflicts[:100],
+            "conflicts_count": len(conflicts), "unmatched": unmatched[:50], "unmatched_count": len(unmatched), "summary": summary}
 
 
 def export_rows():

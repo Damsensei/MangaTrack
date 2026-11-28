@@ -5,10 +5,12 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 
-from . import db, timeutil
+from . import db, overrides, timeutil
 
 # Éditeur pas encore lu (page série non synchronisée) : libellé explicite plutôt que « ? ».
 UNKNOWN_PUBLISHER = "Éditeur inconnu"
+# Date sentinelle interne d'un tome paru dont la date réelle est inconnue (jamais affichée).
+PAST = "0001-01-01"
 
 STATUS_LABELS = {
     "terminee": "Terminée",
@@ -56,8 +58,10 @@ class Catalog:
         self.publishers = {r["id"]: r["title"] for r in q("SELECT * FROM publishers")}
         self.jobs = {r["id"]: r["title"] for r in q("SELECT * FROM jobs")}
         self.authors = {r["id"]: author_label(r) for r in q("SELECT * FROM authors")}
-        self.series = {r["id"]: dict(r) for r in q("SELECT * FROM series")}
-        self.editions = {r["id"]: dict(r) for r in q("SELECT * FROM editions")}
+        # Corrections manuelles (verrouillées) appliquées par-dessus les sources.
+        fixes = overrides.load(connection)
+        self.series = {r["id"]: overrides.apply(dict(r), "series", fixes) for r in q("SELECT * FROM series")}
+        self.editions = {r["id"]: overrides.apply(dict(r), "edition", fixes) for r in q("SELECT * FROM editions")}
         # Connecteur MangaCollec : ignoré s'il est désactivé (la base locale fait alors seule foi).
         self.mangacollec_enabled = db.get_meta(connection, "mangacollec_disabled") != "1"
         self.follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM follows")} if self.mangacollec_enabled else {}
@@ -75,6 +79,13 @@ class Catalog:
                 self.possessions.setdefault(volume_id, stamp)
             else:
                 self.possessions.pop(volume_id, None)
+        # Coffrets possédés : source active, puis saisies locales prioritaires.
+        self.box_possessions = {r["box_id"]: r["created_at"] for r in q("SELECT * FROM box_possessions")} if self.mangacollec_enabled else {}
+        for r in q("SELECT * FROM local_box_possessions"):
+            if r["owned"]:
+                self.box_possessions.setdefault(r["box_id"], r["updated_at"])
+            else:
+                self.box_possessions.pop(r["box_id"], None)
         self.personal = {r["series_id"]: dict(r) for r in q("SELECT * FROM series_personal")}
         self.paid = {r["volume_id"]: r["paid_price"] for r in q("SELECT volume_id, paid_price FROM volume_notes WHERE paid_price IS NOT NULL")}
         self.loaned = {r["volume_id"]: r["borrower"] for r in q("SELECT volume_id, borrower FROM loans WHERE returned_at IS NULL")}
@@ -85,7 +96,10 @@ class Catalog:
         self.volumes_by_edition = defaultdict(list)
         self.volumes = {}
         for r in q("SELECT * FROM volumes ORDER BY number"):
-            row = dict(r)
+            row = overrides.apply(dict(r), "volume", fixes)
+            if row.get("date_precision") == "paru" and "release_date" not in row.get("corrected", ()):
+                # Paru, date réelle inconnue : compte comme paru, jamais comme « sortie du mois ».
+                row["release_date"] = PAST
             self.volumes[row["id"]] = row
             self.volumes_by_edition[row["edition_id"]].append(row)
         self.prices = defaultdict(dict)
@@ -292,6 +306,9 @@ class Catalog:
             state = "possede"
         elif volume["release_date"] and volume["release_date"] > self.today:
             state = "a_paraitre"
+        elif not volume["release_date"]:
+            # Annoncé sans date (ou date inconnue) : ni manquant, ni daté ; affiché à part.
+            state = "date_inconnue"
         elif self.follows.get(volume["edition_id"]):
             state = "manquant"
         else:
@@ -305,7 +322,8 @@ class Catalog:
             "type": edition_view["type"],
             "number": volume["number"],
             "title": volume["title"],
-            "release_date": volume["release_date"],
+            "release_date": None if volume["release_date"] == PAST else volume["release_date"],
+            "release_known": volume["release_date"] != PAST,
             "isbn": volume["isbn"],
             "asin": volume["asin"],
             "image": volume["image_url"],
@@ -464,7 +482,7 @@ def statistics(catalog, editions, volumes):
             "volumes": len(owned),
             "editions": len(followed),
             "series": len({e["series_id"] for e in editions.values() if e["owned"]}),
-            "boxes": catalog.connection.execute("SELECT COUNT(*) FROM box_possessions").fetchone()[0],
+            "boxes": len(catalog.box_possessions),
             "publishers": len(by_pub),
             "authors": len(by_author),
             "value_new": round(value_new, 2),

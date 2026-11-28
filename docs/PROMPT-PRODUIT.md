@@ -113,6 +113,7 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | 33 | Ajouter une série d'un côté → proposer de mettre à jour les autres outils | ✅ (assisté) | ⇄ À reporter : un lien par outil et par changement, ✓ quand fait ; écriture automatique impossible sans API privées |
 | 34 | Être innovant, proposer | 🟡 | propositions §7 « Idées innovantes » |
 | 35 | Interface trop compliquée : moderne, légère, simple, intuitive | ✅ | v2.2 : 4 onglets, hub Achats, ＋ Ajouter, mur de couvertures, accueil épuré, réglages en accordéon |
+| 36 | Mission v3 « application autonome » (`docs/MISSION-AUTONOME.md`) : aucun compte externe, connecteurs facultatifs, corrections verrouillées, exemplaires, commandes, budget/plan, PWA hors serveur | ✅ (branche, non déployée) | `docs/PROGRESS.md`, `CHANGELOG.md` 3.0.0 |
 
 ## 7. Reste à faire (priorisé)
 

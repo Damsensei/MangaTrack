@@ -94,3 +94,21 @@ ou inline.
 - 5 échecs de connexion en 15 minutes par IP → refus temporaire (429).
 - Exports Excel : les cellules commençant par `= + - @` sont neutralisées (injection de formules).
 - Aucun secret dans l'image, le dépôt ou les logs ; secrets montés en lecture seule.
+
+## v3 — application autonome
+
+Nouveaux modules :
+
+| Module | Rôle |
+| --- | --- |
+| `migrations.py` | schéma versionné (`meta.schema_version`), sauvegarde avant migration, SAVEPOINT par version |
+| `overrides.py` | corrections manuelles verrouillées (surcouche lue par `Catalog`) |
+| `connectors.py` | registre des connecteurs, activation, santé (`docs/CONNECTORS.md`) |
+| `purchases.py` | exemplaires, coffrets, commandes/réception/remboursement, budgets, plan d'achat |
+| `standalone.py` | routes v3 (`/api/catalog/*`, `/api/connectors`, `/api/copies`, `/api/boxes`, `/api/todos/{id}/order…`, `/api/budget/overview`, `/api/plan`) |
+| `static/v3.js` | écrans v3 (budget/plan, commandes, exemplaires, corrections, coffrets, connecteurs), étend `app.js` |
+| `static/offline.js`, `static/sw.js` | PWA : instantané IndexedDB, file hors ligne, service worker de la coquille |
+
+Ordre de priorité des données : **corrections et saisies locales > sources actives**. Une
+synchronisation réécrit ses tables (`follows`, `possessions`, catalogue) mais jamais
+`overrides`, `local_*`, `copies`, `todos`, `budgets`. Modèle détaillé : `docs/DATA-MODEL.md`.

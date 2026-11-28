@@ -407,6 +407,7 @@ dialog::backdrop { background: rgba(10,10,15,.55); }
 .vol.possede { background: var(--good); color: #fff; border-color: transparent; }
 .vol.manquant { border: 2px dashed var(--bad); color: var(--bad); background: transparent; }
 .vol.a_paraitre { border: 2px dotted var(--warn); color: var(--warn); background: transparent; }
+.vol.date_inconnue { border: 2px dashed var(--muted); color: var(--muted); background: transparent; }
 .shop-list { display: grid; gap: .4rem; }
 .shop-row { display: flex; gap: .5rem; align-items: center; justify-content: space-between; padding: .45rem .6rem; border: 1px solid var(--border); border-radius: 10px; }
 
@@ -526,3 +527,18 @@ details.filters { background: transparent; border: 0; margin-bottom: .4rem; }
 details.filters > summary { display: inline-block; padding: .3rem .1rem; color: var(--muted); font-size: .9rem; }
 details.filters[open] { background: var(--surface); border: 1px solid var(--border); }
 details.filters[open] > summary { padding: .55rem .9rem; color: var(--text); }
+
+/* v3 : actions de commande, connecteurs, listes simples */
+.todo-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.todo-actions .btn { min-height: 32px; white-space: nowrap; }
+.shop-row.connector { align-items: flex-start; gap: .75rem; }
+.switch { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; min-height: 40px; cursor: pointer; }
+.switch input { width: 20px; height: 20px; }
+ul.plain { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
+label.check { display: flex; align-items: center; gap: .5rem; }
+details > summary { cursor: pointer; min-height: 32px; display: list-item; }
+#volume-v3 .form-grid, #budgets-manage .form-grid { margin-top: .5rem; }
+.offline-banner { margin: .5rem 1rem 0; padding: .6rem .9rem; border-radius: 10px; font-size: .9rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.offline-banner.off { background: var(--accent-soft); color: var(--text); border-left: 4px solid var(--warn); }
+.offline-banner.pending { background: var(--accent-soft); color: var(--text); border: 1px dashed var(--muted); }
+.offline-banner.conflict { background: var(--accent-soft); color: var(--text); border: 2px solid var(--accent); }

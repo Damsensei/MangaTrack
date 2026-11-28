@@ -7,7 +7,7 @@ from unittest import mock
 
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
-from app import library, sync  # noqa: E402
+from app import connectors, library, sync  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 from tests.test_features import Base, H  # noqa: E402
 
@@ -54,6 +54,15 @@ class LocalLibraryTests(Base):
         self.client.put("/api/sources/mangacollec", headers=H, json={"enabled": False})
         self.assertEqual(self.client.get("/api/data").json()["stats"]["totals"]["volumes"], 0)
 
+    def test_csv_import_preview_writes_nothing(self):
+        before = self.client.get("/api/data").json()["stats"]["totals"]["volumes"]
+        csv_text = "Série;Tome;Possédé\nNaruto;2;non\nSaint Seiya - Les Chevaliers;2;oui\nNouvelle;1;oui\n"
+        r = self.client.post("/api/import/csv?preview=true", headers=H, content=csv_text.encode()).json()
+        self.assertTrue(r["preview"])
+        self.assertEqual((r["added"], r["conflicts_count"], [c["title"] for c in r["to_create"]]), (1, 1, ["Nouvelle"]))
+        self.assertEqual(self.client.get("/api/data").json()["stats"]["totals"]["volumes"], before)
+        self.assertNotIn("Nouvelle", self.series_states())
+
     def test_csv_import_matches_isbn_series_and_creates(self):
         isbn = fx.ONGOING_VOLS[1]["isbn"]
         csv_text = ("Série;Tome;ISBN;Possédé\n"
@@ -65,7 +74,12 @@ class LocalLibraryTests(Base):
         self.assertEqual(r["created"], ["Blue Lock"])
         self.assertEqual(r["unmatched_count"], 1)
         volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
-        self.assertEqual((volumes["v-o2"]["state"], volumes["v-n2"]["state"]), ("possede", "manquant"))
+        # « non » sur un tome possédé : conflit signalé, jamais appliqué sans demande explicite.
+        self.assertEqual((volumes["v-o2"]["state"], volumes["v-n2"]["state"]), ("possede", "possede"))
+        self.assertEqual(r["conflicts_count"], 1)
+        self.client.post("/api/import/csv?allow_unown=true", headers={**H, "Content-Type": "text/csv"}, content=b"Serie;Tome;Possede\nNaruto;2;non\n")
+        volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
+        self.assertEqual(volumes["v-n2"]["state"], "manquant")
         blue = self.series_states()["Blue Lock"]
         self.assertEqual((blue["owned"], blue["released"]), (2, 4))
         bad = self.client.post("/api/import/csv", headers={**H, "Content-Type": "text/csv"}, content=b"a;b\n1;2\n")
@@ -117,6 +131,8 @@ class LocalLibraryTests(Base):
         self.assertEqual(self.client.get("/api/outbox").json(), [])
 
     def test_isbn_identify_open_library(self):
+        connectors.set_enabled("openlibrary", True)  # consentement explicite
+        connectors.set_enabled("googlebooks", True)  # consentement explicite
         class Resp(io.BytesIO):
             def __enter__(self):
                 return self

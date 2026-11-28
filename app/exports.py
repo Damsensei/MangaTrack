@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import config
+from . import config, connectors
 
 HEADER_FILL = PatternFill("solid", fgColor="2B2D42")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
@@ -64,6 +64,8 @@ def mail_enabled():
 def send_mail(recipients, subject, body, filename, content, sender=None):
     if not mail_enabled():
         raise RuntimeError("SMTP non configuré (SMTP_HOST, SMTP_FROM).")
+    if not connectors.is_enabled("smtp"):
+        raise RuntimeError("Connecteur e-mail désactivé (Réglages → Sources et connecteurs).")
     message = EmailMessage()
     message["From"] = config.SMTP_FROM
     message["To"] = ", ".join(recipients)

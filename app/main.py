@@ -15,12 +15,13 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import auth, catalog, config, db, exports, features, ics_feed, notify, runtime, scheduler, shops, sync, timeutil
+from . import (auth, catalog, config, connectors, db, exports, features, ics_feed, notify, purchases, runtime, scheduler,
+               shops, standalone, sync, timeutil)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
 PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest"}
-PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js"}
+PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "offline.js"}
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
 
 
@@ -40,6 +41,7 @@ async def lifespan(_app):
 app = FastAPI(title="MangaCollec Addon", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(features.router)  # fonctions collectionneur v2 (app/features.py)
+app.include_router(standalone.router)  # v3 : corrections, connecteurs, exemplaires, commandes, budget
 
 
 @app.middleware("http")
@@ -175,6 +177,12 @@ def index(request: Request):
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/sw.js")
+def service_worker():
+    """Service worker à la racine (portée « / ») ; ne contient aucune donnée."""
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/assets/{filename}")
 def asset(filename: str, request: Request):
     if filename not in PUBLIC_ASSETS | PRIVATE_ASSETS:
@@ -276,6 +284,8 @@ class PriceCheckInput(BaseModel):
 @app.post("/api/prices/check", dependencies=[Auth])
 def check_prices(values: PriceCheckInput):
     """Relevé à la demande, limité à 15 tomes par appel pour rester poli avec les boutiques."""
+    if not connectors.is_enabled("shops"):
+        raise HTTPException(status_code=409, detail="Connecteur « Boutiques » désactivé (Réglages → Sources et connecteurs).")
     results = {}
     for volume_id in dict.fromkeys(values.volume_ids):
         with db.session() as connection:
@@ -328,6 +338,8 @@ def shop_search(values: ShopSearchInput):
     if not query and not isbn:
         raise HTTPException(status_code=422, detail="Saisir un titre, un tome ou un ISBN.")
     link_list = shops.links({"isbn": isbn, "query": query or isbn}, shop_list)
+    if not connectors.is_enabled("shops"):
+        link_list = [{**link, "preview": "", "auto": False} for link in link_list]  # liens seuls, aucun appel
     limit = (timeutil.now() - timedelta(hours=SHOP_CACHE_HOURS)).isoformat()
     cached, todo = {}, []
     with db.session() as connection:
@@ -400,6 +412,8 @@ def _engine_fallback(results, shop_list, isbn, query, number, limit, refresh):
             found = json.loads(row["payload"])
         else:
             all_cached = False
+            if not connectors.is_enabled("brave"):
+                return {"status": "desactive", "detail": "Connecteur Brave Search désactivé.", "query": " | ".join(queries)}
             try:
                 found = shops.brave_search(q, key)
             except RuntimeError as error:
@@ -548,11 +562,17 @@ def update_todo(todo_id: int, values: TodoPatch):
             row = connection.execute("SELECT status, purchased_at FROM todos WHERE id=?", (todo_id,)).fetchone()
             if row and row["status"] == "achete" and row["purchased_at"]:
                 changes.pop("purchased_at")  # déjà acheté : ne pas écraser la date
+        before = connection.execute("SELECT * FROM todos WHERE id=?", (todo_id,)).fetchone()
         columns = ", ".join(f"{key}=?" for key in changes)
         cursor = connection.execute(f"UPDATE todos SET {columns}, updated_at=? WHERE id=?",
                                     [*changes.values(), timeutil.now_iso(), todo_id])
         if not cursor.rowcount:
             raise HTTPException(status_code=404)
+        # « Acheté » = reçu : le tome devient possédé (une seule fois, sans double dépense).
+        if changes.get("status") == "achete" and before and before["status"] != "achete":
+            row = dict(connection.execute("SELECT * FROM todos WHERE id=?", (todo_id,)).fetchone())
+            row["status"] = before["status"]
+            purchases.mark_received(connection, row, row["purchased_at"] or timeutil.today())
     return {"status": "ok"}
 
 
@@ -604,6 +624,9 @@ class SettingsInput(BaseModel):
     special_keywords: Optional[list[str]] = Field(default=None, max_length=50)
     used_ratio: Optional[float] = Field(default=None, ge=0, le=2)
     monthly_budget: Optional[float] = Field(default=None, ge=0, le=100000)
+    shipping_per_order: Optional[float] = Field(default=None, ge=0, le=1000)
+    budget_strict: Optional[bool] = None
+    budget_carry_over: Optional[bool] = None
     notify_days_before: Optional[list[int]] = Field(default=None, max_length=10)
     notify_new_volumes: Optional[bool] = None
     notify_enabled: Optional[bool] = None

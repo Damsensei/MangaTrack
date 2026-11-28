@@ -1,0 +1,204 @@
+"""Migrations de schéma versionnées, transactionnelles, avec sauvegarde préalable.
+
+Le schéma de base (`db.SCHEMA`) reste en `CREATE TABLE IF NOT EXISTS` : il crée les tables
+historiques. Chaque évolution ultérieure est une fonction `_vN` numérotée, appliquée une
+seule fois dans l'ordre ; la version courante est dans `meta.schema_version`.
+
+Règles : idempotente (vérifier avant ALTER), jamais de suppression de données utilisateur,
+jamais renuméroter une migration publiée.
+"""
+import logging
+import sqlite3
+from pathlib import Path
+
+from . import timeutil
+
+log = logging.getLogger("mangacollec_addon.migrations")
+
+
+def _columns(connection, table):
+    return {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}  # noqa: S608 - nom interne
+
+
+def _add(connection, table, column, ddl):
+    if column not in _columns(connection, table):
+        connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")  # noqa: S608 - noms internes
+
+
+def _script(connection, sql):
+    """Comme executescript, sans le COMMIT implicite qui romprait la transaction de migration."""
+    lines = [line for line in sql.splitlines() if not line.strip().startswith("--")]
+    for statement in "\n".join(lines).split(";"):
+        if statement.strip():
+            connection.execute(statement)
+
+
+def _v1(connection):
+    """Colonnes de la liste d'achats ajoutées en v1.x (anciennement db.migrate)."""
+    _add(connection, "todos", "purchased_at", "TEXT")
+    _add(connection, "todos", "gift", "INTEGER NOT NULL DEFAULT 1")
+
+
+def _v2(connection):
+    """Socle v3 : corrections manuelles verrouillées, correspondances externes, coffrets,
+    exemplaires multiples, cycle de commande."""
+    _script(connection, """
+    -- Correction manuelle d'un champ d'une entité de source externe : prime sur la source,
+    -- jamais écrasée par une synchronisation, annulable.
+    CREATE TABLE IF NOT EXISTS overrides (
+        entity TEXT NOT NULL, entity_id TEXT NOT NULL, field TEXT NOT NULL, value TEXT,
+        updated_at TEXT NOT NULL, PRIMARY KEY (entity, entity_id, field)
+    );
+    -- Identifiant interne <-> identifiant chez une source (provenance, rapprochement).
+    CREATE TABLE IF NOT EXISTS external_ids (
+        entity TEXT NOT NULL, entity_id TEXT NOT NULL, source TEXT NOT NULL, external_id TEXT NOT NULL,
+        seen_at TEXT, PRIMARY KEY (entity, entity_id, source)
+    );
+    CREATE INDEX IF NOT EXISTS external_ids_lookup ON external_ids(source, external_id);
+    -- Coffrets : contenu (numéros de tomes), prix, ISBN ; source MangaCollec ou locale.
+    CREATE TABLE IF NOT EXISTS boxes (
+        id TEXT PRIMARY KEY, edition_id TEXT, title TEXT, numbers TEXT, isbn TEXT,
+        release_date TEXT, price REAL, image_url TEXT, source TEXT NOT NULL DEFAULT 'local'
+    );
+    -- Possession locale d'un coffret (1 possédé, 0 non possédé), prioritaire sur la source.
+    CREATE TABLE IF NOT EXISTS local_box_possessions (box_id TEXT PRIMARY KEY, owned INTEGER NOT NULL, updated_at TEXT);
+    -- Exemplaires physiques supplémentaires (doublons volontaires, exemplaire de lecture…).
+    -- Le premier exemplaire reste décrit par volume_notes (compatibilité).
+    CREATE TABLE IF NOT EXISTS copies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, volume_id TEXT NOT NULL, condition TEXT, location TEXT,
+        paid_price REAL, purchase_date TEXT, shop TEXT, special TEXT, note TEXT,
+        status TEXT NOT NULL DEFAULT 'possede', sold_price REAL, sold_at TEXT, created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS copies_volume ON copies(volume_id);
+    """)
+    # Cycle d'achat : commande -> réception (idempotente) -> remboursement éventuel.
+    for column, ddl in (("ordered_at", "TEXT"), ("received_at", "TEXT"), ("shipping", "REAL"),
+                        ("refund", "REAL"), ("condition", "TEXT"), ("order_ref", "TEXT"),
+                        ("target_price", "REAL")):
+        _add(connection, "todos", column, ddl)
+    # Les séries de source externe déjà connues : correspondance MangaCollec explicite.
+    now = timeutil.now_iso()
+    for table, entity in (("series", "series"), ("editions", "edition"), ("volumes", "volume")):
+        connection.execute(
+            f"""INSERT OR IGNORE INTO external_ids(entity, entity_id, source, external_id, seen_at)
+                SELECT '{entity}', id, 'mangacollec', id, ? FROM {table} WHERE id NOT LIKE 'local-%'""",  # noqa: S608
+            (now,))
+    connection.execute(
+        """INSERT OR IGNORE INTO external_ids(entity, entity_id, source, external_id, seen_at)
+           SELECT 'series', series_id, 'anilist', CAST(anilist_id AS TEXT), ? FROM series_info WHERE anilist_id IS NOT NULL""",
+        (now,))
+
+
+def _v3(connection):
+    """Connecteurs : état individuel (activation, santé) et budget multi-périodes."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS connectors (
+        id TEXT PRIMARY KEY, enabled INTEGER, config TEXT,  -- NULL = automatique (actif si configuré)
+
+        last_ok TEXT, last_error TEXT, last_error_at TEXT, updated_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS budgets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, amount REAL NOT NULL,
+        scope TEXT NOT NULL DEFAULT 'global', scope_id TEXT, label TEXT, carry_over INTEGER NOT NULL DEFAULT 0,
+        strict INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+    );
+    """)
+    # Installation existante : on conserve le comportement actuel (MangaCollec et
+    # enrichissement actifs). Installation neuve : tout reste désactivé par défaut.
+    existing = connection.execute(
+        "SELECT 1 FROM meta WHERE key IN ('mangacollec_user','last_collection_sync','initial_sync_done') LIMIT 1").fetchone()
+    if existing:
+        now = timeutil.now_iso()
+        mc_disabled = connection.execute("SELECT value FROM meta WHERE key='mangacollec_disabled'").fetchone()
+        enabled_mc = 0 if mc_disabled and mc_disabled[0] == "1" else 1
+        for connector_id, enabled in (("mangacollec", enabled_mc), ("anilist", 1), ("wikipedia", 1),
+                                      ("openlibrary", 1), ("googlebooks", 1), ("shops", 1), ("discord", 1), ("smtp", 1)):
+            connection.execute("INSERT OR IGNORE INTO connectors(id, enabled, updated_at) VALUES(?,?,?)",
+                               (connector_id, enabled, now))
+
+
+def _v4(connection):
+    """Précision de la date de sortie : 'paru' = déjà sorti, date réelle inconnue.
+
+    Jusqu'ici, une série saisie à la main datait ses tomes parus du jour de la saisie : ils
+    passaient pour des « sorties du mois » (plan, prévisionnel, alertes jour J). Les tomes
+    locaux datés exactement du jour de leur création sont requalifiés."""
+    _add(connection, "volumes", "date_precision", "TEXT")
+    connection.execute(
+        """UPDATE volumes SET date_precision='paru'
+           WHERE id LIKE 'local-%' AND date_precision IS NULL AND release_date IS NOT NULL
+             AND release_date = substr(first_seen, 1, 10)""")
+
+
+MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4)]
+LATEST = MIGRATIONS[-1][0]
+
+
+def current_version(connection):
+    row = connection.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def inventory(connection):
+    """Nombre de lignes par table : comparaison avant/après migration ou restauration."""
+    tables = [r[0] for r in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+    return {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables}  # noqa: S608
+
+
+def _has_user_data(connection):
+    for table in ("possessions", "local_possessions", "local_follows", "todos", "volume_notes", "series"):
+        try:
+            if connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():  # noqa: S608
+                return True
+        except sqlite3.OperationalError:
+            continue
+    return False
+
+
+def backup_before(connection, db_path, version):
+    """Copie cohérente de la base avant migration (rollback = restaurer ce fichier)."""
+    if not db_path or str(db_path) == ":memory:":
+        return None
+    directory = Path(db_path).parent / "backups"
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"pre-migration-v{version}-{timeutil.now().strftime('%Y%m%d-%H%M%S')}.db"
+    destination = sqlite3.connect(target)
+    connection.commit()
+    connection.backup(destination)
+    destination.close()
+    return target
+
+
+def apply(connection, db_path=None):
+    """Applique les migrations manquantes, chacune dans une transaction. Retourne le rapport."""
+    version = current_version(connection)
+    if version >= LATEST:
+        return {"from": version, "to": version, "applied": [], "backup": None}
+    backup = None
+    if version > 0 or _has_user_data(connection):
+        backup = backup_before(connection, db_path, version)
+        if backup:
+            log.info("Sauvegarde avant migration : %s", backup)
+    applied = []
+    connection.commit()
+    for number, function in MIGRATIONS:
+        if number <= version:
+            continue
+        try:
+            connection.execute("SAVEPOINT migration")
+            function(connection)
+            connection.execute(
+                "INSERT INTO meta(key, value) VALUES('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (str(number),))
+            connection.execute("RELEASE SAVEPOINT migration")
+            connection.commit()
+            applied.append(number)
+        except Exception:
+            connection.execute("ROLLBACK TO SAVEPOINT migration")
+            connection.execute("RELEASE SAVEPOINT migration")
+            connection.commit()
+            log.exception("Migration v%s en échec : base laissée en v%s", number, applied[-1] if applied else version)
+            raise
+    return {"from": version, "to": applied[-1] if applied else version, "applied": applied,
+            "backup": str(backup) if backup else None}

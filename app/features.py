@@ -333,7 +333,7 @@ def backup_personal():
 @router.post("/api/backup/restore", dependencies=Auth)
 async def backup_restore(request: Request):
     try:
-        data = json.loads(await request.body())
+        data = json.loads(await _body(request, 50))
         restored = backup.restore_personal(data)
     except (ValueError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
@@ -461,20 +461,31 @@ def adopt():
     return library.adopt_mangacollec()
 
 
+async def _body(request, limit_mb):
+    """Corps de requête borné (imports, restauration) : 413 au-delà."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit_mb * 1_000_000:
+        raise HTTPException(status_code=413, detail=f"Fichier trop volumineux ({limit_mb} Mo au maximum).")
+    body = await request.body()
+    if len(body) > limit_mb * 1_000_000:
+        raise HTTPException(status_code=413, detail=f"Fichier trop volumineux ({limit_mb} Mo au maximum).")
+    return body
+
+
 @router.post("/api/import/csv", dependencies=Auth)
-async def import_csv(request: Request, create: bool = True, name: str = "CSV"):
-    text = (await request.body()).decode("utf-8-sig", errors="replace")
-    return _guard(library.import_rows, library.rows_from_csv(text), create, name[:80])
+async def import_csv(request: Request, create: bool = True, name: str = "CSV", preview: bool = False, allow_unown: bool = False):
+    text = (await _body(request, 10)).decode("utf-8-sig", errors="replace")
+    return _guard(library.import_rows, library.rows_from_csv(text), create, name[:80], preview, allow_unown)
 
 
 @router.post("/api/import/xlsx", dependencies=Auth)
-async def import_xlsx(request: Request, create: bool = True, name: str = "Excel"):
-    body = await request.body()
+async def import_xlsx(request: Request, create: bool = True, name: str = "Excel", preview: bool = False, allow_unown: bool = False):
+    body = await _body(request, 20)
     try:
         rows = library.rows_from_xlsx(body)
     except Exception as error:  # noqa: BLE001 - fichier non Excel
         raise HTTPException(status_code=422, detail="Fichier Excel illisible (.xlsx attendu).") from error
-    return _guard(library.import_rows, rows, create, name[:80])
+    return _guard(library.import_rows, rows, create, name[:80], preview, allow_unown)
 
 
 class IsbnListInput(BaseModel):
@@ -482,8 +493,8 @@ class IsbnListInput(BaseModel):
 
 
 @router.post("/api/import/isbn", dependencies=Auth)
-def import_isbn(values: IsbnListInput):
-    return library.import_isbns(values.text)
+def import_isbn(values: IsbnListInput, preview: bool = False):
+    return library.import_isbns(values.text, preview=preview)
 
 
 @router.get("/api/export/collection.csv", dependencies=Auth)

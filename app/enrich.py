@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import catalog as catalog_module, config, db, timeutil
+from . import catalog as catalog_module, config, connectors, db, timeutil
 
 log = logging.getLogger("mangacollec_addon.enrich")
 ANILIST_URL = "https://graphql.anilist.co"
@@ -56,15 +56,28 @@ def _throttle():
         _last_call[0] = time.monotonic()
 
 
+def _connector(request):
+    return "wikipedia" if "wikipedia.org" in request.full_url else "anilist"
+
+
 def _http_json(request, opener=None):
+    connector = _connector(request)
+    try:
+        connectors.guard(connector)
+    except connectors.ConnectorDisabled as error:
+        raise EnrichError(str(error)) from error
     _throttle()
     try:
         with (opener or urllib.request.urlopen)(request, timeout=20) as response:
-            return json.loads(response.read(5_000_000))
+            data = json.loads(response.read(5_000_000))
     except urllib.error.HTTPError as error:
+        connectors.report(connector, False, f"HTTP {error.code}")
         raise EnrichError(f"HTTP {error.code}") from error
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+        connectors.report(connector, False, "service injoignable")
         raise EnrichError("service injoignable") from error
+    connectors.report(connector, True)
+    return data
 
 
 def anilist_fetch(search=None, anilist_id=None, opener=None):
@@ -233,7 +246,7 @@ def set_anilist(series_id, anilist_id):
 
 def enrich_collection(limit=None):
     """Enrichit les séries de la collection jamais (ou plus) enrichies ; utilisé en tâche de fond."""
-    if state["running"]:
+    if state["running"] or not connectors.is_enabled("anilist"):
         return False
     with db.session() as connection:
         known = {r["series_id"]: r["anilist_at"] for r in connection.execute("SELECT series_id, anilist_at FROM series_info")}

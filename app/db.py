@@ -4,7 +4,7 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 
-from . import config
+from . import config, migrations
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -110,6 +110,9 @@ DEFAULT_SETTINGS = {
                          "intégrale", "integrale", "luxe", "master", "full color", "couleur"],
     "used_ratio": 0.55,
     "monthly_budget": 60.0,
+    "shipping_per_order": 0.0,
+    "budget_strict": False,       # le plan d'achat ne dépasse jamais le budget du mois
+    "budget_carry_over": False,   # le non-dépensé du mois précédent s'ajoute  # frais de port ajoutés une fois au plan d'achat
     # Autres outils de suivi où reporter les changements faits dans l'addon.
     # {query} = titre de la série ; {mangacollec} = page MangaCollec de la série si connue.
     "tools": [
@@ -169,9 +172,15 @@ def session():
     global _connection
     with _lock:
         if _connection is None:
-            _connection = connect()
-            _connection.executescript(SCHEMA)
-            migrate(_connection)
+            connection = connect()
+            try:
+                connection.executescript(SCHEMA)
+                migrate(connection)
+                migrations.apply(connection, config.DB_PATH)
+            except Exception:
+                connection.close()  # pas de connexion à moitié migrée : nouvel essai au prochain accès
+                raise
+            _connection = connection
         try:
             yield _connection
             _connection.commit()
@@ -181,12 +190,7 @@ def session():
 
 
 def migrate(connection):
-    """Colonnes ajoutées après la première version (CREATE TABLE IF NOT EXISTS ne les crée pas)."""
-    columns = {row["name"] for row in connection.execute("PRAGMA table_info(todos)")}
-    if "purchased_at" not in columns:
-        connection.execute("ALTER TABLE todos ADD COLUMN purchased_at TEXT")
-    if "gift" not in columns:  # visible dans la liste cadeaux partagée
-        connection.execute("ALTER TABLE todos ADD COLUMN gift INTEGER NOT NULL DEFAULT 1")
+    """Conservé pour compatibilité : les évolutions de schéma sont dans app/migrations.py."""
     connection.commit()
 
 

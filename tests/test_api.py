@@ -9,7 +9,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, config, db, main, shops, sync, timeutil  # noqa: E402
+from app import connectors, auth, config, db, main, shops, sync, timeutil  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 
 H = {"X-Requested-With": "fetch"}
@@ -107,6 +107,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(editions["e-naruto"]["value_new"], 30)
 
     def test_shop_search_preview_cache_and_price(self):
+        connectors.set_enabled("shops", True)  # consentement explicite
         self.login()
         product = ('<script type="application/ld+json">{"@type":"Product","name":"Saint Seiya 2","image":"https://i/x.jpg",'
                    '"offers":{"@type":"Offer","price":"6.90","availability":"https://schema.org/InStock"}}</script>')

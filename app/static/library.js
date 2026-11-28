@@ -186,7 +186,7 @@ const Library = (() => {
     if (!s || !el.isConnected) return;
     const mc = s.mangacollec, c = s.counts;
     const tools = S.data.settings.tools || [];
-    el.innerHTML = `<h2>Sources et connecteurs</h2>
+    el.innerHTML = `<h2>Import, export et MangaCollec</h2>
       <p class="muted">L'addon est la référence de votre collection ; les sites sont des sources facultatives.
         Saisies locales : ${plural(c.local_follows, "édition suivie")}, ${plural(c.local_possessions, "tome possédé")}, ${plural(c.local_series, "série créée")}.</p>
       <div class="source-row"><div><strong>MangaCollec</strong> ${mc.enabled ? '<span class="badge good">actif</span>' : '<span class="badge">désactivé</span>'}
@@ -219,22 +219,44 @@ const Library = (() => {
       toast(`Adopté : ${r.summary}.`); await reload(); renderSourcesCard(el);
     }));
     const report = (r) => {
-      $("#import-report", el).innerHTML = `<p class="${r.unmatched_count ? "warn" : "good"}">${esc(r.summary)}${r.created.length ? ` · créées : ${esc(r.created.slice(0, 8).join(", "))}` : ""}</p>
-        ${r.unmatched.length ? `<p class="muted">Non reconnus : ${esc(r.unmatched.slice(0, 15).join(" · "))}</p>` : ""}`;
+      $("#import-report", el).innerHTML = `<p class="${r.unmatched_count || r.conflicts_count ? "warn" : "good"}">${esc(r.summary)}${r.created.length ? ` · créées : ${esc(r.created.slice(0, 8).join(", "))}` : ""}</p>
+        ${r.unmatched.length ? `<p class="muted">Non reconnus : ${esc(r.unmatched.slice(0, 15).join(" · "))}</p>` : ""}
+        ${r.conflicts?.length ? `<p class="muted">Conflits non appliqués : ${esc(r.conflicts.slice(0, 15).join(" · "))}</p>` : ""}`;
+    };
+    // Aperçu d'abord (aucune écriture), puis confirmation explicite.
+    const previewThen = (r, apply) => {
+      const box = $("#import-report", el);
+      box.innerHTML = `<div class="card import-preview"><h3>Aperçu de l'import — rien n'est encore enregistré</h3>
+        <ul class="plain">
+          <li><strong>${r.added}</strong> tome(s) deviendront possédés · ${r.already} déjà possédé(s)</li>
+          ${r.to_create?.length ? `<li><strong>${r.to_create.length}</strong> série(s) créée(s) : ${esc(r.to_create.slice(0, 8).map((c) => `${c.title} (${c.volumes} t., dont ${c.owned} possédé${c.owned > 1 ? "s" : ""})`).join(", "))}</li>` : ""}
+          ${r.unmatched_count ? `<li class="warn">${r.unmatched_count} ligne(s) non reconnue(s) : ${esc(r.unmatched.slice(0, 10).join(" · "))}</li>` : ""}
+          ${r.conflicts_count ? `<li class="warn">${r.conflicts_count} conflit(s) : ${esc(r.conflicts.slice(0, 10).join(" · "))}</li>` : ""}
+        </ul>
+        ${r.conflicts_count ? `<label class="check"><input type="checkbox" data-unown> Appliquer aussi les ${r.conflicts_count} « non possédé » (retire ces tomes de la collection)</label>` : ""}
+        <div class="toolbar"><button class="btn primary" type="button" data-import-apply>Importer</button><button class="btn ghost" type="button" data-import-cancel>Annuler</button></div></div>`;
+      $("[data-import-cancel]", box).addEventListener("click", () => { box.innerHTML = ""; });
+      $("[data-import-apply]", box).addEventListener("click", (e) => guarded(e.target, async () => {
+        report(await apply(Boolean($("[data-unown]", box)?.checked))); await reload(); refreshOutbox();
+      }));
     };
     $("[data-import-file]", el).addEventListener("change", (e) => guarded(null, async () => {
       const file = e.target.files[0];
       if (!file) return;
       const create = $("[data-import-create]", el).checked;
       const xlsx = file.name.toLowerCase().endsWith(".xlsx");
-      const r = await api(`/api/import/${xlsx ? "xlsx" : "csv"}?create=${create}&name=${encodeURIComponent(file.name)}`, {
-        method: "POST", body: xlsx ? await file.arrayBuffer() : await file.text(),
-        headers: { "Content-Type": xlsx ? "application/octet-stream" : "text/csv" } }).then((x) => x.json());
-      report(r); await reload(); refreshOutbox();
+      const body = xlsx ? await file.arrayBuffer() : await file.text();
+      const run = (extra) => api(`/api/import/${xlsx ? "xlsx" : "csv"}?create=${create}&name=${encodeURIComponent(file.name)}${extra}`, {
+        method: "POST", body, headers: { "Content-Type": xlsx ? "application/octet-stream" : "text/csv" } }).then((x) => x.json());
+      previewThen(await run("&preview=true"), (unown) => run(unown ? "&allow_unown=true" : ""));
+      e.target.value = "";
     }));
     $("[data-import-isbn]", el).addEventListener("submit", (e) => {
       e.preventDefault();
-      guarded(e.submitter, async () => { report(await send("/api/import/isbn", "POST", { text: new FormData(e.target).get("text") })); await reload(); refreshOutbox(); });
+      const text = new FormData(e.target).get("text");
+      guarded(e.submitter, async () => {
+        previewThen(await send("/api/import/isbn?preview=true", "POST", { text }), () => send("/api/import/isbn", "POST", { text }));
+      });
     });
     $("[data-export-csv]", el).addEventListener("click", (e) => guarded(e.target, async () => download(await api("/api/export/collection.csv"), "collection.csv")));
     $("[data-add-tool]", el).addEventListener("click", () => {

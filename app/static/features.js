@@ -241,7 +241,8 @@ const Features = (() => {
     }
     const v = r.volume;
     const verdict = { possede: ["good", "✓ Vous l'avez déjà !"], manquant: ["accent", "Il vous manque : à prendre !"],
-      a_paraitre: ["warn", "Pas encore sorti chez vous (à paraître)"], non_suivi: ["", "Série connue, édition non suivie"] }[v.state];
+      a_paraitre: ["warn", "Pas encore sorti chez vous (à paraître)"],
+      date_inconnue: ["warn", "Annoncé, date de sortie inconnue"], non_suivi: ["", "Série connue, édition non suivie"] }[v.state];
     out.innerHTML = `<div class="scan-card ${v.state}">${cover(v.image)}
       <div><span class="badge ${verdict[0]}">${verdict[1]}</span><br><strong>${esc(v.series)}</strong> t.${v.number ?? "?"}
         <span class="muted">${esc(v.edition)} · ${esc(v.publisher)} · ${eur(v.price_new)}</span>${v.loaned_to ? `<br>📕 prêté à ${esc(v.loaned_to)}` : ""}</div></div>

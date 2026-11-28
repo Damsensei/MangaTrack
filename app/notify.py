@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from datetime import date, timedelta
 
-from . import catalog as catalog_module, config, db, runtime, shops, timeutil
+from . import catalog as catalog_module, config, connectors, db, runtime, shops, timeutil
 
 log = logging.getLogger("mangacollec_addon.notify")
 COLOR = 0xE4572E
@@ -27,6 +27,8 @@ def post(payload, opener=None):
     webhook = runtime.discord_webhook()
     if not webhook:
         raise NotifyError("Webhook Discord non configuré (Réglages → Compte et intégrations).")
+    if not connectors.is_enabled("discord"):
+        raise NotifyError("Connecteur Discord désactivé (Réglages → Sources et connecteurs).")
     request = urllib.request.Request(
         webhook, data=json.dumps(payload).encode(), method="POST",
         headers={"Content-Type": "application/json", "User-Agent": config.USER_AGENT})

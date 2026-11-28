@@ -1,5 +1,34 @@
 # Journal des versions
 
+## 3.0.0 — 2026-11-28 (branche feature/standalone-v3, non déployée)
+
+Application autonome : la collection ne dépend plus d'aucun site.
+
+- **Migrations versionnées** (`app/migrations.py`, schéma v4) : sauvegarde automatique
+  `backups/pre-migration-vN-*.db`, une transaction par migration, retentative après échec.
+- **Corrections manuelles verrouillées** des séries, éditions et tomes MangaCollec (date,
+  ISBN, titre…) : prioritaires sur les synchronisations, annulables. Écriture directe pour les séries locales.
+- **Connecteurs** : registre avec capacités, activation individuelle, état de santé
+  (Réglages → Connecteurs externes). Installation neuve : aucun appel réseau externe.
+- **Exemplaires multiples** (doublons volontaires, revente), **coffrets** (contenu, possession → tomes possédés),
+  **nouvelle édition** d'une série existante.
+- **Commandes** : Commander (montant engagé, port, référence) → Reçu (tome possédé une seule
+  fois) → Remboursement ; Annuler ; **prix cible**. « Acheté » rend désormais le tome possédé.
+- **Budget** calculé par le serveur : payé / engagé / estimé, remboursements, revente, report,
+  budget strict, annuel, exceptionnel, par série, prévisionnel 12 mois avec prix estimés signalés.
+- **Plan d'achat** à 4 stratégies (équilibré, ne rien rater, compléter, économies),
+  justification par tome, éléments écartés, comparaison, simulation de panier.
+- **Imports prévisualisés** (aucune écriture avant confirmation) ; un « non possédé » ne retire
+  plus un tome possédé sans case explicite (**changement de comportement**) ; limites de taille.
+- **PWA hors serveur** : service worker (coquille), instantané IndexedDB par compte,
+  modifications en file rejouées au retour, conflits visibles, purge à la déconnexion.
+- Tome sans date : état « Date inconnue » (plus compté manquant) ; séries saisies à la main :
+  tomes « parus, date inconnue » (plus de fausses « sorties du mois » ni d'alertes jour J).
+- Correctifs : sauvegarde personnelle `personal-v2` incluant les séries créées localement
+  (la v1 les perdait à la restauration) ; adoption MangaCollec copiant aussi les coffrets ;
+  import Excel depuis l'interface (le fichier était envoyé vide).
+- Qualité : 103 tests (dont 7 navigateur Playwright, 1280 et 390 px, réseau externe bloqué), `pip-audit` sans alerte.
+
 ## 2.2.0 — 2026-11-28
 
 Interface simplifiée : moins d'écrans, l'essentiel d'abord.

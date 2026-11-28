@@ -14,9 +14,16 @@ from pathlib import Path
 from . import db, timeutil
 
 log = logging.getLogger("mangacollec_addon.backup")
-FORMAT = "mangacollec-addon/personal-v1"
+FORMAT = "mangacollec-addon/personal-v2"
+# v1 omettait les séries créées dans l'application : relu pour compatibilité.
+ACCEPTED = ("mangacollec-addon/personal-v1", FORMAT)
 PERSONAL_TABLES = ["todos", "series_personal", "volume_notes", "loans", "local_follows", "local_possessions",
-                   "edition_prices", "reading", "dismissed", "settings", "prices", "price_history", "series_info"]
+                   "edition_prices", "reading", "dismissed", "settings", "prices", "price_history", "series_info",
+                   "outbox", "imports", "overrides", "external_ids", "local_box_possessions", "copies",
+                   "connectors", "budgets"]
+# Catalogue créé dans l'application (identifiants local-…) : seule source de ces lignes,
+# donc indispensable à la restauration ; les lignes des sources externes ne sont pas touchées.
+LOCAL_CATALOG_TABLES = ["types", "publishers", "series", "editions", "volumes", "boxes"]
 KEEP = int(os.getenv("BACKUP_KEEP", "14"))
 
 
@@ -36,17 +43,36 @@ def personal_json():
         tables = {}
         for table in PERSONAL_TABLES:
             tables[table] = [dict(r) for r in connection.execute(f"SELECT * FROM {table}")]  # noqa: S608 - liste fixe
+        for table in LOCAL_CATALOG_TABLES:
+            tables["local_" + table] = [dict(r) for r in connection.execute(
+                f"SELECT * FROM {table} WHERE id LIKE 'local-%'")]  # noqa: S608 - liste fixe
     return {"format": FORMAT, "exported_at": timeutil.now_iso(), "tables": tables}
 
 
 def restore_personal(data):
     """Remplace les données personnelles par celles du fichier (le catalogue n'est pas touché)."""
-    if not isinstance(data, dict) or data.get("format") != FORMAT:
+    if not isinstance(data, dict) or data.get("format") not in ACCEPTED:
         raise ValueError("Fichier non reconnu (format attendu : sauvegarde personnelle MangaCollec Addon).")
     restored = {}
+    tables_data = data.get("tables")
+    if not isinstance(tables_data, dict):
+        raise ValueError("Fichier incomplet : aucune table.")
     with db.session() as connection:
+        for table in LOCAL_CATALOG_TABLES:
+            rows = tables_data.get("local_" + table)
+            if rows is None:
+                continue
+            columns = {r["name"] for r in connection.execute(f"PRAGMA table_info({table})")}  # noqa: S608
+            connection.execute(f"DELETE FROM {table} WHERE id LIKE 'local-%'")  # noqa: S608
+            for row in rows:
+                if not str(row.get("id", "")).startswith("local-"):
+                    continue  # jamais de ligne de source externe depuis une sauvegarde personnelle
+                keys = [k for k in row if k in columns]
+                connection.execute(f"INSERT OR REPLACE INTO {table}({','.join(keys)}) VALUES({','.join('?' * len(keys))})",  # noqa: S608
+                                   [row[k] for k in keys])
+            restored["local_" + table] = len(rows)
         for table in PERSONAL_TABLES:
-            rows = data.get("tables", {}).get(table)
+            rows = tables_data.get(table)
             if rows is None:
                 continue
             columns = {r["name"] for r in connection.execute(f"PRAGMA table_info({table})")}  # noqa: S608
