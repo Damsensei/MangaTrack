@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 2.0.0 — 2026-11-28
+
+Fonctions issues de l'analyse comparative (`docs/comparatif.md`).
+
+- **Infos de série** : note et popularité AniList, statut et nombre de tomes au Japon
+  (« N à venir » en France), genres et thèmes, résumé Wikipédia FR ; correspondance
+  AniList contrôlée et corrigeable.
+- **Les fans aiment aussi** : recommandations de la communauté AniList agrégées sur toute
+  la collection, pondérées par vos notes ; profil de lecteur.
+- **Ma note et mon avis** par série.
+- **Mon exemplaire** : prix payé, date, boutique, état, particularités (EO, collector,
+  dédicace…), emplacement, note ; **prêts** ; **historique des prix**.
+- **Mode local** : posséder / ne plus posséder, suivre une édition ou une série par son
+  lien MangaCollec, fonctionnement sans profil MangaCollec.
+- **Scanner ISBN** (caméra) : « Vous l'avez déjà ! », « Il vous manque », achat immédiat.
+- **Liste cadeaux** publique en lecture seule, partageable par lien.
+- **Sauvegardes** : base complète, données personnelles (JSON), restauration, sauvegarde
+  nocturne vers un dossier (NAS) avec rétention.
+- Boutiques Cultura et Decitre (liens).
+
 ## 1.3.0 — 2026-11-28
 
 - Structure de page commune : en-tête (titre, résumé, actions), recherche intégrée à la page,

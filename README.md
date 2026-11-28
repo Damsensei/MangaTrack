@@ -1,11 +1,14 @@
 # MangaCollec Addon
 
-Compagnon auto-hébergé pour [MangaCollec](https://www.mangacollec.com) : statistiques
-détaillées, valeur estimée de la collection, tomes manquants, planning des sorties,
-suggestions de séries, liste d'achats, exports Excel et alertes Discord.
+**Le gestionnaire de collection manga le plus complet, auto-hébergé et gratuit.**
+Tout ce que font les gestionnaires classiques (collection, manquants, planning, notes,
+prêts, scan) — plus ce qu'aucun ne propose : **univers complet** (databooks, hors-séries),
+**budget et plan d'achat**, **comparateur de prix**, **recommandations « les fans aiment
+aussi »**, **liste cadeaux** à partager, alertes Discord, exports Excel.
 
-L'application lit le **profil public** MangaCollec d'un utilisateur et ajoute ce que le
-site ne propose pas (ou seulement en version payante). Elle ne modifie rien sur MangaCollec.
+Il s'appuie sur le profil public [MangaCollec](https://www.mangacollec.com) **ou
+fonctionne en mode local** (sans compte) ; rien n'est modifié sur MangaCollec.
+Comparaison détaillée avec Nautiljon, BDGest', Himiko… : [docs/comparatif.md](docs/comparatif.md).
 
 > Projet personnel, **non affilié** à MangaCollec. Voir [Sources et limites](docs/sources-et-limites.md).
 
@@ -17,7 +20,8 @@ site ne propose pas (ou seulement en version payante). Elle ne modifie rien sur 
 | **Collection** | Éditions ou tomes en tableau triable, couvertures, progression, fiche détaillée par édition (grille des tomes, prix unitaire modifiable) |
 | **Manquants** | Tomes parus non possédés des éditions suivies, budget neuf/occasion, sélection multiple → liste d'achats ou relevé de prix |
 | **Sorties** | Planning des tomes à paraître regroupé par mois, envoi du planning sur Discord |
-| **Idées** | Séries des mêmes auteurs (ex. *Naruto* → *Boruto* via « auteur original »), même univers (ex. *Saint Seiya* → *The Lost Canvas*), éditions liées ; les rééditions sont dans une catégorie séparée, masquée par défaut |
+| **Fiche série** | Grilles de tomes par édition, univers (extras et dérivés), note AniList, statut et tomes au Japon (« N à venir en France »), résumé Wikipédia FR, ma note ★ et mon avis, « les fans aiment aussi » |
+| **Idées** | **Les fans aiment aussi** (recommandations de la communauté AniList, pondérées par vos notes, profil de lecteur) ; séries des mêmes auteurs (*Naruto* → *Boruto*) et du même univers ; rééditions à part |
 | **Prix** | Comparateur de boutiques par ISBN ou « série tome N », avec aperçu des résultats |
 | **Budget** | Budget mensuel, dépenses réelles, prévisionnel 6 mois, **plan d'achat automatique** (sorties du mois, risque d'épuisement, éditions presque complètes), liste d'achats |
 | **Réglages** | Synchronisation, alertes Discord, prix moyens, boutiques, classeur complet |
@@ -32,6 +36,10 @@ Transverse :
   filtre regex pour écarter les autres tomes.
 - **Alertes Discord** : rappel J-7 (précommande) et jour J pour les tomes des éditions suivies, annonce des nouveaux tomes, récapitulatif budget le 1er du mois.
 - **Pile à lire** (lu jusqu'au tome N) et **calendrier des sorties** (.ics) pour l'agenda du téléphone.
+- **Mon exemplaire** : prix payé, date, boutique, état, EO / collector / dédicace, emplacement ; **prêts**.
+- **Scanner ISBN** avec la caméra : « Vous l'avez déjà ! » en boutique.
+- **Liste cadeaux** publique (lecture seule) à envoyer à la famille.
+- **Mode local** sans compte MangaCollec, **sauvegardes** (export, restauration, sauvegarde nocturne vers un NAS).
 - **Interface mobile** (barre d'onglets, tableaux en cartes), installable comme application (manifeste web).
 - **Première installation guidée** puis **connexion par mot de passe** (scrypt, cookie signé,
   limitation des essais), HTTPS par Caddy. Aucun secret à préparer.

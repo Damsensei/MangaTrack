@@ -60,6 +60,28 @@ CREATE TABLE IF NOT EXISTS todos (
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS todos_ref ON todos(kind, ref_id) WHERE ref_id IS NOT NULL;
+-- Enrichissement (AniList, Wikipédia FR), mis en cache.
+CREATE TABLE IF NOT EXISTS series_info (
+    series_id TEXT PRIMARY KEY, anilist_id INTEGER, anilist_json TEXT, anilist_at TEXT, anilist_manual INTEGER DEFAULT 0,
+    wiki_json TEXT, wiki_at TEXT
+);
+-- Données personnelles (jamais écrasées par une synchronisation).
+CREATE TABLE IF NOT EXISTS series_personal (series_id TEXT PRIMARY KEY, rating INTEGER, note TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS volume_notes (
+    volume_id TEXT PRIMARY KEY, paid_price REAL, purchase_date TEXT, shop TEXT, condition TEXT,
+    special TEXT, location TEXT, note TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS loans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, volume_id TEXT NOT NULL, borrower TEXT NOT NULL,
+    lent_at TEXT NOT NULL, returned_at TEXT
+);
+-- Mode local : suivis et possessions propres à l'addon, appliqués par-dessus MangaCollec.
+CREATE TABLE IF NOT EXISTS local_follows (edition_id TEXT PRIMARY KEY, following INTEGER NOT NULL, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS local_possessions (volume_id TEXT PRIMARY KEY, owned INTEGER NOT NULL, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS price_history (
+    volume_id TEXT, shop TEXT, condition TEXT, price REAL, in_stock INTEGER, fetched_at TEXT
+);
+CREATE INDEX IF NOT EXISTS price_history_volume ON price_history(volume_id);
 CREATE TABLE IF NOT EXISTS reading (edition_id TEXT PRIMARY KEY, read_upto INTEGER NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS dismissed (kind TEXT, ref_id TEXT, PRIMARY KEY (kind, ref_id));
 CREATE TABLE IF NOT EXISTS notified (volume_id TEXT, kind TEXT, sent_at TEXT, PRIMARY KEY (volume_id, kind));
@@ -105,6 +127,10 @@ DEFAULT_SETTINGS = {
          "url": "https://www.vinted.fr/catalog?search_text={query}", "auto": False, "preview": "vinted", "browser_ua": False},
         {"id": "leboncoin", "name": "Leboncoin", "condition": "occasion",
          "url": "https://www.leboncoin.fr/recherche?text={query}", "auto": False, "preview": "", "browser_ua": False},
+        {"id": "cultura", "name": "Cultura", "condition": "neuf",
+         "url": "https://www.cultura.com/search/results?search_query={isbn}", "auto": False, "preview": "", "browser_ua": False},
+        {"id": "decitre", "name": "Decitre", "condition": "neuf",
+         "url": "https://www.decitre.fr/rechercher/result?q={isbn}", "auto": False, "preview": "", "browser_ua": False},
     ],
 }
 
@@ -145,6 +171,8 @@ def migrate(connection):
     columns = {row["name"] for row in connection.execute("PRAGMA table_info(todos)")}
     if "purchased_at" not in columns:
         connection.execute("ALTER TABLE todos ADD COLUMN purchased_at TEXT")
+    if "gift" not in columns:  # visible dans la liste cadeaux partagée
+        connection.execute("ALTER TABLE todos ADD COLUMN gift INTEGER NOT NULL DEFAULT 1")
     connection.commit()
 
 

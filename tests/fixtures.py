@@ -33,8 +33,10 @@ def edition(eid, sid, count, last=None, title=None, follow=1000, parent=None):
 
 
 def volume(vid, eid, number, release, isbn=None):
+    # ISBN factice unique par tome (dérivé de l'identifiant), pour les recherches par ISBN.
+    unique = sum((i + 1) * ord(c) for i, c in enumerate(vid)) % 10**10
     return {"id": vid, "title": None, "number": number, "content": None, "release_date": release,
-            "image_url": f"https://img.example/{vid}.jpg", "isbn": isbn or f"97800000{number:05d}",
+            "image_url": f"https://img.example/{vid}.jpg", "isbn": isbn or f"978{unique:010d}",
             "asin": None, "nb_pages": 192, "edition_id": eid, "not_sold": False, "possessions_count": 500}
 
 

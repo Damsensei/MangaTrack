@@ -60,6 +60,18 @@ class Catalog:
         self.editions = {r["id"]: dict(r) for r in q("SELECT * FROM editions")}
         self.follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM follows")}
         self.possessions = {r["volume_id"]: r["created_at"] for r in q("SELECT * FROM possessions")}
+        # Mode local : ce qui est saisi dans l'addon prime sur MangaCollec (ou le remplace).
+        self.local_follows = {r["edition_id"]: bool(r["following"]) for r in q("SELECT * FROM local_follows")}
+        self.local_possessions = {r["volume_id"]: (bool(r["owned"]), r["updated_at"]) for r in q("SELECT * FROM local_possessions")}
+        self.follows.update(self.local_follows)
+        for volume_id, (owned, stamp) in self.local_possessions.items():
+            if owned:
+                self.possessions.setdefault(volume_id, stamp)
+            else:
+                self.possessions.pop(volume_id, None)
+        self.personal = {r["series_id"]: dict(r) for r in q("SELECT * FROM series_personal")}
+        self.paid = {r["volume_id"]: r["paid_price"] for r in q("SELECT volume_id, paid_price FROM volume_notes WHERE paid_price IS NOT NULL")}
+        self.loaned = {r["volume_id"]: r["borrower"] for r in q("SELECT volume_id, borrower FROM loans WHERE returned_at IS NULL")}
         self.edition_prices = {r["edition_id"]: r["unit_price"] for r in q("SELECT * FROM edition_prices")}
         self.reading = {r["edition_id"]: r["read_upto"] for r in q("SELECT * FROM reading")}
         self.dismissed = {(r["kind"], r["ref_id"]) for r in q("SELECT * FROM dismissed")}
@@ -262,6 +274,8 @@ class Catalog:
             "read_upto": read_upto,
             "to_read": len(unread) if read_upto is not None else None,
             "to_read_value": round(sum(self.volume_price(v, edition)[0] for v in unread), 2) if read_upto is not None else None,
+            "rating": (self.personal.get(edition["series_id"]) or {}).get("rating"),
+            "local_follow": edition_id in self.local_follows,
         }
 
     def volume_view(self, volume, edition_view):
@@ -297,6 +311,9 @@ class Catalog:
             "popularity": volume["popularity"] or 0,
             "pages": volume["nb_pages"],
             "in_todo": ("volume", volume["id"]) in self.todo_refs,
+            "local": volume["id"] in self.local_possessions,
+            "paid": self.paid.get(volume["id"]),
+            "loaned_to": self.loaned.get(volume["id"]),
         }
 
     def collection(self):
@@ -463,6 +480,10 @@ def statistics(catalog, editions, volumes):
             "reading_tracked": sum(1 for e in editions.values() if e["read_upto"] is not None),
             "to_read": sum(e["to_read"] or 0 for e in editions.values()),
             "to_read_value": round(sum(e["to_read_value"] or 0 for e in editions.values()), 2),
+            "paid_total": round(sum(v["paid"] for v in owned if v["paid"] is not None), 2),
+            "paid_volumes": sum(1 for v in owned if v["paid"] is not None),
+            "loans": sum(1 for v in owned if v["loaned_to"]),
+            "local_changes": len(catalog.local_possessions) + len(catalog.local_follows),
         },
         "by_publisher": _top(by_pub, pub_value),
         "by_type": _top(by_type, type_value),

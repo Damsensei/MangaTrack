@@ -7,8 +7,10 @@
 
 ## 1. Rôle attendu
 
-Tu es à la fois **collectionneur de mangas exigeant** et **développeur/ergonome**. Tu
-juges chaque écran comme un fan qui veut, en quelques secondes :
+Tu es à la fois **collectionneur de mangas exigeant**, **développeur/ergonome** et
+**éditeur du produit** qui veut le rendre le plus complet, performant et simple possible
+pour le publier sur GitHub au plus grand nombre (voir `docs/comparatif.md`). Tu juges
+chaque écran comme un fan qui veut, en quelques secondes :
 
 1. savoir **ce qu'il a** et **ce qui lui manque** ;
 2. décider **quoi acheter, quand, où et pour combien**, sans dépasser son budget ;
@@ -96,24 +98,53 @@ Légende : ✅ fait · 🟡 partiel · ⬜ à faire
 | 21 | Clic sur une série : voir les autres séries de l'univers, possédé/manquant rapidement | ✅ | fiche série (grilles + univers) |
 | 22 | Filtres par listes en plus de la barre | ✅ | panneau Filtres |
 | 23 | Site moins brouillon, ergonomie revue, prompt évolutif | 🟡 | v1.3 + ce document ; voir §7 |
+| 24 | Analyser Nautiljon, BDGest', Himiko… et importer leurs fonctionnalités (hors collaboratif) | ✅ | `docs/comparatif.md`, v2.0 |
+| 25 | Ne plus dépendre de MangaCollec, tout garder en local | 🟡 | mode local (suivre/posséder dans l'addon, catalogue public) ; import complet hors MangaCollec : §7 |
+| 26 | Améliorer les recherches de prix | 🟡 | historique des prix, meilleur prix vu, Cultura/Decitre en liens ; suite : §7 |
+| 27 | Maximum d'infos sur la série | ✅ | AniList (note, statut et tomes au Japon, tags) + résumé Wikipédia FR |
+| 28 | Gérer les futurs achats, idées cadeaux pour les autres | ✅ | Budget, plan d'achat, **liste cadeaux partageable** |
+| 29 | Suggestions selon les goûts des autres lecteurs | ✅ | Idées → « Les fans aiment aussi » (votes AniList), pondérées par vos notes |
+| 30 | Infos depuis un wiki | ✅ | Wikipédia FR (API officielle) |
+| 31 | À terme : Docker + appli mobile reliées, ou mobile local avec sauvegarde au choix (Drive…) | 🟡 | sauvegarde/restauration + sauvegarde nocturne ; appli : §7 |
 
 ## 7. Reste à faire (priorisé)
 
 ### Priorité haute
+
 - [ ] **Déployer** sur le .162 (tâche Semaphore « Docker | Installer un projet ») et
-      valider en réel : synchro complète, éditeurs, Discord, calendrier sur téléphone.
+      valider en réel : synchro complète, éditeurs, Discord, calendrier, scanner sur téléphone.
 - [ ] Fiche série : bouton « Ajouter les extras manquants à la liste ».
-- [ ] Budget : saisir le prix réellement payé directement depuis la fiche d'un tome.
-- [ ] Liste d'envies avec prix cible + alerte Discord quand Vinted passe dessous.
+- [ ] Prix cible sur un élément de la liste + alerte Discord quand un relevé passe dessous
+      (relevés planifiés, polis, sur les sources autorisées).
+- [ ] Recommandations : rapprocher les titres AniList du catalogue MangaCollec complet
+      (aujourd'hui limité aux séries connues localement → « Chercher en France »).
+
+### Architecture cible (vision « local d'abord »)
+
+- [ ] **Appli mobile = PWA installable hors ligne** (même code front) : service worker,
+      base IndexedDB, synchronisation avec le serveur Docker quand il est joignable.
+- [ ] **Mode autonome sans serveur** : la PWA seule, sauvegarde/restauration vers un
+      fichier choisi par l'utilisateur (Drive, iCloud, Nextcloud via le partage du téléphone).
+- [ ] Catalogue indépendant : création manuelle de séries/tomes et import CSV/ISBN
+      (Open Library / Google Books) pour les titres absents de MangaCollec.
+- [ ] Sauvegarde distante native (WebDAV/Nextcloud) depuis le serveur.
+
+### Prix
+
+- [ ] Relevés planifiés des manquants prioritaires (plan d'achat) avec historique et tendance.
+- [ ] Sources supplémentaires autorisées à évaluer (API affiliées : Amazon PA-API, Rakuten).
 
 ### Priorité moyenne
-- [ ] Scanner ISBN (caméra du téléphone) : « l'ai-je déjà ? ».
-- [ ] Prêts (à qui, depuis quand).
+
 - [ ] Vue « étagère » (couvertures) en alternative au tableau.
 - [ ] Filtres mémorisés par page (préférences locales).
+- [ ] États de série manuels (en pause, en vente) comme Manga-news.
+- [ ] Réglages : sommaire et boutiques repliables (page trop longue).
 
 ### Dette technique
-- [ ] Découper `app/static/app.js` (≈ 1 500 lignes) en modules (core, tables, vues).
+
+- [ ] Découper `app/static/app.js` (≈ 1 650 lignes) en modules (core, tables, vues) ;
+      `features.js` et `app/features.py` amorcent ce découpage.
 - [ ] Tests front (au moins un test de fumée navigateur automatisé).
 - [ ] Mode sombre : vérifier tous les nouveaux composants.
 

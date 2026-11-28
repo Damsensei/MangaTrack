@@ -99,7 +99,14 @@ def collection_series(connection):
     return [row[0] for row in connection.execute(
         """SELECT DISTINCT e.series_id FROM editions e
            WHERE e.id IN (SELECT edition_id FROM follows)
-              OR e.id IN (SELECT v.edition_id FROM volumes v JOIN possessions p ON p.volume_id=v.id)""")]
+              OR e.id IN (SELECT edition_id FROM local_follows WHERE following=1)
+              OR e.id IN (SELECT v.edition_id FROM volumes v JOIN possessions p ON p.volume_id=v.id)
+              OR e.id IN (SELECT v.edition_id FROM volumes v JOIN local_possessions l ON l.volume_id=v.id WHERE l.owned=1)""")]
+
+
+def has_local_collection(connection):
+    return bool(connection.execute(
+        "SELECT 1 FROM local_follows WHERE following=1 UNION SELECT 1 FROM local_possessions WHERE owned=1 LIMIT 1").fetchone())
 
 
 def due_series(connection, force=False):
@@ -148,15 +155,21 @@ def run(mode="complet", client=None, notifier=None):
         with db.session() as connection:
             initial = db.get_meta(connection, "initial_sync_done") != "1"
         username = runtime.mangacollec_user()
-        if not username:
-            raise mangacollec.SourceError("Pseudo MangaCollec non configuré (assistant ou Réglages).")
-        store = client.collection(username)
-        collection = mangacollec.parse_collection(store, username)
-        with db.session() as connection:
-            new_volumes += store_catalog(connection, store)
-            store_collection(connection, collection)
-            db.set_meta(connection, "user", json.dumps(collection["user"], ensure_ascii=False))
-            db.set_meta(connection, "last_collection_sync", timeutil.now_iso())
+        if username:
+            store = client.collection(username)
+            collection = mangacollec.parse_collection(store, username)
+            with db.session() as connection:
+                new_volumes += store_catalog(connection, store)
+                store_collection(connection, collection)
+                db.set_meta(connection, "user", json.dumps(collection["user"], ensure_ascii=False))
+                db.set_meta(connection, "last_collection_sync", timeutil.now_iso())
+        else:
+            # Mode 100 % local : pas de profil MangaCollec, seules les pages série publiques
+            # des éditions suivies localement sont relues (tomes, dates, ISBN).
+            with db.session() as connection:
+                if not has_local_collection(connection):
+                    raise mangacollec.SourceError("Ni pseudo MangaCollec ni collection locale : rien à synchroniser.")
+                db.set_meta(connection, "last_collection_sync", timeutil.now_iso())
         state["done"] = 1
 
         if mode in ("complet", "force"):

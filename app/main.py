@@ -15,12 +15,12 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import auth, catalog, config, db, exports, ics_feed, notify, runtime, scheduler, shops, sync, timeutil
+from . import auth, catalog, config, db, exports, features, ics_feed, notify, runtime, scheduler, shops, sync, timeutil
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
 PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "icon.svg", "manifest.webmanifest"}
-PRIVATE_ASSETS = {"app.js", "charts.js"}
+PRIVATE_ASSETS = {"app.js", "charts.js", "features.js"}
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
 
 
@@ -39,6 +39,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="MangaCollec Addon", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.include_router(features.router)  # fonctions collectionneur v2 (app/features.py)
 
 
 @app.middleware("http")
@@ -286,8 +287,17 @@ def check_prices(values: PriceCheckInput):
                     "INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
                     (volume_id, item["shop"], item["condition"], item["price"], item["in_stock"],
                      item["url"], item["status"], item["fetched_at"]))
+                record_price(connection, volume_id, item["shop"], item["condition"], item["price"],
+                             item["in_stock"], item["fetched_at"])
             results[volume_id] = _prices(connection, volume_id)
     return results
+
+
+def record_price(connection, volume_id, shop, condition, price, in_stock, fetched_at):
+    """Historique des prix relevés (évolution, meilleur prix vu) ; ignore les relevés sans prix."""
+    if price:
+        connection.execute("INSERT INTO price_history VALUES(?,?,?,?,?,?)",
+                           (volume_id, shop, condition, price, in_stock, fetched_at))
 
 
 class ShopSearchInput(BaseModel):
@@ -343,6 +353,9 @@ def shop_search(values: ShopSearchInput):
                 connection.execute("INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
                                    (values.volume_id, link["id"], link["condition"], found["price"],
                                     found["in_stock"], found["url"], "ok", item["fetched_at"]))
+                if link["url"] in fresh:  # un résultat en cache n'est pas un nouveau relevé
+                    record_price(connection, values.volume_id, link["id"], link["condition"], found["price"],
+                                 found["in_stock"], item["fetched_at"])
         connection.execute("DELETE FROM shop_cache WHERE fetched_at < ?", (limit,))
     # Filtre regex sur les aperçus directs : une fiche trouvée par ISBN est exacte ; une
     # annonce d'occasion doit citer le bon tome. Les autres restent visibles, marquées.
@@ -487,6 +500,7 @@ class TodoPatch(BaseModel):
     shop: Optional[str] = Field(default=None, max_length=100)
     note: Optional[str] = Field(default=None, max_length=2000)
     purchased_at: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    gift: Optional[bool] = None  # visible dans la liste cadeaux partagée
 
 
 class TodoBulk(BaseModel):

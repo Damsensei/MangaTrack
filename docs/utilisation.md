@@ -133,6 +133,66 @@ des autres éditions) ; « Seulement les séries non commencées » masque les a
 Le score favorise les liens multiples puis la popularité. **Pas intéressé** écarte une
 idée (Réglages → « Réafficher les suggestions écartées » pour annuler).
 
+## Infos de série, note et avis
+
+Dans la fiche série, l'encadré d'infos montre : note de la communauté AniList (/100),
+nombre de lecteurs, statut **au Japon** et nombre de tomes japonais — d'où « France : 20
+parus → 8 à venir » —, années, genres et thèmes, résumé **Wikipédia FR** (sinon le résumé
+anglais d'AniList), et le carrousel **« Les fans de cette série aiment aussi »**.
+
+- **Ma note** (0-10) et **Mon avis** : affichés dans la Collection (★), ils pèsent sur
+  les recommandations (8-10 renforcent, 0 exclut la série des calculs).
+- « Sources et correction » : si la correspondance AniList est fausse ou incertaine,
+  coller le bon lien `https://anilist.co/manga/<id>` ; « Recherche automatique » annule.
+- Données mises en cache 30 jours ; enrichissement automatique chaque nuit (40 séries).
+
+## Idées : « Les fans aiment aussi »
+
+Onglet par défaut des Idées. Les recommandations votées par les lecteurs AniList pour
+chacune de vos séries sont additionnées : une série recommandée par les fans de
+plusieurs de vos séries passe en tête (« Les fans de Arslān, Berserk l'adorent »).
+Votre **profil de lecteur** (genres et thèmes dominants) s'affiche au-dessus.
+« Analyser ma collection » enrichit tout de suite (≈ 1 série par seconde).
+« Édité en France » = série retrouvée dans le catalogue MangaCollec connu localement
+(＋ À la liste) ; sinon « Chercher en France ».
+
+## Mon exemplaire et prêts
+
+Fiche d'un tome → **Mon exemplaire** : ✓ Je l'ai / Je ne l'ai plus (mode local), prix
+payé, date d'achat, boutique, état, particularités (EO, collector, dédicacé, ex-libris…),
+emplacement (étagère, carton), note. Le total « Payé réel » apparaît sur l'Accueil.
+**Prêt** : « Prêter à… » (un tome ou toute l'édition), « Rendu » ; liste des prêts en
+cours dans Réglages. **Historique des prix** relevés et meilleur prix vu.
+
+## Mode local (sans MangaCollec)
+
+Tout ce que vous cochez dans l'addon prime sur MangaCollec et survit aux synchronisations :
+« Je l'ai » sur un tome, « ＋ Suivre » sur une édition (fiche série), ou Réglages → Mode
+local → coller le lien MangaCollec d'une série. Sans pseudo MangaCollec, l'addon
+fonctionne en 100 % local : seules les pages publiques des séries suivies sont relues
+(nouveaux tomes, dates, ISBN).
+
+## Scanner un tome
+
+Prix → **📷 Scanner** (Chrome ou Edge sur Android ; ailleurs, saisir l'ISBN) : visez le
+code-barres. Verdict immédiat — « ✓ Vous l'avez déjà ! », « Il vous manque : à prendre ! »,
+« À paraître », « Inconnu » — avec « Je viens de l'acheter », « À la liste », « Fiche
+série » ou « Comparer les prix ». Idéal en boutique ou en convention pour éviter les doublons.
+
+## Liste cadeaux
+
+Budget → **🎁 Liste cadeaux à partager** → « Créer » : une page en lecture seule, sans
+connexion, à envoyer à la famille (« Partager » utilise le partage du téléphone). Elle
+contient les éléments « À acheter » cochés 🎁 dans la liste d'achats, avec couverture,
+prix indicatif, ISBN et liens boutiques. « Nouvelle adresse » révoque l'ancienne.
+
+## Sauvegardes
+
+Réglages → **Sauvegardes** : « Sauvegarde personnelle (.json) » (liste, notes,
+exemplaires, prêts, mode local, réglages, prix), « Base complète (.db) », et restauration
+d'une sauvegarde personnelle. Sauvegarde automatique chaque nuit dans le dossier
+`mangacollec_backup_dir` (NAS possible), 14 conservées.
+
 ## Prix (comparateur de boutiques)
 
 - Saisir un **ISBN**, un titre ou **« Série tome N »** : la saisie propose vos tomes

@@ -7,6 +7,8 @@ import secrets
 import time
 from collections import defaultdict, deque
 
+from fastapi import HTTPException, Request
+
 from . import config, db, timeutil
 
 COOKIE = "mca_session"
@@ -109,6 +111,14 @@ def read(token):
     if data.get("exp", 0) < time.time() or not found or data.get("u") != found[0]:
         return None
     return data["u"]
+
+
+def require_user(request: Request):
+    """Dépendance FastAPI : refuse (401) toute requête sans session valide."""
+    user = read(request.cookies.get(COOKIE))
+    if not user:
+        raise HTTPException(status_code=401, detail="Connexion requise.")
+    return user
 
 
 def throttled(client):

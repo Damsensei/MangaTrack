@@ -94,6 +94,28 @@ cochées « relevé de prix auto », 15 tomes maximum par lot, et lit uniquement
 produit standard (JSON-LD schema.org `Product`/`Offer`, microdonnées `itemprop="price"`).
 Vérifier qu'il s'agit du bon produit avant d'acheter.
 
+## AniList et Wikipédia (infos de série, recommandations)
+
+- **AniList** (API GraphQL publique, sans clé) : note moyenne, popularité, statut et tomes
+  au Japon, genres, thèmes (hors spoilers), résumé anglais, **recommandations votées par
+  la communauté**. Une requête toutes les 1,2 s au plus (limite publique ≈ 90/min), cache 30 jours.
+- **Correspondance** : AniList connaît surtout les titres japonais/anglais. L'addon essaie
+  le titre, le titre sans accents puis le nom de franchise, et calcule un score ; sous
+  0,75 il signale « incertaine », sous 0,6 la série n'alimente pas les recommandations.
+  Si le nom de franchise n'apparaît dans aucun titre AniList, le score est divisé par deux
+  (évite d'associer « Bleach - Official Bootleg » à un autre manga). Un extra (guide,
+  databook) est rattaché à l'œuvre mère, ce qui est voulu. Correction manuelle possible.
+  Mesuré sur la collection réelle : Arslān → Arslan Senki, Tsugai → Yomi no Tsugai,
+  Captain Tsubasa - Olive et Tom → Captain Tsubasa ; les anime comics et certains hors-séries
+  n'ont pas d'équivalent AniList.
+- **Wikipédia FR** (API MediaWiki + REST) : résumé de la page dont le titre contient le
+  nom de la franchise, sinon rien (pas de page approximative). Wikipédia limite vite le
+  débit (HTTP 429 constaté après quelques requêtes) : le résumé n'est demandé qu'à
+  l'ouverture d'une fiche, jamais en lot, et retenté plus tard en cas de refus.
+- « Recommandé par les fans de… » reflète les goûts de la communauté AniList (surtout
+  internationale), pas forcément la disponibilité en France : d'où « Édité en France »
+  (catalogue MangaCollec connu localement) ou « Chercher en France ».
+
 ## Suggestions
 
 Les idées viennent du catalogue MangaCollec déjà lu : auteurs (via les rôles « auteur »,

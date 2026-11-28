@@ -8,7 +8,7 @@ const S = {
   evo: { grain: "mois", metric: "tomes", hideBulk: false }, journalDays: 15, onlyNew: false,
   shopSearch: { input: "", volume_id: null, data: null, loading: false, pending: false },
   facets: {}, filtersOpen: window.matchMedia("(min-width: 861px)").matches,
-  missMode: "groupe", missSort: "peu", home: { rep: "publisher", rank: "top" }, suggCats: new Set(["auteur", "univers"]),
+  missMode: "groupe", missSort: "peu", home: { rep: "publisher", rank: "top" }, ideaTab: "communaute", suggCats: new Set(["auteur", "univers"]),
   withUpcoming: false, hideAdult: true, polling: null,
 };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -440,6 +440,7 @@ function openSeries(seriesId) {
       <div class="ed-head"><strong>${esc(title)}</strong>
         <span class="muted">${esc(e.publisher)} · ${esc(e.status_label)}${e.following !== "suivie" ? ` · ${esc(e.following)}` : ""}</span>
         ${collBadge(e.coll, e.missing)}<span class="spacer"></span>
+        ${e.following !== "suivie" ? `<button class="btn small" data-follow-ed="${e.id}" title="Suivre cette édition dans l'addon (sans MangaCollec)">＋ Suivre</button>` : ""}
         <button class="btn small ghost" data-edition="${e.id}">Fiche ›</button></div>
       ${volGrid(e.id)}</div>`;
   openDialog(`
@@ -453,6 +454,7 @@ function openSeries(seriesId) {
       <span><strong>${s.missing}</strong> manquant${s.missing > 1 ? "s" : ""}${s.missing ? ` · ${eur(s.missing_cost)}` : ""}</span>
       <span><strong>${s.upcoming}</strong> à paraître</span>
       <span>Valeur <strong>${eur(s.value_new)}</strong></span></div>
+    <div id="series-info" class="series-info"><p class="muted">Chargement des infos (AniList, Wikipédia)…</p></div>
     ${legend()}
     <h3>${plural(s.editions.length, "édition")}</h3>
     ${s.editions.map((e) => editionBlock(e)).join("")}
@@ -469,6 +471,11 @@ function openSeries(seriesId) {
   body.querySelectorAll("[data-edition]").forEach((b) => b.addEventListener("click", () => openEdition(b.dataset.edition)));
   $("[data-series-missing]", body)?.addEventListener("click", (e) => guarded(e.target, () =>
     addVolumesToTodo(S.data.volumes.filter((v) => v.state === "manquant" && s.editions.some((x) => x.id === v.edition_id)).map((v) => v.id))));
+  body.querySelectorAll("[data-follow-ed]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
+    await send(`/api/editions/${b.dataset.followEd}/follow`, "PUT", { following: true });
+    await reload(); openSeries(seriesId); toast("Édition suivie (mode local).");
+  })));
+  Features.loadSeriesInfo(seriesId, $("#series-info"));
 }
 
 const volumeLabel = (v) => `${v.series}${v.edition !== "Édition simple" ? ` (${v.edition})` : ""} — tome ${v.number ?? "?"}`;
@@ -506,7 +513,9 @@ async function openVolume(id) {
       ${v.state !== "possede" ? `<button class="btn primary" data-todo>＋ À la liste</button>` : ""}
       <button class="btn ghost" data-back>← Édition</button>
     </div>
-    <p class="muted">Relevé automatique uniquement sur les boutiques cochées « auto » dans Réglages ; les sites protégés par un anti-robot restent accessibles par les liens.</p>`);
+    <p class="muted">Relevé automatique uniquement sur les boutiques cochées « auto » dans Réglages ; les sites protégés par un anti-robot restent accessibles par les liens.</p>
+    <div id="volume-personal"></div>`);
+  Features.loadVolumePersonal(id, v, $("#volume-personal"));
   $("[data-check]").addEventListener("click", (e) => guarded(e.target, async () => {
     const result = await send("/api/prices/check", "POST", { volume_ids: [id] });
     $("#price-list").innerHTML = prices(result[id] || []);
@@ -546,7 +555,10 @@ VIEWS.accueil = (root) => {
       <div class="tile"><div class="label">Éditeurs · auteurs</div><div class="value">${fmtN(t.publishers)} · ${fmtN(t.authors)}</div><div class="sub">depuis ${dfr(t.first_acquisition)}</div></div>
       <div class="tile"><div class="label">Pile à lire</div><div class="value">${t.reading_tracked ? fmtN(t.to_read) : "—"}</div>
         <div class="sub">${t.reading_tracked ? `${eur(t.to_read_value)} · ${fmtN(t.reading_tracked)} édition(s) suivie(s) en lecture` : "à renseigner dans la fiche d'une édition"}</div></div>
-      <div class="tile"><div class="label">Prix relevés</div><div class="value">${fmtN(t.priced_volumes)}</div><div class="sub">tomes valorisés au prix boutique</div></div>
+      <div class="tile"><div class="label">Payé réel</div><div class="value">${t.paid_volumes ? eur(t.paid_total) : "—"}</div>
+        <div class="sub">${t.paid_volumes ? `${fmtN(t.paid_volumes)} tome(s) renseigné(s) · ${fmtN(t.priced_volumes)} prix boutique` : "à saisir dans « Mon exemplaire »"}</div></div>
+      <div class="tile"><div class="label">Prêts en cours</div><div class="value">${fmtN(t.loans)}</div>
+        <div class="sub">${t.loans ? "voir dans Réglages → Prêts" : "aucun tome prêté"}</div></div>
     </div>
     <div class="grid two">
       <section class="card wide" id="evolution"></section>
@@ -771,7 +783,7 @@ function seriesRows(editions) {
     let coll = g.editions.some((e) => e.coll === "incomplete") ? "incomplete"
       : g.editions.every((e) => e.coll === "complete") ? "complete" : "a_jour";
     if (coll === "complete" && !extrasMissing.length) coll = "integrale";
-    return { ...g, coll, universe, extras_missing: extrasMissing.length };
+    return { ...g, coll, universe, extras_missing: extrasMissing.length, rating: g.editions[0].rating };
   });
 }
 
@@ -793,7 +805,9 @@ const seriesColumns = [
   { key: "cover", label: "", cover: true, nosort: true, noexport: true, render: (s) => cover(s.cover) },
   { key: "series", label: "Série", primary: true, render: (s) =>
       `${esc(s.series)}${s.count > 1 ? ` <span class="badge">${s.count} éditions</span>` : ""}${
-        s.extra_rows?.length ? ` <span class="badge gold">+${plural(s.extra_rows.length, "extra")}</span>` : ""}` },
+        s.extra_rows?.length ? ` <span class="badge gold">+${plural(s.extra_rows.length, "extra")}</span>` : ""}${
+        s.rating != null ? ` <span class="badge" title="Ma note">★ ${s.rating}/10</span>` : ""}` },
+  { key: "rating", label: "Ma note", num: true, noshow: true },
   { key: "coll", label: "Collection", value: (s) => collSort(s) + s.extras_missing, render: (s) => collBadge(s.coll, s.missing, s.extras_missing),
     exportValue: (s) => COLL[s.coll].label.slice(2) + (s.coll === "complete" && s.extras_missing ? ` (${plural(s.extras_missing, "extra")} à trouver)` : "") },
   { key: "publisher", label: "Éditeur" },
@@ -1013,13 +1027,17 @@ VIEWS.sorties = (root) => {
   }));
 };
 
+const IDEA_TABS = [["communaute", "Les fans aiment aussi"], ["auteurs", "Mêmes auteurs & univers"]];
+
 VIEWS.suggestions = (root) => {
+  if (S.ideaTab === "communaute") { Features.renderCommunity(root); return; }
   const all = S.data.suggestions.filter((s) => S.suggCats.has(s.category) && !(S.hideAdult && s.adult) && !(S.onlyNew && s.in_collection));
   const rows = filtered(all);
   const counts = {};
   S.data.suggestions.forEach((s) => (counts[s.category] = (counts[s.category] || 0) + 1));
   root.innerHTML = `
     ${pageHead("Idées", "Séries des mêmes auteurs (y compris « auteur original ») et du même univers. Les rééditions sont dans « Autres éditions ».", exportButtons("suggestions"))}
+    <div class="view-controls">${segmented("ideatab", IDEA_TABS, S.ideaTab)}</div>
     <div class="search-slot"></div>
     <div class="chips mt-s">${Object.entries(CAT_LABEL).map(([k, l]) => `<button class="chip" data-cat="${k}" aria-pressed="${S.suggCats.has(k)}">${l} (${counts[k] || 0})</button>`).join("")}
       <button class="chip" data-adult aria-pressed="${S.hideAdult}">Masquer adulte</button>
@@ -1053,6 +1071,7 @@ VIEWS.suggestions = (root) => {
   }));
   $("[data-adult]").addEventListener("click", () => { S.hideAdult = !S.hideAdult; render(); });
   $("[data-onlynew]").addEventListener("click", () => { S.onlyNew = !S.onlyNew; render(); });
+  root.querySelectorAll("[data-ideatab]").forEach((b) => b.addEventListener("click", () => { S.ideaTab = b.dataset.ideatab; render(); }));
   $("[data-more-sugg]")?.addEventListener("click", () => { S.limits.sugg = (S.limits.sugg || 60) + 60; render(); });
   root.querySelectorAll("[data-sugg-todo]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
     const s = S.data.suggestions.find((x) => x.id === b.dataset.suggTodo);
@@ -1152,6 +1171,7 @@ VIEWS.boutiques = (root) => {
       <input id="shop-q" list="shop-suggest" value="${esc(st.input)}" placeholder="Titre, « One Piece tome 112 » ou ISBN" autocomplete="off" enterkeyhint="search">
       <datalist id="shop-suggest">${[...options.keys()].slice(0, 600).map((k) => `<option value="${esc(k)}"></option>`).join("")}</datalist>
       <button class="btn primary" type="submit" ${st.loading ? "disabled" : ""}>Rechercher</button>
+      <button class="btn" type="button" data-scan title="Scanner le code-barres d'un tome avec la caméra">📷 Scanner</button>
       ${data ? `<button class="btn ghost" type="button" data-refresh ${st.loading ? "disabled" : ""}>Actualiser</button>` : ""}
     </form>
     ${quick.length ? `<div class="chips mt-s"><span class="muted">À acheter :</span>${quick.map(([label, o]) => `<button class="chip" data-quick="${esc(o.volume_id)}">${esc(label)}</button>`).join("")}</div>` : ""}
@@ -1169,6 +1189,7 @@ VIEWS.boutiques = (root) => {
     runShopSearch();
   });
   $("[data-refresh]")?.addEventListener("click", () => runShopSearch(true));
+  $("[data-scan]").addEventListener("click", () => Features.startScan());
   root.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
     Object.assign(st, { input: b.textContent, volume_id: b.dataset.quick });
     runShopSearch();
@@ -1294,6 +1315,7 @@ VIEWS.todo = (root) => {
   root.innerHTML = `
     ${pageHead("Budget", "Ce que vous pouvez dépenser ce mois-ci, et dans quel ordre acheter.")}
     <div id="budget"></div>
+    <section class="card mt" id="gift-card"></section>
     <div class="section-head mt"><h2>Liste d'achats <span class="muted">· ${fmtN(open.length)} en cours · ${eur(open.reduce((a, t) => a + (t.price || 0), 0))}</span></h2>
       <div class="page-actions">${exportButtons("todo")}</div></div>
     <p class="muted">Passer un élément à « Acheté » enregistre la date du jour (modifiable) : le prix saisi compte alors dans les dépenses du mois.</p>
@@ -1306,6 +1328,7 @@ VIEWS.todo = (root) => {
     <div id="todo-table"></div>`;
   bindTableActions(root);
   renderBudget($("#budget"));
+  Features.renderGiftCard($("#gift-card"));
   $("#todo-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -1324,6 +1347,8 @@ VIEWS.todo = (root) => {
       { key: "price", label: "Prix", money: true, num: true, render: (t) => `<input type="number" step="0.01" min="0" data-field="price" data-id="${t.id}" value="${t.price ?? ""}" aria-label="Prix">` },
       { key: "shop", label: "Boutique", render: (t) => `<input data-field="shop" data-id="${t.id}" value="${esc(t.shop || "")}" maxlength="100" aria-label="Boutique">` },
       { key: "note", label: "Note", render: (t) => `<input data-field="note" data-id="${t.id}" value="${esc(t.note || "")}" maxlength="2000" aria-label="Note">` },
+      { key: "gift", label: "🎁", num: true, render: (t) => `<input type="checkbox" data-gift="${t.id}" ${t.gift ? "checked" : ""} title="Visible dans la liste cadeaux partagée" aria-label="Liste cadeaux">`,
+        exportValue: (t) => (t.gift ? "oui" : "non") },
       { key: "purchased_at", label: "Acheté le", render: (t) => (t.status === "achete"
           ? `<input type="date" data-field="purchased_at" data-id="${t.id}" value="${esc(t.purchased_at || "")}" aria-label="Date d'achat">` : "—") },
       { key: "created_at", label: "Ajouté", render: (t) => dfr(t.created_at) },
@@ -1340,6 +1365,10 @@ VIEWS.todo = (root) => {
         await send(`/api/todos/${input.dataset.id}`, "PATCH", { [field]: value });
         await reloadTodos();
         if (["status", "priority", "price", "purchased_at"].includes(field)) render(); // budget recalculé
+      })));
+      c.querySelectorAll("[data-gift]").forEach((box) => box.addEventListener("change", () => guarded(null, async () => {
+        await send(`/api/todos/${box.dataset.gift}`, "PATCH", { gift: box.checked });
+        await reloadTodos();
       })));
       c.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
         await send(`/api/todos/${b.dataset.del}`, "DELETE"); await reloadTodos(); render();
@@ -1441,6 +1470,9 @@ VIEWS.reglages = (root) => {
         </form>
       </section>
       <section class="card" id="calendar-card"><h2>Calendrier des sorties</h2><p class="muted">Chargement…</p></section>
+      <section class="card" id="local-card"></section>
+      <section class="card" id="enrich-card"></section>
+      <section class="card" id="backup-card"></section>
       <section class="card"><h2>Données</h2>
         <div class="toolbar">
           <button class="btn" data-workbook>⤓ Classeur Excel complet</button>
@@ -1476,6 +1508,7 @@ VIEWS.reglages = (root) => {
     await refreshStatus(); render(); toast("Webhook retiré.");
   }));
   renderCalendarCard($("#calendar-card"));
+  Features.renderSettingsCards(root);
   $("[data-clear-brave]")?.addEventListener("click", (e) => guarded(e.target, async () => {
     await send("/api/account/integrations", "PUT", { brave_api_key: "" });
     await refreshStatus(); render(); toast("Clé retirée.");

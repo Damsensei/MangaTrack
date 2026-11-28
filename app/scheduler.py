@@ -2,7 +2,7 @@
 import logging
 import threading
 
-from . import config, db, notify, runtime, sync, timeutil
+from . import backup, config, db, enrich, notify, runtime, sync, timeutil
 
 log = logging.getLogger("mangacollec_addon.scheduler")
 _stop = threading.Event()
@@ -10,7 +10,9 @@ _stop = threading.Event()
 
 def tick():
     if not runtime.mangacollec_user():
-        return  # première installation pas encore terminée
+        with db.session() as connection:
+            if not sync.has_local_collection(connection):
+                return  # première installation pas encore terminée (ni pseudo, ni collection locale)
     now = timeutil.now()
     today = now.date().isoformat()
     with db.session() as connection:
@@ -21,6 +23,8 @@ def tick():
         with db.session() as connection:
             db.set_meta(connection, "scheduled_sync_day", today)
         sync.run("complet", notifier=notify.notify_new_volumes)
+        enrich.enrich_collection(limit=40)  # AniList/Wikipédia, par lots polis
+        backup.run_scheduled()
     if now.hour >= config.NOTIFY_HOUR and last_notify_day != today and not sync.state["running"]:
         with db.session() as connection:
             db.set_meta(connection, "scheduled_notify_day", today)
