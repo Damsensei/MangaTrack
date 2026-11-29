@@ -75,8 +75,8 @@ a.stat-tile:hover { background: var(--surface-2); border-color: var(--border-str
 th[aria-sort] .sort-btn .ico { opacity: 1; }
 th[aria-sort="ascending"] .sort-btn .ico { rotate: 180deg; }
 th.num .sort-btn { justify-content: flex-end; }
-.sort-table td:first-child { max-width: 28ch; }
-.sort-table td:first-child a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sort-table-more { margin-top: var(--sp-2); }
 .goal-form { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: flex-end; }
 .goal-form .input { width: 110px; }
+.sort-table tbody th { position: static; font-size: var(--fs-s); font-weight: var(--fw-semi); color: var(--text); white-space: normal; height: 44px; max-width: 28ch; }
+.sort-table tbody th a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
