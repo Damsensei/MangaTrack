@@ -151,6 +151,105 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(external, [], "aucune requête externe ne doit partir du navigateur")
         self.assertEqual([e for e in errors if "favicon" not in e], [])
 
+    def test_v4_responsive_routes_and_collection_return(self):
+        routes = (
+            ("", "[data-widget]"), ("collection", ".lib-results a[href^='#/serie']"),
+            ("collection/lecture", ".lib-read-list"), ("achats", "h1"),
+            ("achats/budget", "h1"), ("achats/calendrier", "h1"),
+            ("stats", ".stat-tiles"), ("stats/auteurs", ".stats-body .card"),
+            ("stats/editeurs", ".stats-body table"), ("stats/genres", ".stats-body .card"),
+            ("parametres", "h1"), ("parametres/donnees", "h1"), ("magasin", "h1"), ("ajout", "h1"),
+        )
+        for width in (390, 768, 1440, 1920):
+            with self.subTest(width=width):
+                context, page, external, errors = self.open(width, 900)
+                bad_responses = []
+                page.on("response", lambda r: bad_responses.append(r.url) if r.status >= 400 else None)
+                try:
+                    for path, selector in routes:
+                        page.goto(f"/#/{path}")
+                        page.locator("#view:not([aria-busy])").wait_for(timeout=5000)
+                        page.locator(f"#view {selector}").first.wait_for(timeout=5000)
+                        self.assert_no_overflow(page, path)
+                        page.screenshot(path=str(SHOTS / f"v4-{width}-{path.replace('/', '-') or 'accueil'}.png"))
+                    page.goto("/#/collection")
+                    search = page.get_by_role("searchbox", name="Rechercher dans la collection")
+                    search.fill("Lame")
+                    page.wait_for_url("**/#/collection?q=Lame")
+                    page.locator(".lib-results a[href^='#/serie']").first.click()
+                    page.wait_for_url("**/#/serie/*")
+                    page.locator(".vol-grid .vol[data-state=possede]").first.wait_for()
+                    unread = page.locator(".vol-grid .vol[data-state=possede]").first
+                    foreground = unread.evaluate("(el) => getComputedStyle(el).backgroundColor")
+                    reference = unread.evaluate("""(el) => {
+                        const read = el.cloneNode(true);
+                        read.dataset.state = "lu";
+                        el.after(read);
+                        const color = getComputedStyle(read).backgroundColor;
+                        read.remove();
+                        return color;
+                    }""")
+                    self.assertNotEqual(foreground, reference)
+                    page.locator(".back-link").click()
+                    page.wait_for_url("**/#/collection?q=Lame")
+                    self.assertEqual(search.input_value(), "Lame")
+                    page.goto("/#/collection?q=100%25%3F%26")
+                    self.assertEqual(search.input_value(), "100%?&")
+                finally:
+                    context.close()
+                self.assertEqual(external, [])
+                self.assertEqual(errors, [])
+                self.assertEqual(bad_responses, [])
+
+
+    def test_v4_collection_actions_and_local_store_lookup(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            page.goto("/#/collection?q=Lame")
+            page.locator(".lib-results a[href^='#/serie']").first.click()
+            page.get_by_role("button", name="Lecture", exact=True).click()
+            unread = page.locator(".vol-grid .vol[data-mode=lecture][data-state=possede]").first
+            page.set_default_timeout(6000)
+            vid = unread.get_attribute("data-volume-id")
+            tile = page.locator(f'.vol[data-volume-id="{vid}"]')
+            unread.click()
+            page.get_by_role("button", name="Marquer lu", exact=True).click()
+            page.get_by_role("button", name="Marquer non lu", exact=True).wait_for()
+            self.assertEqual(tile.get_attribute("data-state"), "lu")
+            page.get_by_role("button", name="Marquer non lu", exact=True).click()
+            page.get_by_role("button", name="Marquer lu", exact=True).wait_for()
+            self.assertEqual(tile.get_attribute("data-state"), "possede")
+            page.get_by_role("button", name="Retirer de la collection", exact=True).click()
+            page.get_by_role("button", name="Marquer possédé", exact=True).wait_for()
+            self.assertEqual(tile.get_attribute("data-state"), "manquant")
+            page.get_by_role("button", name="Marquer possédé", exact=True).click()
+            page.get_by_role("button", name="Marquer lu", exact=True).wait_for()
+            self.assertEqual(tile.get_attribute("data-state"), "possede")
+
+            page.keyboard.press("Escape")
+            page.locator(".back-link").click()
+            page.wait_for_url("**/#/collection?q=Lame")
+            page.goto("/#/stats/editeurs")
+            page.get_by_label("Éditeur", exact=True).select_option("Éditions Fictives")
+            page.get_by_role("button", name="Appliquer les filtres").click()
+            page.locator(".stats-body table tbody tr").first.wait_for()
+            self.assertEqual(page.locator(".stats-body tbody tr").count(), 1)
+            self.assertIn("Éditions Fictives", page.locator(".stats-body tbody").inner_text())
+            self.assertNotIn("null", page.locator(".stats-body").inner_text().splitlines())
+
+            page.goto("/#/magasin?isbn=9782723492607")
+            page.get_by_text("Déjà possédé", exact=True).first.wait_for()
+            self.assert_no_overflow(page, "verdict magasin")
+            page.goto("/#/parametres/donnees")
+            with page.expect_download() as download:
+                page.get_by_role("button", name="Collection (CSV)").click()
+            self.assertRegex(download.value.suggested_filename, r"^ma-collection-manga-\d{4}-\d{2}-\d{2}\.csv$")
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+
     def test_desktop_tour(self):
         self.tour(1280, 900, "desktop")
 

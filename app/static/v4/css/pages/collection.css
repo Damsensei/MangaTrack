@@ -1,0 +1,28 @@
+.lib-toolbar, .lib-tools, .lib-search, .lib-sortbox, .lib-active, .lib-facet-chips,
+.lib-tags, .lib-gauge-key, .lib-selbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.lib-toolbar { align-items: flex-start; flex-direction: column; }
+.lib-search { width: 100%; flex-wrap: nowrap; }
+.lib-search-input { flex: 1; min-width: 0; }
+.lib-search-ico { width: 20px; height: 20px; flex: none; }
+.lib-list { display: grid; gap: var(--sp-2); }
+.lib-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2); text-align: start; text-decoration: none; color: var(--text); width: 100%; }
+.lib-row-main { flex: 1; min-width: 0; display: grid; gap: var(--sp-1); }
+.lib-thumb { display: block; width: 34px; flex: none; }
+.lib-thumb--l { width: 52px; }
+.lib-thumb img { width: 100%; }
+.lib-key { width: 12px; height: 12px; border-radius: 3px; background: var(--st-owned); }
+.lib-key--read { background: var(--st-read); }
+.lib-selbar:not([hidden]) { padding: var(--sp-3); border: 1px solid var(--border); background: var(--surface); }
+.lib-facet { min-width: 0; border: 1px solid var(--border); }
+.lib-results .is-selected { outline: 2px solid var(--brand); outline-offset: -2px; }
+.lib-sentinel { height: 1px; }
+.lib-row:hover { background: var(--surface-2); }
+.lib-row-meta, .lib-read-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.lib-read-list { display: grid; gap: var(--sp-2); padding: 0; margin: 0; list-style: none; }
+.lib-read-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-2); border-bottom: 1px solid var(--border); }
+.lib-read-item > .lib-row-main { flex-basis: 140px; }
+.lib-results.lib-density-s .manga-grid { grid-template-columns: repeat(auto-fill, minmax(min(105px, 100%), 1fr)); }
+.lib-results.lib-density-l .manga-grid { grid-template-columns: repeat(auto-fill, minmax(min(175px, 100%), 1fr)); }
+.lib-up .ico, .lib-flip { transform: rotate(180deg); }
+.lib-sortbox { flex-wrap: nowrap; max-width: 100%; }
+.lib-sortbox > .select { min-width: 0; }

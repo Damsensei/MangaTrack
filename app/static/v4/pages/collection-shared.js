@@ -30,8 +30,9 @@ export const cameFrom = () => previousRoute;
 
 /** Lien « Retour » : revient dans l'historique si l'on vient de `page`, sinon suit le lien. */
 export function smartBack(link, page) {
+  const from = previousRoute;
   link.addEventListener("click", (event) => {
-    if (previousRoute?.route?.page === page && history.length > 1) {
+    if (from?.route?.page === page && history.length > 1 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       history.back();
     }

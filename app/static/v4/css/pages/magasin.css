@@ -1,0 +1,7 @@
+.shop-search, .cart-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.shop-search > .input { flex: 1 1 160px; min-width: 0; }
+.shop-search-ico { width: 20px; height: 20px; flex: none; }
+.cart-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.cart-line { padding-block: var(--sp-2); border-bottom: 1px solid var(--border); }
+.scan-video { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+.cart-remaining.is-over { color: var(--st-missing); }

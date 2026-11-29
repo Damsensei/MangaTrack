@@ -65,6 +65,11 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue({"purchased_at", "gift", "received_at", "refund", "target_price"} <= columns)
         backups = list((config.DATA_DIR / "backups").glob("pre-migration-v0-*.db"))
         self.assertEqual(len(backups), 1)
+        db.reset_for_tests()
+        with db.session() as connection:
+            self.assertEqual(migrations.current_version(connection), migrations.LATEST)
+            self.assertEqual(migrations.inventory(connection), after)
+        self.assertEqual(list((config.DATA_DIR / "backups").glob("pre-migration-v0-*.db")), backups)
         with closing(sqlite3.connect(backups[0])) as copy:  # rollback possible : la copie est l'état d'origine
             self.assertEqual(copy.execute("SELECT COUNT(*) FROM possessions").fetchone()[0], 1)
 

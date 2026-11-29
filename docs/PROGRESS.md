@@ -66,3 +66,11 @@ la sauvegarde `backups/pre-migration-v0-*.db` créée par la migration de la bas
 | Livraison Git (main) | ⬜ | |
 
 Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/audit-4.0/.
+
+## Reprise Codex du 29 novembre 2026
+
+- L3 et L4 ont repris avec le raccordement de la bibliothèque et des statistiques. Fiche série dédiée, retour avec recherche, couleurs de lecture, filtres statistiques et premières actions sur les tomes vérifiés dans Chromium.
+- L5 : ressource CSS magasin rétablie, protection contre les réponses obsolètes du panier, recherche ISBN locale vérifiée. Les parcours d’achat et de précommande restent à valider en navigateur.
+- Suite Python sur données fictives : 146 scénarios, 133 réussis, 13 ignorés (E2E). Deux parcours Chromium v4 réussis, dont une matrice de 14 routes aux quatre largeurs demandées.
+- Les 11 E2E historiques échouaient avant la reprise sur l’interface v4. Portage des parcours, vérification du conteneur et validation du déploiement encore ouverts.
+- Détails, limites et suites dans [HANDOVER-CODEX.md](HANDOVER-CODEX.md). Livraison et déploiement **NO GO**.

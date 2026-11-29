@@ -32,15 +32,18 @@ const routerState = { current: null, cleanup: null, module: null, fresh: false, 
 
 /** Analyse un fragment (« #/serie/12?ed=3 ») → { path, query, route, params } ou null. */
 export function resolve(hash = location.hash) {
-  let raw = hash.replace(/^#/, "") || "/";
-  try { raw = decodeURI(raw); } catch { /* fragment mal encodé : utilisé tel quel */ }
-  const [path, search = ""] = raw.split("?");
+  const raw = hash.replace(/^#/, "") || "/";
+  const separator = raw.indexOf("?");
+  const path = separator < 0 ? raw : raw.slice(0, separator);
+  const search = separator < 0 ? "" : raw.slice(separator + 1);
   const query = Object.fromEntries(new URLSearchParams(search));
   for (const route of ROUTES) {
     const m = path.match(route.pattern);
     if (!m) continue;
     const params = { query };
-    (route.keys || []).forEach((k, i) => { if (m[i + 1] !== undefined) params[k] = decodeURIComponent(m[i + 1]); });
+    try {
+      (route.keys || []).forEach((k, i) => { if (m[i + 1] !== undefined) params[k] = decodeURIComponent(m[i + 1]); });
+    } catch { continue; }
     return { path, search, query, route, params, key: raw };
   }
   return { path, search, query, route: null, params: { query }, key: raw };
@@ -163,8 +166,8 @@ export function start(root) {
   // Un clic sur un lien interne = nouvelle destination (haut de page) ; Retour = restauration.
   document.addEventListener("click", (event) => {
     const a = event.target.closest?.("a[href^='#/']");
-    if (a && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) routerState.fresh = true;
-  }, true);
+    if (a && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && a.hash !== location.hash) routerState.fresh = true;
+  });
   window.addEventListener("hashchange", onChange);
   window.addEventListener("pagehide", () => routerState.current && saveScroll(routerState.current.key));
   onChange();

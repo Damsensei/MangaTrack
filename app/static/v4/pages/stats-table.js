@@ -44,8 +44,8 @@ export function SortTable({ caption, columns, rows, link, sort = {}, limit = 25 
       ? Button({ label: `Afficher les ${num(sorted.length - state.limit)} autres lignes`, size: "small", variant: "ghost", attrs: { class: "btn btn--ghost btn--small sort-table-more" }, onClick: () => { state.limit = Infinity; draw(); } })
       : null;
     wrap.replaceChildren(
-      h("div", { class: "table-wrap" }, h("table", { class: "table sort-table" }, h("caption", { class: "sr-only", text: caption }), h("thead", {}, head), h("tbody", {}, body))),
-      more);
+      h("div", { class: "table-wrap" }, h("table", { class: "table sort-table" }, h("caption", { class: "sr-only", text: caption }), h("thead", {}, head), h("tbody", {}, body))));
+    if (more) wrap.append(more);
   }
   if (!rows.length) wrap.append(h("p", { class: "muted", text: "Aucune ligne pour ces filtres." }));
   else draw();

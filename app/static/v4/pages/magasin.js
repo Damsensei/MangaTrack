@@ -233,9 +233,10 @@ export async function render(root, params, ctx) {
     const mine = ++planToken;
     if (!cart.lines.length) { planRes = null; drawCart(); return; }
     try {
-      planRes = await send("/api/plan", "POST", { cart: cart.lines.map((l) => l.id), include_shipping: Boolean(cart.shipping), strategy: "equilibre" });
+      const result = await send("/api/plan", "POST", { cart: cart.lines.map((l) => l.id), include_shipping: Boolean(cart.shipping), strategy: "equilibre" });
+      if (mine === planToken) planRes = result;
     } catch (error) {
-      planRes = { error: error.message };
+      if (mine === planToken) planRes = { error: error.message };
     }
     if (mine === planToken) drawCart();
   }
