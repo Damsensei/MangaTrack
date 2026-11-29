@@ -21,6 +21,7 @@
 .btn--danger:hover { background: var(--st-missing-soft); color: var(--st-missing); }
 .btn--danger.btn--solid { background: var(--st-missing); border-color: var(--st-missing); color: var(--on-state); }
 .btn--icon { padding: 0; width: var(--tap); min-width: var(--tap); }
+.btn[aria-current="page"] { background: var(--brand-soft); color: var(--brand); }
 .btn--block { width: 100%; }
 @media (min-width: 1024px) {
   .btn--small { min-height: var(--control-h-s); padding: 0 var(--sp-3); }

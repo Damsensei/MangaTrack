@@ -58,9 +58,10 @@ la sauvegarde `backups/pre-migration-v0-*.db` créée par la migration de la bas
 | Mesure initiale (grand) | ✅ | /api/data 6,9 Mo (256 Ko gzip) 0,7 s ; /api/stats 0,5 s ; /api/plan 0,85 s |
 | Audits parallèles (8 agents) | ✅ | 8 rapports docs/audit-4.0/*.md ; ~300 captures avant (tests/e2e/screenshots/avant/) ; coupure API la nuit, reprise le 29/11 matin |
 | Confrontation + plan | ✅ | docs/REFONTE-PLAN.md (arbitrages, états de tome, contrat d'API, lots, critères de sortie) |
-| L1 backend (ledger v6, précommande v7, listes v8, fiche agrégée, stats filtrables, sécurité, perf, CI build) | ⏳ | agent backend |
-| L2 socle front v4 + design system + Paramètres | ⏳ | agent web |
-| L3 Collection/fiche série · L4 Accueil/Stats · L5 Achats/Magasin | ⬜ | après L2 |
+| L1 backend (ledger v6, précommande v7, listes v8, fiche agrégée, stats filtrables, sécurité, perf, CI build) | ✅ | 144 tests OK ; /api/data 864→115 ms, /api/plan 1112→59 ms, /api/stats 592→83 ms (grand) ; docs/API-V4.md |
+| L2 socle front v4 (modules ES) + design system + Paramètres | ✅ | 18 routes × 4 largeurs × 2 thèmes : 0 erreur, 0 débordement ; défilement restauré ; docs/DESIGN-SYSTEM.md, app/static/v4/README.md |
+| L3 Collection/fiche série · L4 Accueil/Stats · L5 Achats/Magasin | ⏳ | 3 agents en parallèle (fichiers disjoints) |
+| Route /assets/v4 : css/pages/*.css et charts.js ajoutés à la liste blanche | ✅ | motif testé (« .. » refusé) |
 | Validation QA + utilisateurs, cycles de correction | ⬜ | |
 | Livraison Git (main) | ⬜ | |
 

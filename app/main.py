@@ -29,8 +29,8 @@ PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "
 # Front 4.0 (modules ES natifs, sans build) : liste blanche par motif, jamais de chemin libre.
 # Feuilles de style publiques (utilisables avant connexion) ; scripts réservés à une session.
 V4_STATIC = STATIC / "v4"
-V4_PUBLIC = re.compile(r"css/[a-z0-9-]{1,40}\.css")
-V4_PRIVATE = re.compile(r"(main|(core|pages)/[a-z0-9-]{1,40})\.js")
+V4_PUBLIC = re.compile(r"css/(pages/)?[a-z0-9-]{1,40}\.css")
+V4_PRIVATE = re.compile(r"(main|charts|(core|pages)/[a-z0-9-]{1,40})\.js")
 TODO_STATUSES = ("a_acheter", "commande", "precommande", "achete", "abandonne")
 TODO_BULK_MAX = 5000  # sélection « tout » d'une grande collection (audit 4.0 : 521 tomes refusés à 500)
 
