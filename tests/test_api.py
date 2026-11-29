@@ -76,8 +76,11 @@ class ApiTests(unittest.TestCase):
         todos = self.client.get("/api/todos").json()
         self.assertEqual(len(todos), 1)
         tid = todos[0]["id"]
-        self.assertEqual(self.client.patch(f"/api/todos/{tid}", json={"status": "commande"}, headers=H).status_code, 200)
-        self.assertEqual(self.client.patch(f"/api/todos/{tid}", json={"status": "inconnu"}, headers=H).status_code, 422)
+        # Le statut ne change plus par PATCH (422 explicite) : machine à états via /order.
+        refused = self.client.patch(f"/api/todos/{tid}", json={"status": "commande"}, headers=H)
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn("/order", refused.json()["detail"])
+        self.assertEqual(self.client.post(f"/api/todos/{tid}/order", json={}, headers=H).json()["status"], "commande")
         self.assertEqual(self.client.get("/api/todos").json()[0]["status"], "commande")
         self.client.delete(f"/api/todos/{tid}", headers=H)
         self.assertEqual(self.client.get("/api/todos").json(), [])
@@ -186,13 +189,14 @@ class ApiTests(unittest.TestCase):
         self.client.post("/api/todos", headers=H, json={"kind": "volume", "ref_id": "v-o2", "label": "t2", "price": 7})
         tid = self.client.get("/api/todos").json()[0]["id"]
         get = lambda: self.client.get("/api/todos").json()[0]  # noqa: E731
-        self.client.patch(f"/api/todos/{tid}", headers=H, json={"status": "achete"})
+        self.client.post(f"/api/todos/{tid}/receive", headers=H, json={})
         self.assertEqual(get()["purchased_at"], timeutil.today())
+        # Date de débit corrigée : le registre suit (une seule ligne, déplacée de mois).
         self.client.patch(f"/api/todos/{tid}", headers=H, json={"purchased_at": "2026-01-15"})
-        self.client.patch(f"/api/todos/{tid}", headers=H, json={"status": "achete"})  # ne réécrit pas la date
+        self.client.post(f"/api/todos/{tid}/receive", headers=H, json={})  # ne réécrit pas la date
         self.assertEqual(get()["purchased_at"], "2026-01-15")
-        self.client.patch(f"/api/todos/{tid}", headers=H, json={"status": "a_acheter"})
-        self.assertIsNone(get()["purchased_at"])
+        lines = self.client.get("/api/ledger").json()["lines"]
+        self.assertEqual([(line["booked_on"], line["amount"]) for line in lines], [("2026-01-15", 7)])
         self.assertEqual(self.client.put("/api/settings", headers=H, json={"monthly_budget": 80}).json()["monthly_budget"], 80)
 
     def test_reading_progress_and_to_read(self):

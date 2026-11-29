@@ -9,10 +9,11 @@ import secrets
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import auth, backup, catalog, db, enrich, library, mangacollec, runtime, shops, sync, timeutil
+from . import auth, backup, catalog, db, enrich, ledger, library, mangacollec, runtime, shops, sync, timeutil
 
 router = APIRouter()
 
@@ -31,8 +32,10 @@ def series_info(series_id: str, refresh: bool = False):
     except enrich.EnrichError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     with db.session() as connection:
-        personal = connection.execute("SELECT rating, note FROM series_personal WHERE series_id=?", (series_id,)).fetchone()
-    return {**info, "personal": dict(personal) if personal else {"rating": None, "note": None}}
+        personal = connection.execute("SELECT rating, note, priority, favorite FROM series_personal WHERE series_id=?",
+                                      (series_id,)).fetchone()
+    return {**info, "personal": {**dict(personal), "favorite": bool(personal["favorite"])} if personal
+            else {"rating": None, "note": None, "priority": None, "favorite": False}}
 
 
 class AnilistInput(BaseModel):
@@ -55,14 +58,23 @@ def series_anilist(series_id: str, values: AnilistInput):
 class PersonalInput(BaseModel):
     rating: Optional[int] = Field(default=None, ge=0, le=10)
     note: Optional[str] = Field(default=None, max_length=4000)
+    priority: Optional[int] = Field(default=None, ge=1, le=3)  # 1 = haute, 3 = basse
+    favorite: Optional[bool] = None
 
 
 @router.put("/api/series/{series_id}/personal", dependencies=Auth)
 def series_personal(series_id: str, values: PersonalInput):
+    """Mise à jour partielle : seuls les champs envoyés changent (null efface la valeur)."""
+    changes = values.model_dump(exclude_unset=True)
+    if "favorite" in changes:
+        changes["favorite"] = int(bool(changes["favorite"]))
     with db.session() as connection:
-        connection.execute("INSERT OR REPLACE INTO series_personal VALUES(?,?,?,?)",
-                           (series_id, values.rating, values.note, timeutil.now_iso()))
-    return {"status": "ok"}
+        connection.execute("INSERT OR IGNORE INTO series_personal(series_id, updated_at) VALUES(?,?)", (series_id, timeutil.now_iso()))
+        if changes:
+            connection.execute(f"UPDATE series_personal SET {', '.join(f'{k}=?' for k in changes)}, updated_at=? WHERE series_id=?",  # noqa: S608 - champs du modèle
+                               [*changes.values(), timeutil.now_iso(), series_id])
+        row = connection.execute("SELECT rating, note, priority, favorite FROM series_personal WHERE series_id=?", (series_id,)).fetchone()
+    return {"status": "ok", "personal": {**dict(row), "favorite": bool(row["favorite"])}}
 
 
 @router.post("/api/enrich", dependencies=Auth)
@@ -103,19 +115,38 @@ def volume_personal(volume_id: str):
             "SELECT shop, condition, price, in_stock, fetched_at FROM price_history WHERE volume_id=? ORDER BY fetched_at DESC LIMIT 30",
             (volume_id,))]
         local = connection.execute("SELECT owned FROM local_possessions WHERE volume_id=?", (volume_id,)).fetchone()
-    return {"notes": dict(notes) if notes else {}, "loans": loans, "price_history": history,
+        paid = ledger.paid_by_volume_one(connection, volume_id)
+        from_list = ledger.has_list_purchase(connection, volume_id)
+    notes = dict(notes) if notes else {}
+    if from_list:  # prix du premier exemplaire = achat de la liste (registre), pas de double saisie
+        notes["paid_price"] = paid["first"]
+    return {"notes": notes, "loans": loans, "price_history": history, "paid": paid,
+            "paid_source": "liste" if from_list else ("exemplaire" if notes.get("paid_price") is not None else None),
             "local_owned": None if local is None else bool(local["owned"])}
 
 
 @router.put("/api/volumes/{volume_id}/personal", dependencies=Auth)
 def save_volume_personal(volume_id: str, values: VolumeNotesInput):
+    """Premier exemplaire. Tome acheté via la liste : le prix payé corrige l'achat de la liste
+    (une seule écriture comptable) au lieu d'être stocké une seconde fois."""
     fields = values.model_dump()
     with db.session() as connection:
+        paid_price = fields["paid_price"]
+        if ledger.has_list_purchase(connection, volume_id):
+            if paid_price is not None:
+                row = connection.execute(
+                    "SELECT id FROM todos WHERE kind='volume' AND ref_id=? AND status='achete' ORDER BY received_at DESC LIMIT 1",
+                    (volume_id,)).fetchone()
+                if row:
+                    connection.execute("UPDATE todos SET price=?, updated_at=? WHERE id=?", (paid_price, timeutil.now_iso(), row["id"]))
+                    ledger.sync_todo(connection, row["id"])
+            paid_price = None
         connection.execute(
             """INSERT OR REPLACE INTO volume_notes(volume_id, paid_price, purchase_date, shop, condition, special, location, note, updated_at)
                VALUES(?,?,?,?,?,?,?,?,?)""",
-            (volume_id, fields["paid_price"], fields["purchase_date"] or None, fields["shop"], fields["condition"] or None,
+            (volume_id, paid_price, fields["purchase_date"] or None, fields["shop"], fields["condition"] or None,
              fields["special"], fields["location"], fields["note"], timeutil.now_iso()))
+        ledger.sync_volume_note(connection, volume_id)
     return {"status": "ok"}
 
 
@@ -323,9 +354,14 @@ def gift_page(token: str):
 
 # ---- sauvegardes -----------------------------------------------------------------------
 @router.get("/api/backup/full.sqlite", dependencies=Auth)
-def backup_full():
-    return Response(backup.sqlite_bytes(), media_type="application/vnd.sqlite3",
-                    headers={"Content-Disposition": f'attachment; filename="mangacollec-addon-{timeutil.today()}.db"'})
+def backup_full(secrets: bool = False):
+    """Base complète. Par défaut **sans secrets** (compte, clé de session, webhook Discord, clé
+    Brave, jetons calendrier/cadeaux) : un fichier égaré ne permet pas de forger une session.
+    `?secrets=1` : copie intégrale, à conserver comme un mot de passe."""
+    suffix = "" if secrets else "-sans-secrets"
+    return Response(backup.sqlite_bytes(include_secrets=secrets), media_type="application/vnd.sqlite3",
+                    headers={"Content-Disposition": f'attachment; filename="mangacollec-addon-{timeutil.today()}{suffix}.db"',
+                             "X-Backup-Secrets": "inclus" if secrets else "exclus"})
 
 
 @router.get("/api/backup/personal.json", dependencies=Auth)
@@ -339,7 +375,8 @@ def backup_personal():
 async def backup_restore(request: Request):
     try:
         data = json.loads(await _body(request, 50))
-        restored = backup.restore_personal(data)
+        # Hors de la boucle d'événements : instantané + restauration peuvent durer.
+        restored = await run_in_threadpool(backup.restore_personal, data)
     except (ValueError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return JSONResponse({"restored": restored})
@@ -481,17 +518,28 @@ async def _body(request, limit_mb):
 @router.post("/api/import/csv", dependencies=Auth)
 async def import_csv(request: Request, create: bool = True, name: str = "CSV", preview: bool = False, allow_unown: bool = False):
     text = (await _body(request, 10)).decode("utf-8-sig", errors="replace")
-    return _guard(library.import_rows, library.rows_from_csv(text), create, name[:80], preview, allow_unown)
+    # Analyse et rapprochement dans un fil dédié : /health et les autres requêtes restent servis.
+    return await run_in_threadpool(_guard, _import_text, text, create, name[:80], preview, allow_unown)
+
+
+def _import_text(text, create, name, preview, allow_unown):
+    return library.import_rows(library.rows_from_csv(text), create, name, preview, allow_unown)
+
+
+def _import_xlsx(body, create, name, preview, allow_unown):
+    try:
+        rows = library.rows_from_xlsx(body)
+    except ValueError as error:  # bornes dépassées : message explicite
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:  # noqa: BLE001 - fichier non Excel
+        raise HTTPException(status_code=422, detail="Fichier Excel illisible (.xlsx attendu).") from error
+    return _guard(library.import_rows, rows, create, name, preview, allow_unown)
 
 
 @router.post("/api/import/xlsx", dependencies=Auth)
 async def import_xlsx(request: Request, create: bool = True, name: str = "Excel", preview: bool = False, allow_unown: bool = False):
     body = await _body(request, 20)
-    try:
-        rows = library.rows_from_xlsx(body)
-    except Exception as error:  # noqa: BLE001 - fichier non Excel
-        raise HTTPException(status_code=422, detail="Fichier Excel illisible (.xlsx attendu).") from error
-    return _guard(library.import_rows, rows, create, name[:80], preview, allow_unown)
+    return await run_in_threadpool(_import_xlsx, body, create, name[:80], preview, allow_unown)
 
 
 class IsbnListInput(BaseModel):

@@ -99,7 +99,7 @@ class EnrichTests(Base):
                 info["match"] = 1.0
                 connection.execute("INSERT INTO series_info(series_id, anilist_id, anilist_json, anilist_at) VALUES(?,?,?,?)",
                                    (series_id, info["anilist_id"], json.dumps(info), "2026-01-01"))
-            connection.execute("INSERT INTO series_personal VALUES('s-ongoing', 0, NULL, 'x')")  # pas aimé
+            connection.execute("INSERT INTO series_personal(series_id, rating, note, updated_at) VALUES('s-ongoing', 0, NULL, 'x')")  # pas aimé
         items = {i["title"]: i for i in self.client.get("/api/recommendations").json()["items"]}
         self.assertEqual(items["Hunter x Hunter"]["because"], ["Naruto"])
         self.assertNotIn("Bleach", items)  # Saint Seiya noté 0 : n'oriente plus les goûts

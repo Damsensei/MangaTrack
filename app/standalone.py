@@ -2,7 +2,7 @@
 commandes et réception, budget et plan d'achat. Logique métier dans les modules dédiés."""
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from . import auth, connectors, db, enrich, library, migrations, overrides, purchases, reading, stats
@@ -139,9 +139,17 @@ def discover_sheet(anilist_id: int):
     return _guard(enrich.discover, anilist_id)
 
 
+PERIOD = r"^\d{4}-\d{2}(-\d{2})?$"
+
+
 @router.get("/api/stats", dependencies=Auth)
-def detailed_stats():
-    return stats.overview()
+def detailed_stats(start: Optional[str] = Query(default=None, alias="from", pattern=PERIOD),
+                   end: Optional[str] = Query(default=None, alias="to", pattern=PERIOD),
+                   publisher: Optional[str] = Query(default=None, max_length=120),
+                   kind: Optional[str] = Query(default=None, max_length=120),
+                   series: Optional[str] = Query(default=None, max_length=80)):
+    """Statistiques filtrables (période, éditeur, genre, série) ; finances = registre."""
+    return _guard(stats.overview, start, end, publisher, kind, series)
 
 
 @router.get("/api/prices/learn", dependencies=Auth)
@@ -198,10 +206,16 @@ class BoxInput(BaseModel):
     price: Optional[float] = Field(default=None, ge=0, le=100000)
     release_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     owned: bool = False
+    paid_price: Optional[float] = Field(default=None, ge=0, le=100000)  # somme payée (registre), ≠ prix public
+    purchase_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    shop: Optional[str] = Field(default=None, max_length=100)
 
 
 class OwnedInput(BaseModel):
     owned: bool
+    paid_price: Optional[float] = Field(default=None, ge=0, le=100000)
+    purchase_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    shop: Optional[str] = Field(default=None, max_length=100)
 
 
 @router.get("/api/boxes", dependencies=Auth)
@@ -216,7 +230,7 @@ def box_add(values: BoxInput):
 
 @router.put("/api/boxes/{box_id}/owned", dependencies=Auth)
 def box_owned(box_id: str, values: OwnedInput):
-    return _guard(purchases.set_box_owned, box_id, values.owned)
+    return _guard(purchases.set_box_owned, box_id, values.owned, values.paid_price, values.purchase_date, values.shop)
 
 
 # ---- commandes, réception, remboursement ----------------------------------------------------
@@ -236,6 +250,7 @@ class ReceiveInput(BaseModel):
 
 class RefundInput(BaseModel):
     amount: float = Field(ge=0, le=100000)
+    refunded_at: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")  # date du crédit (défaut : aujourd'hui)
 
 
 class TargetInput(BaseModel):
@@ -259,7 +274,7 @@ def todo_cancel(todo_id: int):
 
 @router.post("/api/todos/{todo_id}/refund", dependencies=Auth)
 def todo_refund(todo_id: int, values: RefundInput):
-    return _guard(purchases.refund, todo_id, values.amount)
+    return _guard(purchases.refund, todo_id, values.amount, values.refunded_at)
 
 
 @router.put("/api/todos/{todo_id}/target", dependencies=Auth)
@@ -282,7 +297,7 @@ class PlanInput(BaseModel):
     budget: Optional[float] = Field(default=None, ge=0, le=1000000)
     strategy: Literal["equilibre", "sorties", "completer", "economies"] = "equilibre"
     include_shipping: bool = True
-    cart: list[str] = Field(default_factory=list, max_length=500)
+    cart: list[str] = Field(default_factory=list, max_length=5000)
 
 
 @router.get("/api/budget/overview", dependencies=Auth)

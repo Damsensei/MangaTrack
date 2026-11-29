@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 
-from . import connectors, db, overrides, timeutil
+from . import connectors, db, ledger, overrides, timeutil
 
 # Éditeur pas encore lu (page série non synchronisée) : libellé explicite plutôt que « ? ».
 UNKNOWN_PUBLISHER = "Éditeur inconnu"
@@ -87,7 +87,13 @@ class Catalog:
             else:
                 self.box_possessions.pop(r["box_id"], None)
         self.personal = {r["series_id"]: dict(r) for r in q("SELECT * FROM series_personal")}
-        self.paid = {r["volume_id"]: r["paid_price"] for r in q("SELECT volume_id, paid_price FROM volume_notes WHERE paid_price IS NOT NULL")}
+        # Payé par tome : registre des dépenses (source unique, tous exemplaires confondus).
+        self.paid = ledger.paid_by_volume(connection)
+        self.paid_total = round(q(f"SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE {ledger.PAID_SQL}").fetchone()[0], 2)  # noqa: S608
+        # Commande en cours d'un tome : null | commande | precommande.
+        self.order_status = {r["ref_id"]: r["status"] for r in q(
+            "SELECT ref_id, status FROM todos WHERE kind='volume' AND status IN ('commande','precommande')")}
+        self.boxes = {r["id"]: dict(r) for r in q("SELECT * FROM boxes")}
         self.loaned = {r["volume_id"]: r["borrower"] for r in q("SELECT volume_id, borrower FROM loans WHERE returned_at IS NULL")}
         self.edition_prices = {r["edition_id"]: r["unit_price"] for r in q("SELECT * FROM edition_prices")}
         self.reading = {r["edition_id"]: r["read_upto"] for r in q("SELECT * FROM reading")}
@@ -132,13 +138,23 @@ class Catalog:
         self.editions_by_series = defaultdict(list)
         for edition in self.editions.values():
             self.editions_by_series[edition["series_id"]].append(edition)
+        # Mots-clés « édition spéciale » normalisés une fois (et non à chaque tome).
+        self._special = [k for k in (normalize(k) for k in self.settings["special_keywords"]) if k]
+        self._unit = {}
 
     # ---- prix ----------------------------------------------------------
     def unit_price(self, edition):
+        """Prix unitaire d'une édition (manuel, spécial, éditeur, type, défaut), mémorisé."""
+        found = self._unit.get(edition["id"])
+        if found is None:
+            found = self._unit[edition["id"]] = self._unit_price(edition)
+        return found
+
+    def _unit_price(self, edition):
         if edition["id"] in self.edition_prices:
             return self.edition_prices[edition["id"]], "manuel"
         title = normalize(edition.get("title"))
-        if any(normalize(k) in title for k in self.settings["special_keywords"] if normalize(k)):
+        if any(k in title for k in self._special):
             return float(self.settings["price_special"]), "édition spéciale"
         publisher = self.publishers.get(edition.get("publisher_id"))
         by_publisher = self.settings.get("price_by_publisher") or {}
@@ -245,7 +261,9 @@ class Catalog:
         self._universe[series_id] = sorted(rows, key=lambda r: (r["complete"], normalize(r["title"])))
         return self._universe[series_id]
 
-    def edition_view(self, edition_id):
+    def edition_view(self, edition_id, links=False):
+        """Vue d'une édition. `links` : séries liées et univers (coûteux, O(séries)) —
+        seulement pour la fiche série, jamais dans /api/data."""
         edition = self.editions[edition_id]
         meta = self.series_meta(edition["series_id"])
         volumes = self.volumes_by_edition.get(edition_id, [])
@@ -295,8 +313,7 @@ class Catalog:
             "first_acquired": acquired[0][:10] if acquired else None,
             "last_acquired": acquired[-1][:10] if acquired else None,
             "next_release": upcoming[0]["release_date"] if upcoming else None,
-            "related": self.related(edition["series_id"]),
-            "universe": self.universe(edition["series_id"]),
+            **({"related": self.related(edition["series_id"]), "universe": self.universe(edition["series_id"])} if links else {}),
             # Pile à lire : sans saisie, l'édition n'est pas comptée (lecture non suivie).
             "read_upto": read_upto,
             "read_count": read_count,
@@ -347,6 +364,7 @@ class Catalog:
             "local": volume["id"] in self.local_possessions,
             "paid": self.paid.get(volume["id"]),
             "loaned_to": self.loaned.get(volume["id"]),
+            "order_status": self.order_status.get(volume["id"]),
             # Lecture indépendante de la possession (tome emprunté, lu en bibliothèque…).
             "read": volume["id"] in self.reads,
             "read_at": self.reads.get(volume["id"]),
@@ -516,7 +534,8 @@ def statistics(catalog, editions, volumes):
             "reading_tracked": sum(1 for e in editions.values() if e["read_upto"] is not None),
             "to_read": sum(e["to_read"] or 0 for e in editions.values()),
             "to_read_value": round(sum(e["to_read_value"] or 0 for e in editions.values()), 2),
-            "paid_total": round(sum(v["paid"] for v in owned if v["paid"] is not None), 2),
+            # Payé = registre des dépenses entier (tomes, coffrets, port, remboursements).
+            "paid_total": catalog.paid_total,
             "paid_volumes": sum(1 for v in owned if v["paid"] is not None),
             "loans": sum(1 for v in owned if v["loaned_to"]),
             "local_changes": len(catalog.local_possessions) + len(catalog.local_follows),

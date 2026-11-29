@@ -1,5 +1,6 @@
 """Stockage SQLite : copie locale du catalogue MangaCollec et données propres à l'addon."""
 import json
+import secrets
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -168,14 +169,22 @@ def connect():
 
 
 _connection = None
+_generation = 0  # change à chaque nouvelle connexion : la version des données reste unique
+
+
+def data_version(connection):
+    """Version des données pour les ETag : nombre de lignes modifiées par la connexion
+    partagée (unique écrivain de l'application) depuis son ouverture."""
+    return f"{_generation}.{connection.total_changes}"
 
 
 @contextmanager
 def session():
     """Connexion unique partagée, protégée par un verrou (application mono-utilisateur)."""
-    global _connection
+    global _connection, _generation
     with _lock:
         if _connection is None:
+            _generation = secrets.randbits(32)
             connection = connect()
             try:
                 connection.executescript(SCHEMA)

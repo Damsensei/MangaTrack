@@ -16,8 +16,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import (auth, catalog, config, connectors, db, exports, features, ics_feed, notify, purchases, reading, runtime, scheduler,
-               shops, standalone, sync, timeutil)
+from fastapi.exceptions import RequestValidationError
+
+from . import (api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, purchases, reading,
+               runtime, scheduler, shops, standalone, sync, timeutil)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
@@ -29,7 +31,8 @@ PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "
 V4_STATIC = STATIC / "v4"
 V4_PUBLIC = re.compile(r"css/[a-z0-9-]{1,40}\.css")
 V4_PRIVATE = re.compile(r"(main|(core|pages)/[a-z0-9-]{1,40})\.js")
-TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
+TODO_STATUSES = ("a_acheter", "commande", "precommande", "achete", "abandonne")
+TODO_BULK_MAX = 5000  # sélection « tout » d'une grande collection (audit 4.0 : 521 tomes refusés à 500)
 
 
 def _asset_version():
@@ -75,6 +78,15 @@ app = FastAPI(title="MangaTrack", docs_url=None, redoc_url=None, openapi_url=Non
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(features.router)  # fonctions collectionneur v2 (app/features.py)
 app.include_router(standalone.router)  # v3 : corrections, connecteurs, exemplaires, commandes, budget
+app.include_router(api_v4.router)  # 4.0 : registre, achat direct, fiche série, listes, préférences
+
+
+@app.exception_handler(RequestValidationError)
+async def readable_validation(_request: Request, error: RequestValidationError):
+    """Erreurs de saisie lisibles (jamais le message brut de Pydantic à l'écran) ; le détail
+    structuré reste disponible dans `errors` pour les scripts."""
+    return JSONResponse({"detail": api_v4.readable_errors(error.errors()), "errors": api_v4.jsonable_errors(error.errors())},
+                        status_code=422)
 
 
 @app.middleware("http")
@@ -90,8 +102,8 @@ async def security(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
+    if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store"  # sauf réponse revalidable explicite (ETag de /api/data)
     return response
 
 
@@ -195,7 +207,12 @@ def login(values: LoginInput, request: Request):
 
 
 @app.post("/api/logout")
-def logout():
+def logout(request: Request):
+    """Déconnexion révocante : la version de session est incrémentée, donc tout cookie émis
+    auparavant (cet appareil et les autres) est refusé (401). Sans session valide, le cookie
+    est seulement effacé (personne ne peut déconnecter le compte sans y être connecté)."""
+    if auth.read(request.cookies.get(auth.COOKIE)):
+        auth.revoke_sessions()
     response = JSONResponse({"status": "ok"})
     response.delete_cookie(auth.COOKIE)
     return response
@@ -245,9 +262,17 @@ def asset_v4(path: str, request: Request):
 
 # ---- données ------------------------------------------------------------------
 @app.get("/api/data", dependencies=[Auth])
-def data():
+def data(request: Request):
+    """Store principal. ETag faible = version des données (compteur d'écritures de la
+    connexion + jour, car les états « paru / à paraître » dépendent de la date) : une
+    revalidation sans changement répond 304 sans recalculer ni renvoyer le corps."""
     with db.session() as connection:
-        return catalog.payload(connection)
+        tag = f'W/"{db.data_version(connection)}-{timeutil.today()}"'
+        headers = {"ETag": tag, "Cache-Control": "private, no-cache"}
+        if tag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
+            return Response(status_code=304, headers=headers)
+        body = catalog.payload(connection)
+    return JSONResponse(body, headers=headers)
 
 
 @app.get("/api/status", dependencies=[Auth])
@@ -274,8 +299,12 @@ def account_password(values: PasswordInput):
         raise HTTPException(status_code=400, detail="Mot de passe géré par un secret de déploiement (MANGACOLLEC_ADMIN_PASSWORD).")
     if not auth.verify_password(found[0], values.current):
         raise HTTPException(status_code=403, detail="Mot de passe actuel incorrect.")
-    auth.change_password(values.new)
-    return {"status": "ok"}
+    auth.change_password(values.new)  # révoque toutes les sessions existantes
+    # Cet appareil reste connecté avec un cookie de la nouvelle version ; les autres sont déconnectés.
+    response = JSONResponse({"status": "ok"})
+    response.set_cookie(auth.COOKIE, auth.issue(found[0]), max_age=config.SESSION_HOURS * 3600,
+                        httponly=True, secure=config.COOKIE_SECURE, samesite="strict")
+    return response
 
 
 class IntegrationsInput(BaseModel):
@@ -545,7 +574,9 @@ class TodoInput(BaseModel):
     kind: Literal["volume", "suggestion", "libre"] = "libre"
     ref_id: Optional[str] = Field(default=None, max_length=64)
     label: str = Field(min_length=1, max_length=300)
-    status: Literal[TODO_STATUSES] = "a_acheter"
+    # Un article naît « à acheter » ; les autres statuts passent par /order, /receive, /cancel
+    # ou POST /api/volumes/{id}/buy (registre des dépenses tenu à jour).
+    status: Literal["a_acheter"] = "a_acheter"
     priority: int = Field(default=2, ge=1, le=3)
     price: Optional[float] = Field(default=None, ge=0, le=10000)
     shop: Optional[str] = Field(default=None, max_length=100)
@@ -554,7 +585,7 @@ class TodoInput(BaseModel):
 
 class TodoPatch(BaseModel):
     label: Optional[str] = Field(default=None, min_length=1, max_length=300)
-    status: Optional[Literal[TODO_STATUSES]] = None
+    status: Optional[str] = Field(default=None, max_length=40)  # refusé (422) : voir update_todo
     priority: Optional[int] = Field(default=None, ge=1, le=3)
     price: Optional[float] = Field(default=None, ge=0, le=10000)
     shop: Optional[str] = Field(default=None, max_length=100)
@@ -564,7 +595,7 @@ class TodoPatch(BaseModel):
 
 
 class TodoBulk(BaseModel):
-    items: list[TodoInput] = Field(min_length=1, max_length=500)
+    items: list[TodoInput] = Field(min_length=1, max_length=TODO_BULK_MAX)
 
 
 def _insert_todo(connection, item):
@@ -597,33 +628,29 @@ def add_todos(values: TodoBulk):
 
 @app.patch("/api/todos/{todo_id}", dependencies=[Auth])
 def update_todo(todo_id: int, values: TodoPatch):
+    """Champs descriptifs seulement. Le statut suit la machine à états (commande, précommande,
+    réception, annulation, remboursement) via les routes dédiées : un seul chemin par transition."""
     changes = values.model_dump(exclude_unset=True)
+    if "status" in changes:
+        raise HTTPException(status_code=422, detail=(
+            "Le statut ne se modifie plus ici : utiliser POST /api/todos/{id}/order (commande ou précommande), "
+            "/receive (réception), /cancel (annulation) ou /refund (remboursement)."))
     if not changes:
         return {"status": "inchangé"}
-    # Budget : la date d'achat réelle est posée au passage à « acheté » (modifiable ensuite).
-    if "status" in changes and "purchased_at" not in changes:
-        changes["purchased_at"] = timeutil.today() if changes["status"] == "achete" else None
     with db.session() as connection:
-        if changes.get("status") == "achete" and "purchased_at" in changes:
-            row = connection.execute("SELECT status, purchased_at FROM todos WHERE id=?", (todo_id,)).fetchone()
-            if row and row["status"] == "achete" and row["purchased_at"]:
-                changes.pop("purchased_at")  # déjà acheté : ne pas écraser la date
-        before = connection.execute("SELECT * FROM todos WHERE id=?", (todo_id,)).fetchone()
         columns = ", ".join(f"{key}=?" for key in changes)
-        cursor = connection.execute(f"UPDATE todos SET {columns}, updated_at=? WHERE id=?",
+        cursor = connection.execute(f"UPDATE todos SET {columns}, updated_at=? WHERE id=?",  # noqa: S608 - champs du modèle
                                     [*changes.values(), timeutil.now_iso(), todo_id])
         if not cursor.rowcount:
             raise HTTPException(status_code=404)
-        # « Acheté » = reçu : le tome devient possédé (une seule fois, sans double dépense).
-        if changes.get("status") == "achete" and before and before["status"] != "achete":
-            row = dict(connection.execute("SELECT * FROM todos WHERE id=?", (todo_id,)).fetchone())
-            row["status"] = before["status"]
-            purchases.mark_received(connection, row, row["purchased_at"] or timeutil.today())
+        # Prix, boutique ou date de débit d'un article reçu : le registre suit.
+        ledger.sync_todo(connection, todo_id)
     return {"status": "ok"}
 
 
 @app.delete("/api/todos/{todo_id}", dependencies=[Auth])
 def delete_todo(todo_id: int):
+    """Retire l'article de la liste. Article reçu : la dépense reste dans le registre."""
     with db.session() as connection:
         connection.execute("DELETE FROM todos WHERE id=?", (todo_id,))
     return {"status": "ok"}

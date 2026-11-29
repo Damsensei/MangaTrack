@@ -1,0 +1,579 @@
+/* Paramètres — chaque réglage existe à un seul endroit (R-12).
+   Rubriques : Ma collection et données · Budget, prix et boutiques · Notifications · Connecteurs ·
+   Apparence · Compte · Avancé (interrupteur : système, journal, connecteurs détaillés, report ⇄).
+   Routes : #/parametres (liste sur mobile, 1re rubrique sur grand écran), #/parametres/<rubrique>.
+   N'utilise que des routes API existantes. */
+
+import * as store from "../core/store.js";
+import * as offline from "../core/offline.js";
+import { download, get, request, send } from "../core/api.js";
+import { href } from "../core/router.js";
+import {
+  Button, Check, EmptyState, ErrorState, Field, Modal, Notice, PageHead, Segmented, Skeleton, Switch, Tag,
+  confirmDialog, guard, h, icon, input, select, textarea, toast,
+} from "../core/ui.js";
+import { date, dateTime, num, plural } from "../core/format.js";
+
+const SECTIONS = [
+  { id: "donnees", label: "Ma collection et données", hint: "Importer, exporter, sauvegarder, partager", icon: "database", render: renderData },
+  { id: "prix", label: "Budget, prix et boutiques", hint: "Budget du mois, prix par défaut, boutiques", icon: "euro", render: renderPrices },
+  { id: "notifications", label: "Notifications", hint: "Discord, e-mail", icon: "bell", render: renderNotifications },
+  { id: "connecteurs", label: "Connecteurs", hint: "Sites et services externes, tous facultatifs", icon: "plug", render: renderConnectors },
+  { id: "apparence", label: "Apparence", hint: "Thème clair, sombre ou automatique", icon: "palette", render: renderAppearance },
+  { id: "compte", label: "Compte", hint: "Mot de passe, application, déconnexion", icon: "user", render: renderAccount },
+  { id: "avance", label: "Avancé", hint: "Système, journal, intégrations", icon: "terminal", render: renderAdvanced },
+];
+const EXPERT_KEY = "mt4:expert";
+export function isExpert() { try { return localStorage.getItem(EXPERT_KEY) === "1"; } catch { return false; } }
+function setExpert(on) { try { if (on) localStorage.setItem(EXPERT_KEY, "1"); else localStorage.removeItem(EXPERT_KEY); } catch { /* indisponible */ } }
+
+const wide = () => window.matchMedia("(min-width: 1024px)").matches;
+let token = 0;
+
+export function render(root, params, ctx) {
+  const section = SECTIONS.find((s) => s.id === params.section) || null;
+  const current = section || (wide() ? SECTIONS[0] : null);
+  if (current) ctx.setTitle(`${current.label} · Paramètres`);
+
+  const nav = h("nav", { class: "settings-nav", "aria-label": "Rubriques des paramètres" },
+    h("ul", { class: "list" }, SECTIONS.map((s) => h("li", {},
+      h("a", { class: "list-row settings-link", href: href("/parametres", s.id), "aria-current": current?.id === s.id ? "page" : null },
+        h("span", { class: "settings-ico" }, icon(s.icon)),
+        h("span", { class: "list-row-main" }, h("span", { text: s.label }), h("small", { text: s.hint })),
+        icon("chevron-right", "ico-s settings-chevron"))))));
+
+  const content = h("div", { class: "settings-content" });
+  const layout = h("div", { class: ["settings-layout", current ? "has-section" : "is-index"] }, nav, content);
+  root.append(h("div", { class: "page" },
+    PageHead(current && !wide() ? { title: current.label, back: { href: "#/parametres", label: "Paramètres" } } : { title: "Paramètres" }),
+    layout));
+  if (current) drawSection(current, content);
+  // Passage mobile ⇄ grand écran : la liste ou la rubrique doit rester cohérente.
+  const mq = window.matchMedia("(min-width: 1024px)");
+  const onChange = () => { if (!section) { root.replaceChildren(); render(root, params, ctx); } };
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+async function drawSection(section, content) {
+  const mine = ++token;
+  content.replaceChildren(Skeleton({ kind: "lines", count: 6 }));
+  try {
+    const nodes = await section.render(() => drawSection(section, content));
+    if (mine !== token) return;
+    content.replaceChildren(h("h2", { class: "sr-only", text: section.label }), ...[nodes].flat().filter(Boolean));
+  } catch (error) {
+    if (mine !== token) return;
+    content.replaceChildren(ErrorState({ message: error.message, onRetry: () => drawSection(section, content) }));
+  }
+}
+
+// ------------------------------------------------------------------ briques
+function card(title, intro, ...children) {
+  return h("section", { class: "card stack" },
+    h("div", { class: "stack-s" }, h("h3", { text: title }), intro ? h("p", { class: "muted small", text: intro }) : null),
+    ...children);
+}
+function form(onSubmit, ...children) {
+  return h("form", { class: "stack", novalidate: false, on: { submit: (e) => { e.preventDefault(); onSubmit(new FormData(e.target), e.submitter, e.target); } } }, ...children);
+}
+const submit = (label = "Enregistrer") => Button({ label, variant: "primary", type: "submit" });
+const numberInput = (name, value, attrs = {}) => input({ name, type: "number", inputmode: "decimal", step: "0.01", min: "0", value: value ?? "", ...attrs });
+const toNumber = (v) => (v === null || v === "" ? null : Number(String(v).replace(",", ".")));
+
+async function saveSettings(values, button, message = "Enregistré.") {
+  return guard(button, async () => {
+    const all = await send("/api/settings", "PUT", values);
+    store.patchSettings(all);
+    toast(message, { tone: "success" });
+    return all;
+  });
+}
+
+function copyField(value, label) {
+  const field = input({ value, readonly: true, "aria-label": label });
+  return h("div", { class: "row" }, h("div", { class: "grow" }, field),
+    Button({ label: "Copier", icon: "copy", onClick: async () => {
+      try { await navigator.clipboard.writeText(value); toast("Adresse copiée.", { tone: "success" }); } catch { field.select(); }
+    } }));
+}
+
+// ------------------------------------------------------------------ Ma collection et données
+async function renderData(redraw) {
+  const [sources, status, gift, calendar] = await Promise.all([
+    get("/api/sources"), store.loadStatus().catch(() => ({})), get("/api/gift").catch(() => ({})), get("/api/calendar").catch(() => ({})),
+  ]);
+  const c = sources.counts || {};
+  const report = h("div", { class: "stack-s", "aria-live": "polite" });
+
+  // Import : aperçu d'abord (aucune écriture), puis confirmation explicite.
+  async function preview(run, label) {
+    const r = await run({ preview: true });
+    let unown = false;
+    const lines = [
+      h("li", {}, h("strong", { text: num(r.added) }), ` tome(s) deviendront possédés · ${num(r.already)} déjà possédé(s)`),
+      r.to_create?.length ? h("li", {}, h("strong", { text: num(r.to_create.length) }), ` série(s) créée(s) : ${r.to_create.slice(0, 6).map((x) => x.title).join(", ")}${r.to_create.length > 6 ? "…" : ""}`) : null,
+      r.unmatched_count ? h("li", {}, `${num(r.unmatched_count)} ligne(s) non reconnue(s) : ${r.unmatched.slice(0, 8).join(" · ")}`) : null,
+      r.conflicts_count ? h("li", {}, `${num(r.conflicts_count)} conflit(s) : ${r.conflicts.slice(0, 8).join(" · ")}`) : null,
+    ];
+    const modal = Modal({
+      title: `Aperçu de l'import — ${label}`,
+      content: h("div", { class: "stack" },
+        Notice({ text: "Rien n'est encore enregistré. Vérifiez puis confirmez." }),
+        h("ul", { class: "stack-s import-summary" }, lines),
+        r.conflicts_count ? Check({ label: `Appliquer aussi les ${r.conflicts_count} « non possédé » (retire ces tomes de la collection)`, onChange: (v) => { unown = v; } }) : null),
+      actions: [
+        { label: "Annuler", variant: "ghost", value: false },
+        { label: "Importer", variant: "primary", onClick: async (e, m) => {
+          const done = await guard(e.currentTarget, () => run({ preview: false, unown }));
+          if (!done) return;
+          m.close(true);
+          report.replaceChildren(Notice({ tone: done.unmatched_count || done.conflicts_count ? "warn" : "ok", text: done.summary || "Import terminé." }));
+          toast("Import terminé.", { tone: "success" });
+          store.revalidate({ delay: 0 });
+        } },
+      ],
+    });
+    return modal.closed;
+  }
+
+  const createBox = h("input", { type: "checkbox", name: "create", checked: true });
+  const fileInput = h("input", { type: "file", accept: ".csv,.txt,.xlsx", class: "sr-only", id: "import-file" });
+  fileInput.addEventListener("change", () => guard(null, async () => {
+    const file = fileInput.files[0];
+    fileInput.value = "";
+    if (!file) return;
+    const xlsx = file.name.toLowerCase().endsWith(".xlsx");
+    const body = xlsx ? await file.arrayBuffer() : await file.text();
+    const run = ({ preview: p, unown }) => request(`/api/import/${xlsx ? "xlsx" : "csv"}?create=${createBox.checked}&name=${encodeURIComponent(file.name.slice(0, 80))}${p ? "&preview=true" : ""}${unown ? "&allow_unown=true" : ""}`,
+      { method: "POST", body, headers: { "Content-Type": xlsx ? "application/octet-stream" : "text/csv" } }).then((r) => r.json());
+    await preview(run, file.name);
+  }));
+  const isbnArea = textarea({ name: "text", rows: "3", placeholder: "Un ISBN par ligne : ces tomes seront marqués possédés", minlength: "10" });
+
+  const importCard = card("Importer", "Fichier CSV ou Excel (colonnes Série, Tome, ISBN, Possédé, Éditeur — par exemple l'export d'un autre site), ou simple liste d'ISBN.",
+    h("div", { class: "btn-row" },
+      h("label", { class: "btn btn--primary", for: "import-file" }, icon("upload"), "Choisir un fichier…"), fileInput,
+      h("label", { class: "check" }, createBox, h("span", { text: "Créer les séries inconnues" }))),
+    form((data, button) => {
+      const text = String(data.get("text") || "").trim();
+      if (text.length < 10) { toast("Collez au moins un ISBN.", { tone: "error" }); return; }
+      guard(button, () => preview(({ preview: p }) => send(`/api/import/isbn${p ? "?preview=true" : ""}`, "POST", { text }), "liste d'ISBN"));
+    }, Field({ label: "Liste d'ISBN", control: isbnArea }), h("div", {}, Button({ label: "Vérifier la liste", type: "submit" }))),
+    report,
+    sources.imports?.length ? h("details", { class: "disclosure" }, h("summary", { text: `Historique des imports (${sources.imports.length})` }),
+      h("ul", { class: "list" }, sources.imports.map((i) => h("li", { class: "list-row" }, h("span", { class: "list-row-main" }, h("span", { text: i.label }), h("small", { text: `${dateTime(i.at)} · ${i.summary}` })))))) : null);
+
+  const exportCard = card("Exporter", "Toute votre collection, réimportable ici ou ailleurs.",
+    h("div", { class: "btn-row" },
+      Button({ label: "Collection (CSV)", icon: "download", onClick: (e) => guard(e.currentTarget, () => download("/api/export/collection.csv", "collection.csv")) }),
+      Button({ label: "Classeur Excel complet", icon: "download", onClick: (e) => guard(e.currentTarget, () => download("/api/export/workbook.xlsx", "collection.xlsx")) }),
+      status.mail ? Button({ label: "Envoyer par e-mail", icon: "mail", onClick: () => mailDialog(status) }) : null),
+    status.mail ? null : h("p", { class: "muted small", text: "Envoi par e-mail indisponible : aucun serveur d'envoi (SMTP) n'est configuré pour cette installation." }));
+
+  const restoreInput = h("input", { type: "file", accept: "application/json,.json", class: "sr-only", id: "restore-file" });
+  restoreInput.addEventListener("change", () => guard(null, async () => {
+    const file = restoreInput.files[0];
+    restoreInput.value = "";
+    if (!file) return;
+    const ok = await confirmDialog({ title: "Restaurer cette sauvegarde ?", text: `Vos données personnelles (liste d'achats, notes, exemplaires, prêts, saisies locales, réglages) seront remplacées par celles de « ${file.name} ».`, confirmLabel: "Restaurer", danger: true });
+    if (!ok) return;
+    const r = await request("/api/backup/restore", { method: "POST", body: await file.text(), headers: { "Content-Type": "application/json" } }).then((x) => x.json());
+    const parts = Object.entries(r.restored || {}).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`);
+    toast(`Restauré : ${parts.join(", ") || "rien"}.`, { tone: "success" });
+    await store.load({ force: true });
+    redraw();
+  }));
+  const backupCard = card("Sauvegardes", "Tout ce qui est à vous tient dans la sauvegarde personnelle. Rangez-la où vous voulez (cloud, NAS…). Sauvegarde automatique chaque nuit si un dossier de sauvegarde est configuré sur le serveur.",
+    h("div", { class: "btn-row" },
+      Button({ label: "Sauvegarde personnelle (.json)", icon: "download", variant: "primary", onClick: (e) => guard(e.currentTarget, () => download("/api/backup/personal.json", "mangatrack-perso.json")) }),
+      h("label", { class: "btn", for: "restore-file" }, icon("upload"), "Restaurer…"), restoreInput),
+    h("details", { class: "disclosure" }, h("summary", { text: "Base complète (.db)" }),
+      h("div", { class: "stack-s" },
+        Notice({ tone: "warn", text: "La base complète contient aussi les secrets enregistrés dans l'application (webhook Discord, clés). Conservez ce fichier en lieu sûr." }),
+        h("div", {}, Button({ label: "Télécharger la base complète", icon: "download", onClick: (e) => guard(e.currentTarget, () => download("/api/backup/full.sqlite", "mangatrack.db")) })))));
+
+  const shareCard = card("Partager", null,
+    h("div", { class: "stack-s" }, h("h4", { text: "Liste cadeaux" }),
+      h("p", { class: "muted small", text: "Une page en lecture seule, sans connexion, pour la famille et les amis : les éléments « À acheter » marqués cadeau, avec prix indicatif et liens boutiques." }),
+      gift.token ? giftBlock(gift, redraw) : h("div", {}, Button({ label: "Créer la liste cadeaux", icon: "share", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/gift", "POST", { action: "create" }); redraw(); }) }))),
+    h("hr"),
+    h("div", { class: "stack-s" }, h("h4", { text: "Agenda des sorties" }),
+      h("p", { class: "muted small", text: "Abonnez votre agenda (téléphone, Google Agenda, Outlook) aux sorties des séries suivies : mis à jour automatiquement." }),
+      calendar.token ? calendarBlock(calendar.token, redraw) : h("div", {}, Button({ label: "Créer l'adresse d'abonnement", icon: "calendar", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/calendar", "POST", {}); redraw(); }) }))));
+
+  const summary = Notice({ text: `Dans MangaTrack : ${plural(c.local_series || 0, "série créée", "séries créées")}, ${plural(c.local_follows || 0, "édition suivie", "éditions suivies")}, ${plural(c.local_possessions || 0, "tome possédé", "tomes possédés")}. Votre collection est la référence ; les sites externes ne sont que des sources facultatives.` });
+  return [summary, importCard, exportCard, backupCard, shareCard];
+}
+
+function giftBlock(gift, redraw) {
+  const url = `${location.origin}/gift/${gift.token}`;
+  return h("div", { class: "stack-s" },
+    form(async (data, button) => { await guard(button, () => send("/api/gift", "POST", { action: "title", title: String(data.get("title") || "") }), { success: "Titre enregistré." }); },
+      h("div", { class: "row" }, h("div", { class: "grow" }, Field({ label: "Titre de la page", control: input({ name: "title", maxlength: "120", value: gift.title || "", placeholder: "Idées cadeaux mangas" }) })), h("div", { class: "self-end" }, Button({ label: "Renommer", type: "submit" })))),
+    copyField(url, "Adresse de la liste cadeaux"),
+    h("div", { class: "btn-row" },
+      navigator.share ? Button({ label: "Partager", icon: "share", onClick: () => navigator.share({ title: gift.title || "Idées cadeaux mangas", url }).catch(() => {}) }) : null,
+      Button({ label: "Aperçu", icon: "external", href: url, attrs: { target: "_blank", rel: "noopener" } }),
+      Button({ label: "Nouvelle adresse", variant: "ghost", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/gift", "POST", { action: "create" }); redraw(); }) }),
+      Button({ label: "Désactiver", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/gift", "POST", { action: "disable" }); redraw(); }) })));
+}
+
+function calendarBlock(tokenValue, redraw) {
+  const url = `${location.origin}/calendar/${tokenValue}.ics`;
+  return h("div", { class: "stack-s" },
+    copyField(url, "Adresse du calendrier"),
+    h("div", { class: "btn-row" },
+      Button({ label: "S'abonner", icon: "calendar", href: url.replace(/^https?:/, "webcal:") }),
+      Button({ label: "Nouvelle adresse", variant: "ghost", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/calendar", "POST", {}); redraw(); }) }),
+      Button({ label: "Désactiver", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/calendar", "POST", { action: "disable" }); redraw(); }) })),
+    h("p", { class: "muted small", text: "Adresse secrète : la partager donne accès au planning des sorties, rien d'autre. « Nouvelle adresse » invalide l'ancienne." }));
+}
+
+function mailDialog(status) {
+  const to = input({ name: "to", type: "email", required: true, multiple: true, value: status.mail_default_to || "", autocomplete: "email" });
+  const subject = input({ name: "subject", value: "Ma collection manga", maxlength: "200" });
+  Modal({
+    title: "Envoyer le classeur",
+    content: h("div", { class: "stack" }, Field({ label: "Destinataire(s)", control: to, help: "Séparez plusieurs adresses par une virgule." }), Field({ label: "Objet", control: subject })),
+    actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: "Envoyer", variant: "primary", icon: "mail", onClick: async (e, m) => {
+      const list = to.value.split(/[,;\s]+/).filter(Boolean);
+      if (!list.length) { toast("Indiquez au moins une adresse.", { tone: "error" }); return; }
+      const ok = await guard(e.currentTarget, () => send("/api/mail", "POST", { to: list, subject: subject.value || "Ma collection manga" }));
+      if (ok) { m.close(true); toast("Classeur envoyé.", { tone: "success" }); }
+    } }],
+  });
+}
+
+// ------------------------------------------------------------------ Budget, prix et boutiques
+async function renderPrices(redraw) {
+  const st = store.settings();
+  const expert = isExpert();
+
+  const budget = card("Budget du mois", "Le montant que vous vous autorisez chaque mois. Les budgets annuels, exceptionnels et par série se règlent dans Achats › Budget.",
+    form((data, button) => saveSettings({
+      monthly_budget: toNumber(data.get("monthly_budget")) ?? 0, shipping_per_order: toNumber(data.get("shipping")) ?? 0,
+      budget_strict: data.get("strict") === "on", budget_carry_over: data.get("carry") === "on",
+    }, button, "Budget enregistré."),
+    h("div", { class: "form-grid" },
+      Field({ label: "Budget mensuel (€)", control: numberInput("monthly_budget", st.monthly_budget, { max: "100000" }) }),
+      Field({ label: "Frais de port par commande (€)", control: numberInput("shipping", st.shipping_per_order, { max: "1000" }), help: "Ajoutés à chaque commande en ligne." })),
+    h("div", { class: "stack-s" },
+      Switch({ name: "strict", label: "Budget strict : signaler tout achat qui dépasse", checked: Boolean(st.budget_strict) }),
+      Switch({ name: "carry", label: "Reporter le reste non dépensé sur le mois suivant", checked: Boolean(st.budget_carry_over) })),
+    h("div", { class: "form-actions" }, submit())));
+
+  const types = Object.entries(st.price_by_type || {});
+  const defaults = card("Prix par défaut", "Un tome vaut le dernier prix neuf relevé en boutique, sinon le prix de son édition, sinon ces prix moyens. Sert à estimer la valeur et le coût pour compléter — jamais confondu avec ce que vous avez payé.",
+    form(async (data, button) => {
+      const byType = Object.fromEntries(types.map(([k]) => [k, toNumber(data.get(`type:${k}`)) ?? 0]));
+      const ok = await saveSettings({
+        price_by_type: byType, price_default: toNumber(data.get("default")) ?? 0, price_special: toNumber(data.get("special")) ?? 0,
+        used_ratio: toNumber(data.get("ratio")) ?? 0,
+        special_keywords: String(data.get("keywords") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      }, button, "Prix enregistrés : valeurs recalculées.");
+      if (ok) store.load({ force: true }).catch(() => {});
+    },
+    h("div", { class: "form-grid" },
+      types.map(([k, v]) => Field({ label: `${k} (€)`, control: numberInput(`type:${k}`, v) })),
+      Field({ label: "Autres types (€)", control: numberInput("default", st.price_default) }),
+      Field({ label: "Éditions spéciales (€)", control: numberInput("special", st.price_special) }),
+      Field({ label: "Coefficient occasion", control: numberInput("ratio", st.used_ratio, { max: "2" }), help: "0,55 = un tome d'occasion vaut 55 % du neuf." }),
+      Field({ label: "Mots-clés « édition spéciale »", control: input({ name: "keywords", value: (st.special_keywords || []).join(", ") }), help: "Séparés par des virgules.", full: true })),
+    h("div", { class: "form-actions" }, submit())));
+
+  // Prix par éditeur : lignes modifiables.
+  const publishers = [...new Set(store.editions().map((e) => e.publisher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const rows = Object.entries(st.price_by_publisher || {});
+  const pubList = h("div", { class: "stack-s" });
+  const pubRow = (name = "", price = "") => {
+    const row = h("div", { class: "row pub-row" },
+      h("div", { class: "grow" }, select({ name: "publisher", value: name, "aria-label": "Éditeur" }, [["", "Choisir un éditeur…"], ...[...new Set([name, ...publishers].filter(Boolean))].map((p) => [p, p])])),
+      h("div", { class: "pub-price" }, numberInput("price", price, { "aria-label": "Prix unitaire (€)" })),
+      Button({ label: "Retirer", icon: "trash", variant: "ghost", iconOnly: true, onClick: () => row.remove() }));
+    return row;
+  };
+  rows.forEach(([n, p]) => pubList.append(pubRow(n, p)));
+  const byPublisher = card("Prix par éditeur", "Prix unitaire appliqué aux éditions d'un éditeur quand aucun prix plus précis n'est connu.",
+    form(async (_data, button, el) => {
+      const values = {};
+      el.querySelectorAll(".pub-row").forEach((row) => {
+        const name = row.querySelector("[name=publisher]").value;
+        const price = toNumber(row.querySelector("[name=price]").value);
+        if (name && price !== null) values[name] = price;
+      });
+      const ok = await saveSettings({ price_by_publisher: values }, button, "Prix par éditeur enregistrés.");
+      if (ok) store.load({ force: true }).catch(() => {});
+    }, pubList,
+    h("div", { class: "form-actions" }, Button({ label: "Ajouter un éditeur", icon: "plus", onClick: () => pubList.append(pubRow()) }), submit())));
+
+  const shops = (st.shops || []).map((s) => ({ ...s }));
+  const shopList = h("ul", { class: "list" });
+  const drawShops = () => shopList.replaceChildren(...shops.map((s, i) => h("li", { class: "list-row" },
+    h("span", { class: "list-row-main" }, h("span", { text: s.name }),
+      h("span", { class: "row" }, Tag(s.condition === "occasion" ? "Occasion" : "Neuf", { tone: s.condition === "occasion" ? "loan" : "owned", icon: s.condition === "occasion" ? "refresh" : "package" }),
+        s.auto ? Tag("Relevé de prix", { tone: "brand", icon: "euro" }) : null, s.preview ? Tag("Aperçu", { icon: "search" }) : null)),
+    Button({ label: `Modifier ${s.name}`, icon: "edit", variant: "ghost", iconOnly: true, onClick: () => editShop(shops, i, drawShops, expert) }))));
+  drawShops();
+  const shopsCard = card("Boutiques", "Liens « Où l'acheter » des fiches et relevés de prix. {isbn}, {isbn10} et {query} (série + tome) sont remplacés dans l'adresse.",
+    shopList,
+    h("div", { class: "form-actions" },
+      Button({ label: "Ajouter une boutique", icon: "plus", onClick: () => { shops.push({ id: `boutique${shops.length + 1}`, name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false, preview: "", browser_ua: false }); editShop(shops, shops.length - 1, drawShops, expert, true); } }),
+      Button({ label: "Enregistrer les boutiques", variant: "primary", onClick: (e) => saveShops(shops, e.currentTarget, redraw) })));
+  return [budget, defaults, byPublisher, shopsCard];
+}
+
+function editShop(shops, index, redrawList, expert, isNew = false) {
+  const s = shops[index];
+  const f = {
+    name: input({ name: "name", value: s.name, required: true, maxlength: "60" }),
+    id: input({ name: "id", value: s.id, required: true, pattern: "[a-z0-9_\\-]{1,40}", maxlength: "40" }),
+    condition: select({ name: "condition", value: s.condition }, [["neuf", "Neuf"], ["occasion", "Occasion"]]),
+    url: input({ name: "url", type: "url", value: s.url, required: true, maxlength: "500" }),
+    buy: input({ name: "buy_url", type: "url", value: s.buy_url || "", maxlength: "500", placeholder: "facultatif" }),
+    preview: select({ name: "preview", value: s.preview || "" }, [["", "Lien seul"], ["jsonld", "Aperçu : données produit"], ["vinted", "Aperçu : Vinted"]]),
+  };
+  const auto = h("input", { type: "checkbox", checked: Boolean(s.auto) });
+  const ua = h("input", { type: "checkbox", checked: Boolean(s.browser_ua) });
+  Modal({
+    title: isNew ? "Nouvelle boutique" : `Modifier ${s.name}`,
+    content: h("div", { class: "stack" },
+      Field({ label: "Nom", control: f.name }),
+      Field({ label: "Adresse de recherche", control: f.url, help: "Ex. https://exemple.fr/recherche?q={isbn}" }),
+      Field({ label: "Fiche produit directe", control: f.buy, help: "Facultatif, avec {isbn} ou {isbn10}." }),
+      h("div", { class: "form-grid" }, Field({ label: "État", control: f.condition }), Field({ label: "Aperçu des résultats", control: f.preview })),
+      h("label", { class: "check" }, auto, h("span", { text: "Relevé de prix automatique" })),
+      expert ? h("label", { class: "check" }, ua, h("span", { text: "Se présenter comme un navigateur (certains sites refusent sinon)" })) : null,
+      expert ? Field({ label: "Identifiant technique", control: f.id }) : null),
+    actions: [
+      isNew ? null : { label: "Supprimer", variant: "danger", icon: "trash", onClick: (_e, m) => { shops.splice(index, 1); m.close(); redrawList(); toast("Boutique retirée : pensez à enregistrer."); } },
+      { label: "Annuler", variant: "ghost", onClick: (_e, m) => { if (isNew) { shops.splice(index, 1); } m.close(); redrawList(); } },
+      { label: "Valider", variant: "primary", onClick: (_e, m) => {
+        if (!f.url.value.startsWith("https://") || f.url.value.length < 10) { toast("L'adresse doit commencer par https://", { tone: "error" }); return; }
+        const id = (expert ? f.id.value : s.id).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40) || `boutique${index + 1}`;
+        shops[index] = { ...s, id, name: f.name.value.trim() || s.name, condition: f.condition.value, url: f.url.value.trim(),
+          buy_url: f.buy.value.trim() || undefined, preview: f.preview.value, auto: auto.checked, browser_ua: expert ? ua.checked : Boolean(s.browser_ua) };
+        m.close(); redrawList(); toast("Modifié : pensez à enregistrer les boutiques.");
+      } },
+    ].filter(Boolean),
+  });
+}
+
+async function saveShops(shops, button, redraw) {
+  const clean = shops.filter((s) => s.id && s.url?.length > 8).map(({ id, name, condition, url, auto, preview, browser_ua, buy_url }) =>
+    ({ id, name, condition, url, auto: Boolean(auto), preview: preview || "", browser_ua: Boolean(browser_ua), ...(buy_url ? { buy_url } : {}) }));
+  const ok = await saveSettings({ shops: clean }, button, "Boutiques enregistrées.");
+  if (ok) redraw();
+}
+
+// ------------------------------------------------------------------ Notifications
+async function renderNotifications(redraw) {
+  const status = await store.loadStatus({ force: true });
+  const st = store.settings();
+  const acc = status.account || {};
+  const discord = card("Discord", "Rappels de sortie, nouveaux tomes annoncés et récapitulatif du budget, dans un salon Discord.",
+    h("div", { class: "row" }, status.discord ? Tag("Webhook configuré", { tone: "read", icon: "check" }) : Tag("Webhook absent", { tone: "unreleased", icon: "info" }),
+      acc.discord_locked ? Tag("Défini par le déploiement", { icon: "shield" }) : null),
+    acc.discord_locked ? null : form(async (data, button) => {
+      const value = String(data.get("discord") || "").trim();
+      if (!value) { toast("Collez l'adresse du webhook.", { tone: "error" }); return; }
+      const ok = await guard(button, () => send("/api/account/integrations", "PUT", { discord_webhook: value }), { success: "Webhook enregistré." });
+      if (ok) { await store.loadStatus({ force: true }); redraw(); }
+    }, Field({ label: "Adresse du webhook", control: input({ name: "discord", type: "url", autocomplete: "off", placeholder: status.discord ? "Configuré — collez une nouvelle adresse pour le remplacer" : "https://discord.com/api/webhooks/…" }), help: "Discord › Paramètres du salon › Intégrations › Webhooks." }),
+    h("div", { class: "form-actions" }, submit(status.discord ? "Remplacer" : "Enregistrer"),
+      status.discord ? Button({ label: "Retirer le webhook", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/account/integrations", "PUT", { discord_webhook: "" }); await store.loadStatus({ force: true }); redraw(); }, { success: "Webhook retiré." }) }) : null)),
+    h("hr"),
+    form((data, button) => saveSettings({
+      notify_enabled: data.get("enabled") === "on", notify_new_volumes: data.get("newvol") === "on",
+      notify_days_before: String(data.get("days") || "").split(/[,;\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 60),
+      upcoming_days: Number(data.get("upcoming")) || 90,
+    }, button, "Notifications enregistrées."),
+    h("div", { class: "stack-s" },
+      Switch({ name: "enabled", label: "Alertes de sortie", checked: Boolean(st.notify_enabled) }),
+      Switch({ name: "newvol", label: "Nouveaux tomes annoncés", checked: Boolean(st.notify_new_volumes) })),
+    h("div", { class: "form-grid" },
+      Field({ label: "Rappels (jours avant la sortie)", control: input({ name: "days", value: (st.notify_days_before || []).join(", "), placeholder: "7, 0" }), help: "0 = le jour même. Séparés par des virgules." }),
+      Field({ label: "Horizon des sorties à venir (jours)", control: input({ name: "upcoming", type: "number", min: "1", max: "730", value: st.upcoming_days ?? 90 }) })),
+    h("div", { class: "form-actions" }, submit())),
+    h("div", { class: "btn-row" }, [["test", "Envoyer un message de test", "bell"], ["releases", "Envoyer les alertes dues", "calendar"], ["budget", "Récapitulatif du budget", "euro"]].map(([action, label, ico]) =>
+      Button({ label, icon: ico, size: "small", attrs: { disabled: !status.discord, title: status.discord ? null : "Configurez d'abord le webhook" },
+        onClick: (e) => guard(e.currentTarget, async () => { const r = await send(`/api/notify/${action}`, "POST", {}); toast(`${plural(r.sent ?? 0, "message envoyé", "messages envoyés")}.`, { tone: "success" }); }) }))));
+
+  const mail = card("E-mail", "Envoi du classeur de votre collection par e-mail.",
+    status.mail
+      ? h("div", { class: "stack-s" }, Tag("Serveur d'envoi configuré", { tone: "read", icon: "check" }),
+        status.mail_default_to ? h("p", { class: "small" }, "Destinataire par défaut : ", h("strong", { text: status.mail_default_to })) : null,
+        h("div", {}, Button({ label: "Envoyer le classeur maintenant", icon: "mail", onClick: () => mailDialog(status) })))
+      : Notice({ text: "Aucun serveur d'envoi (SMTP) n'est configuré. Il se règle par les variables de déploiement de l'installation (voir docs/configuration.md)." }));
+  return [discord, mail];
+}
+
+// ------------------------------------------------------------------ Connecteurs
+async function renderConnectors(redraw) {
+  const [list, sources, status] = await Promise.all([get("/api/connectors"), get("/api/sources"), store.loadStatus().catch(() => ({}))]);
+  const expert = isExpert();
+  const intro = Notice({ text: "Tous facultatifs : votre collection, vos achats et votre budget fonctionnent sans eux, même sans Internet. Un connecteur désactivé ne fait aucune requête." });
+  const rows = h("ul", { class: "list" }, list.map((c) => {
+    const health = c.last_error && (!c.last_ok || c.last_error_at > c.last_ok)
+      ? Tag("Erreur récente", { tone: "missing", icon: "alert", title: c.last_error })
+      : c.last_ok ? Tag("Fonctionne", { tone: "read", icon: "check", title: `Dernier succès : ${dateTime(c.last_ok)}` }) : null;
+    return h("li", { class: "list-row connector-row" },
+      h("span", { class: "list-row-main" },
+        h("span", { class: "row" }, h("strong", { text: c.name }), c.enabled ? health : null),
+        h("small", { text: c.capabilities.map((x) => x.label).join(" · ") }),
+        expert ? h("small", { text: c.terms }) : null),
+      Switch({ label: c.enabled ? "Actif" : "Inactif", checked: c.enabled, onChange: (checked, e) => guard(null, async () => {
+        e.target.disabled = true;
+        try { await send(`/api/connectors/${encodeURIComponent(c.id)}`, "PUT", { enabled: checked }); } finally { e.target.disabled = false; }
+        toast(`${c.name} ${checked ? "activé" : "désactivé"}.`, { tone: "success" });
+        redraw();
+      }) }));
+  }));
+  const parts = [intro, card("Sources de données", null, rows)];
+
+  const mc = sources.mangacollec || {};
+  const counts = sources.counts || {};
+  if (mc.enabled || counts.mangacollec_possessions) {
+    parts.push(card("MangaCollec", "Importer et synchroniser un profil public MangaCollec.",
+      h("div", { class: "row" }, mc.enabled ? Tag("Source active", { tone: "read", icon: "check" }) : Tag("Source désactivée", { tone: "unreleased", icon: "info" }),
+        h("span", { class: "muted small", text: `${mc.user ? `Profil ${mc.user}` : "Aucun profil"} · ${plural(counts.mangacollec_possessions || 0, "tome")} · synchronisé ${date(mc.last_sync)}` })),
+      status.account?.user_locked ? null : form(async (data, button) => {
+        const ok = await guard(button, () => send("/api/account/integrations", "PUT", { mangacollec_user: String(data.get("mc") || "").trim() }), { success: "Profil enregistré." });
+        if (ok) redraw();
+      }, h("div", { class: "row" }, h("div", { class: "grow" }, Field({ label: "Pseudo MangaCollec", control: input({ name: "mc", value: status.user || "", required: true, pattern: "[\\w.\\-]+", maxlength: "60" }) })), h("div", { class: "self-end" }, submit()))),
+      h("div", { class: "btn-row" },
+        Button({ label: "Adopter en local", icon: "download", variant: "primary", title: "Copie suivis et possessions dans votre collection : vous pourrez ensuite désactiver MangaCollec sans rien perdre.",
+          onClick: (e) => guard(e.currentTarget, async () => { const r = await send("/api/sources/mangacollec/adopt", "POST", {}); toast(`Adopté : ${r.summary}.`, { tone: "success" }); await store.load({ force: true }); redraw(); }) }),
+        mc.enabled ? Button({ label: "Synchroniser", icon: "sync", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/sync", "POST", { mode: "complet" }); toast("Synchronisation lancée."); }) }) : null,
+        Button({ label: mc.enabled ? "Désactiver la source" : "Réactiver la source", variant: mc.enabled ? "danger" : "secondary", onClick: async (e) => {
+          if (mc.enabled && !await confirmDialog({ title: "Désactiver MangaCollec ?", text: "Sans « Adopter en local » au préalable, ses tomes disparaissent de la collection (réversible en réactivant).", confirmLabel: "Désactiver", danger: true })) return;
+          await guard(e.currentTarget, async () => { await send("/api/sources/mangacollec", "PUT", { enabled: !mc.enabled }); await store.load({ force: true }); redraw(); });
+        } }))));
+  }
+  return parts;
+}
+
+// ------------------------------------------------------------------ Apparence
+async function renderAppearance() {
+  const current = window.Theme?.get?.() || "auto";
+  return [card("Thème", "Mémorisé sur cet appareil.",
+    Segmented({ label: "Thème", value: current, options: [
+      { value: "auto", label: "Automatique", icon: "refresh" }, { value: "light", label: "Clair", icon: "palette" }, { value: "dark", label: "Sombre", icon: "palette" },
+    ], onChange: (mode) => { window.Theme?.set?.(mode); toast(`Thème : ${{ auto: "automatique (système)", light: "clair", dark: "sombre" }[mode]}.`); } }),
+    h("p", { class: "muted small", text: "« Automatique » suit le réglage clair/sombre de votre téléphone ou ordinateur." }))];
+}
+
+// ------------------------------------------------------------------ Compte
+async function renderAccount() {
+  const status = await store.loadStatus().catch(() => ({}));
+  const acc = status.account || {};
+  const account = card("Mon compte", null,
+    h("dl", { class: "kv" }, h("dt", { text: "Connecté en tant que" }), h("dd", {}, h("strong", { text: acc.username || "—" }))),
+    acc.source === "assistant"
+      ? form(async (data, button, el) => {
+        const ok = await guard(button, () => send("/api/account/password", "POST", { current: data.get("current"), new: data.get("new") }), { success: "Mot de passe changé." });
+        if (ok) el.reset();
+      }, h("h4", { text: "Changer le mot de passe" }),
+      h("div", { class: "form-grid" },
+        Field({ label: "Mot de passe actuel", control: input({ name: "current", type: "password", autocomplete: "current-password", required: true }) }),
+        Field({ label: "Nouveau mot de passe", control: input({ name: "new", type: "password", autocomplete: "new-password", minlength: "10", required: true }), help: "10 caractères minimum." })),
+      h("div", { class: "form-actions" }, submit("Changer le mot de passe")))
+      : Notice({ text: "Le mot de passe est défini par le déploiement (variable d'environnement) : il se change côté serveur." }));
+
+  const prompt = offline.getInstallPrompt();
+  const app = card("Application sur l'écran d'accueil", "MangaTrack s'installe comme une application : plein écran, icône, consultation hors ligne de la dernière copie.",
+    offline.isInstalled() ? Tag("Installée sur cet appareil", { tone: "read", icon: "check" })
+      : prompt ? h("div", {}, Button({ label: "Installer l'application", icon: "download", variant: "primary", onClick: async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); } }))
+        : h("p", { class: "small", text: "Dans le menu du navigateur : « Ajouter à l'écran d'accueil » (iPhone : bouton Partager) ou « Installer l'application »." }));
+
+  const logout = card("Session", "La déconnexion efface aussi la copie hors ligne enregistrée sur cet appareil.",
+    h("div", {}, Button({ label: "Se déconnecter", icon: "logout", variant: "danger", onClick: (e) => guard(e.currentTarget, () => offline.logout()) })));
+  return [account, app, logout];
+}
+
+// ------------------------------------------------------------------ Avancé
+async function renderAdvanced(redraw) {
+  const expert = isExpert();
+  const toggle = card("Options avancées", "Pour l'auto-hébergement et les intégrations. Rien de tout cela n'est nécessaire au quotidien.",
+    Switch({ label: "Afficher les options avancées", checked: expert, onChange: (on) => { setExpert(on); redraw(); } }));
+  if (!expert) return [toggle];
+
+  const [status, schema, connectors, outbox, enrich] = await Promise.all([
+    store.loadStatus({ force: true }), get("/api/system/schema").catch(() => null), get("/api/connectors").catch(() => []),
+    get("/api/outbox").catch(() => []), get("/api/enrich").catch(() => ({})),
+  ]);
+  const version = document.querySelector('meta[name="app-version"]')?.content || "?";
+  const sync = status.sync || {};
+  const totals = store.data()?.stats?.totals || {};
+  const system = card("Système", null,
+    h("dl", { class: "kv" },
+      h("dt", { text: "Version" }), h("dd", { class: "num", text: version }),
+      h("dt", { text: "Schéma de base" }), h("dd", { text: schema ? `v${schema.version}${schema.version === schema.latest ? " (à jour)" : ` — dernière v${schema.latest}`}` : "—" }),
+      h("dt", { text: "Données" }), h("dd", { text: `${plural(totals.series || 0, "série")} · ${plural(totals.volumes || 0, "tome")} possédés · ${plural(totals.local_changes || 0, "saisie locale", "saisies locales")}` }),
+      h("dt", { text: "Synchronisation" }), h("dd", { text: sync.running ? `En cours : ${sync.step || ""} ${sync.done}/${sync.total}` : sync.finished_at ? `Terminée le ${dateTime(sync.finished_at)}${sync.error ? ` — erreur : ${sync.error}` : ""}` : "Aucune" }),
+      h("dt", { text: "Copie hors ligne" }), h("dd", { text: store.isOffline() ? `Utilisée (du ${dateTime(store.snapshotAt())})` : "Disponible sur cet appareil" })),
+    schema?.inventory ? h("details", { class: "disclosure" }, h("summary", { text: "Inventaire des tables" }),
+      h("div", { class: "table-wrap" }, h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", { text: "Table" }), h("th", { class: "num", text: "Lignes" }))),
+        h("tbody", {}, Object.entries(schema.inventory).map(([k, n]) => h("tr", {}, h("td", {}, h("code", { text: k })), h("td", { class: "num", text: num(n) }))))))) : null);
+
+  const log = status.log || [];
+  const journal = card("Journal", "Dix dernières synchronisations et tâches.",
+    log.length ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ["Date", "Type", "Résultat", "Détail"].map((t) => h("th", { text: t })))),
+      h("tbody", {}, log.map((l) => h("tr", {},
+        h("td", { class: "nowrap", text: dateTime(l.started_at) }), h("td", { text: l.mode || "" }),
+        h("td", {}, Tag(l.status || "?", { tone: l.status === "ok" ? "read" : l.status === "erreur" ? "missing" : "loan", icon: l.status === "ok" ? "check" : "alert" })),
+        h("td", { text: l.detail || "" }))))))
+      : EmptyState({ icon: "terminal", title: "Journal vide", text: "Aucune tâche n'a encore été exécutée." }));
+
+  const details = card("Connecteurs : détail", "Conditions d'utilisation et santé de chaque connecteur.",
+    h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ["Connecteur", "État", "Dernier succès", "Dernière erreur"].map((t) => h("th", { text: t })))),
+      h("tbody", {}, connectors.map((c) => h("tr", {},
+        h("td", {}, h("strong", { text: c.name }), h("br"), h("small", { class: "muted", text: c.terms })),
+        h("td", {}, c.enabled ? Tag("Actif", { tone: "read", icon: "check" }) : Tag("Inactif", { tone: "unreleased", icon: "x" })),
+        h("td", { class: "nowrap", text: c.last_ok ? dateTime(c.last_ok) : "jamais" }),
+        h("td", { text: c.last_error ? `${dateTime(c.last_error_at)} — ${c.last_error}` : "—" })))))),
+    h("div", {}, Button({ label: "Gérer les connecteurs", icon: "plug", href: "#/parametres/connecteurs" })));
+
+  // Report ⇄ : autres outils où reporter ses changements.
+  const tools = (store.settings().tools || []).map((t) => ({ ...t }));
+  const toolList = h("div", { class: "stack-s" });
+  const toolRow = (t) => h("div", { class: "row tool-row" },
+    h("input", { type: "checkbox", name: "active", checked: Boolean(t.active), "aria-label": `Activer ${t.name}`, class: "tool-check" }),
+    h("div", { class: "grow tool-name" }, input({ name: "name", value: t.name, maxlength: "60", "aria-label": "Nom" })),
+    h("div", { class: "grow tool-url" }, input({ name: "url", value: t.url, maxlength: "500", "aria-label": "Adresse ({query} = titre)" })),
+    h("input", { type: "hidden", name: "id", value: t.id }));
+  tools.forEach((t) => toolList.append(toolRow(t)));
+  const report = card("Report vers d'autres outils (⇄)", `Après une modification, MangaTrack propose de la reporter dans ces outils. {query} = titre de la série, {mangacollec} = page MangaCollec. ${plural(outbox.length, "élément", "éléments")} en attente de report.`,
+    form(async (_data, button, el) => {
+      const list = [...el.querySelectorAll(".tool-row")].map((row) => ({
+        id: row.querySelector("[name=id]").value, name: row.querySelector("[name=name]").value.trim(),
+        url: row.querySelector("[name=url]").value.trim(), active: row.querySelector("[name=active]").checked,
+      })).filter((t) => t.name && t.url.length > 8);
+      await saveSettings({ tools: list }, button, "Outils enregistrés.");
+    }, toolList, h("div", { class: "form-actions" },
+      Button({ label: "Ajouter un outil", icon: "plus", onClick: () => toolList.append(toolRow({ id: `outil${toolList.children.length + 1}`, name: "Nouvel outil", url: "https://", active: true })) }),
+      submit())));
+
+  const acc = status.account || {};
+  const integrations = card("Clés d'intégration", "Clé Brave Search : repli quand une boutique bloque la recherche automatique.",
+    acc.brave_locked ? Tag("Définie par le déploiement", { icon: "shield" }) : form(async (data, button) => {
+      const value = String(data.get("brave") || "").trim();
+      if (!value) return;
+      const ok = await guard(button, () => send("/api/account/integrations", "PUT", { brave_api_key: value }), { success: "Clé enregistrée." });
+      if (ok) redraw();
+    }, Field({ label: "Clé Brave Search", control: input({ name: "brave", type: "password", autocomplete: "off", placeholder: acc.brave ? "Configurée — saisir pour remplacer" : "facultatif" }) }),
+    h("div", { class: "form-actions" }, submit(),
+      acc.brave ? Button({ label: "Retirer la clé", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/account/integrations", "PUT", { brave_api_key: "" }); redraw(); }, { success: "Clé retirée." }) }) : null)));
+
+  const maintenance = card("Maintenance", null,
+    h("div", { class: "btn-row" },
+      Button({ label: enrich.running ? `Enrichissement en cours ${enrich.done}/${enrich.total}` : "Enrichir les fiches maintenant", icon: "refresh", attrs: { disabled: Boolean(enrich.running) },
+        onClick: (e) => guard(e.currentTarget, async () => { await send("/api/enrich", "POST", {}); toast("Enrichissement lancé (connecteurs actifs uniquement)."); redraw(); }) }),
+      Button({ label: "Réafficher les idées écartées", icon: "star", onClick: (e) => guard(e.currentTarget, async () => { const r = await send("/api/suggestions/restore", "POST", {}); toast(`${plural(r.restored ?? 0, "idée réaffichée", "idées réaffichées")}.`, { tone: "success" }); store.revalidate({ delay: 0 }); }) }),
+      Button({ label: "Recharger les données", icon: "sync", onClick: (e) => guard(e.currentTarget, () => store.load({ force: true }), { success: "Données rechargées." }) })));
+
+  return [toggle, system, journal, details, report, integrations, maintenance];
+}
+

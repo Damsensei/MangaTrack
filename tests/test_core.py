@@ -8,7 +8,7 @@ from pathlib import Path
 
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
-from app import auth, catalog, config, db, exports, mangacollec, notify, shops, sync  # noqa: E402
+from app import auth, catalog, config, db, exports, mangacollec, notify, sheet, shops, sync  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 
 
@@ -99,11 +99,12 @@ class SyncAndCatalogTests(DatabaseCase):
     def test_related_series_and_ownership(self):
         self.full_sync()
         data = self.payload()
-        editions = {e["id"]: e for e in data["editions"]}
-        naruto_related = {r["series_id"]: r for r in editions["e-naruto"]["related"]}
+        # Séries liées : dans la fiche série (calcul à la demande), plus dans /api/data.
+        self.assertNotIn("related", data["editions"][0])
+        naruto_related = {r["series_id"]: r for r in sheet.build("s-naruto")["related"]}
         self.assertFalse(naruto_related["s-boruto"]["in_collection"])
         self.assertEqual(set(naruto_related["s-boruto"]["via"]), {"Masashi Kishimoto", "même univers"})
-        saint_seiya_related = {r["series_id"]: r for r in editions["e-ongoing"]["related"]}
+        saint_seiya_related = {r["series_id"]: r for r in sheet.build("s-ongoing")["related"]}
         self.assertIn("s-lost", saint_seiya_related)  # « Saint Seiya » dans les deux titres
         suggestions = {s["id"]: s for s in data["suggestions"]}
         self.assertEqual((suggestions["e-naruto-perfect"]["in_collection"], suggestions["e-naruto-perfect"]["owned_in_series"]), (True, 3))
@@ -111,14 +112,14 @@ class SyncAndCatalogTests(DatabaseCase):
 
     def test_universe_extras_for_full_collection(self):
         self.full_sync()
-        universe = {u["series_id"]: u for u in {e["id"]: e for e in self.payload()["editions"]}["e-naruto"]["universe"]}
+        universe = {u["series_id"]: u for u in sheet.build("s-naruto")["universe"]}
         self.assertEqual(set(universe), {"s-naruto-db", "s-boruto"})
         self.assertEqual((universe["s-naruto-db"]["kind"], universe["s-naruto-db"]["complete"]), ("Databook", False))
         self.assertEqual(universe["s-boruto"]["kind"], "Série dérivée")
         with db.session() as connection:  # databook acheté, Boruto écarté (« Pas intéressé »)
             connection.execute("INSERT INTO possessions VALUES('v-ndb', '2026-01-01')")
             connection.execute("INSERT INTO dismissed VALUES('suggestion','s-boruto')")
-        universe = {e["id"]: e for e in self.payload()["editions"]}["e-naruto"]["universe"]
+        universe = sheet.build("s-naruto")["universe"]
         self.assertEqual([(u["series_id"], u["complete"]) for u in universe], [("s-naruto-db", True)])
         with db.session() as connection:  # depuis l'extra, Naruto est la série principale
             cat = catalog.Catalog(connection)

@@ -1,4 +1,8 @@
-"""Connexion par mot de passe : hachage scrypt, cookie signé HMAC, limitation des essais."""
+"""Connexion par mot de passe : hachage scrypt, cookie signé HMAC, limitation des essais.
+
+Sessions révocables : le cookie porte la version de session (`meta.session_version`) en
+vigueur à son émission. La déconnexion et le changement de mot de passe incrémentent cette
+version : tout cookie antérieur, même rejoué avant son expiration, est refusé (401)."""
 import base64
 import hashlib
 import hmac
@@ -47,6 +51,20 @@ def create_account(username, password):
 def change_password(password):
     with db.session() as connection:
         connection.execute("UPDATE account SET hash=? WHERE id=1", (hash_password(password),))
+    revoke_sessions()
+
+
+def session_version():
+    with db.session() as connection:
+        return int(db.get_meta(connection, "session_version", "0") or 0)
+
+
+def revoke_sessions():
+    """Invalide tous les cookies émis jusqu'ici (déconnexion partout)."""
+    with db.session() as connection:
+        current = int(db.get_meta(connection, "session_version", "0") or 0)
+        db.set_meta(connection, "session_version", str(current + 1))
+    return current + 1
 
 
 def ensure_session_secret():
@@ -92,7 +110,8 @@ def _unb64(text):
 
 
 def issue(username):
-    payload = json.dumps({"u": username, "exp": int(time.time()) + config.SESSION_HOURS * 3600}).encode()
+    payload = json.dumps({"u": username, "exp": int(time.time()) + config.SESSION_HOURS * 3600,
+                          "v": session_version()}).encode()
     return _b64(payload) + "." + _b64(_sign(payload))
 
 
@@ -109,6 +128,8 @@ def read(token):
         return None
     found = credentials()
     if data.get("exp", 0) < time.time() or not found or data.get("u") != found[0]:
+        return None
+    if data.get("v", 0) != session_version():  # session révoquée (déconnexion, mot de passe changé)
         return None
     return data["u"]
 

@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zipfile
 
 from . import catalog as catalog_module, config, connectors, db, timeutil
 
@@ -75,7 +76,8 @@ def adopt_mangacollec():
         owned = connection.execute(
             "INSERT OR IGNORE INTO local_possessions SELECT volume_id, 1, COALESCE(created_at, ?) FROM possessions", (now,)).rowcount
         boxes = connection.execute(
-            "INSERT OR IGNORE INTO local_box_possessions SELECT box_id, 1, COALESCE(created_at, ?) FROM box_possessions", (now,)).rowcount
+            "INSERT OR IGNORE INTO local_box_possessions(box_id, owned, updated_at) SELECT box_id, 1, COALESCE(created_at, ?) FROM box_possessions",
+            (now,)).rowcount
         summary = f"{follows} éditions suivies, {owned} tomes et {boxes} coffrets copiés en local"
         log_import(connection, "adoption", "MangaCollec", summary)
     return {"follows": follows, "owned": owned, "boxes": boxes, "summary": summary}
@@ -168,7 +170,7 @@ def set_authors(connection, series_id, authors):
         connection.execute("INSERT INTO tasks VALUES(?,?,?,?)", (new_id(), series_id, author_id, job_id))
 
 
-def add_edition(series_id, title, publisher="", released=1, total=None, owned="", status="en_cours"):
+def add_edition(series_id, title, publisher="", released=1, total=None, owned="", status="en_cours", isbns=None):
     """Nouvelle édition locale (perfect, collector, réédition…) d'une série existante,
     qu'elle vienne d'une source externe ou de l'application."""
     if status not in STATUSES:
@@ -190,8 +192,9 @@ def add_edition(series_id, title, publisher="", released=1, total=None, owned=""
             volume_id = new_id()
             connection.execute(
                 "INSERT INTO volumes(id, edition_id, number, title, release_date, isbn, asin, image_url, nb_pages, not_sold, popularity, first_seen, date_precision) "
-                "VALUES(?,?,?,NULL,?,NULL,NULL,NULL,NULL,0,0,?,?)",
-                (volume_id, edition_id, number, today if number <= released else None, now, "paru" if number <= released else None))
+                "VALUES(?,?,?,NULL,?,?,NULL,NULL,NULL,0,0,?,?)",
+                (volume_id, edition_id, number, today if number <= released else None, (isbns or {}).get(number), now,
+                 "paru" if number <= released else None))
             if number in owned_numbers:
                 connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,1,?)", (volume_id, now))
         connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (edition_id, now))
@@ -262,6 +265,8 @@ def delete_local_series(series_id):
             volumes = [r[0] for r in connection.execute("SELECT id FROM volumes WHERE edition_id=?", (edition_id,))]
             for table in ("local_possessions", "volume_notes", "prices", "price_history", "loans"):
                 connection.executemany(f"DELETE FROM {table} WHERE volume_id=?", [(v,) for v in volumes])  # noqa: S608
+            # Prix saisis sur ces tomes : retirés du registre avec eux (les achats de la liste restent).
+            connection.executemany("DELETE FROM ledger WHERE source='exemplaire' AND volume_id=?", [(v,) for v in volumes])
             connection.execute("DELETE FROM volumes WHERE edition_id=?", (edition_id,))
             connection.execute("DELETE FROM local_follows WHERE edition_id=?", (edition_id,))
         connection.execute("DELETE FROM editions WHERE series_id=?", (series_id,))
@@ -381,7 +386,12 @@ HEADERS = {
     "isbn": ("isbn", "ean", "isbn13", "code barre", "code-barre"),
     "owned": ("possede", "possédé", "owned", "statut", "status", "etat collection"),
     "publisher": ("editeur", "éditeur", "publisher"),
+    "edition": ("edition", "édition"),
 }
+# Bornes d'import (déni de service : bombe de décompression, fichiers géants).
+XLSX_MAX_UNCOMPRESSED = 60_000_000  # octets décompressés, toutes parties de l'archive
+MAX_CELLS_PER_ROW = 60
+MAX_CELL_CHARS = 2000
 
 
 def _column(header):
@@ -397,13 +407,33 @@ def rows_from_csv(text):
     champs vides) : « ; » (Excel FR, notre export), « , » ou tabulation."""
     header = text.lstrip("﻿").splitlines()[0] if text.strip() else ""
     delimiter = max(";,\t", key=header.count) if header else ";"
-    return list(csv.reader(io.StringIO(text.lstrip("﻿")), delimiter=delimiter))
+    rows = []
+    for row in csv.reader(io.StringIO(text.lstrip("﻿")), delimiter=delimiter):
+        if len(rows) > MAX_IMPORT_ROWS:
+            raise ValueError(f"Fichier trop long : {MAX_IMPORT_ROWS} lignes au maximum.")
+        rows.append([c[:MAX_CELL_CHARS] for c in row[:MAX_CELLS_PER_ROW]])
+    return rows
 
 
 def rows_from_xlsx(content):
+    """Lecture bornée : taille décompressée vérifiée avant ouverture, lecture en flux arrêtée
+    au-delà de MAX_IMPORT_ROWS, colonnes et cellules tronquées. Le classeur exporté par
+    l'application est relu depuis sa feuille « Tomes possédés »."""
     from openpyxl import load_workbook
-    sheet = load_workbook(io.BytesIO(content), read_only=True, data_only=True).active
-    return [["" if c is None else str(c) for c in row] for row in sheet.iter_rows(values_only=True)]
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        if sum(info.file_size for info in archive.infolist()) > XLSX_MAX_UNCOMPRESSED:
+            raise ValueError(f"Classeur trop volumineux une fois décompressé ({XLSX_MAX_UNCOMPRESSED // 1_000_000} Mo au maximum).")
+    book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    try:
+        sheet = book["Tomes possédés"] if "Tomes possédés" in book.sheetnames else book.active
+        rows = []
+        for row in sheet.iter_rows(values_only=True, max_col=MAX_CELLS_PER_ROW):
+            if len(rows) > MAX_IMPORT_ROWS:
+                raise ValueError(f"Fichier trop long : {MAX_IMPORT_ROWS} lignes au maximum.")
+            rows.append(["" if c is None else str(c)[:MAX_CELL_CHARS] for c in row])
+        return rows
+    finally:
+        book.close()
 
 
 def import_rows(rows, create_missing=True, label="import", preview=False, allow_unown=False):
@@ -429,6 +459,12 @@ def import_rows(rows, create_missing=True, label="import", preview=False, allow_
 MAX_IMPORT_ROWS = 50000
 
 
+def edition_key(title):
+    """Clé d'édition : vide pour l'édition simple (cellule vide ou « Édition simple »)."""
+    key = catalog_module.normalize(title)
+    return "" if key in ("", "edition simple", "simple", "standard") else key
+
+
 def import_isbns(text, label="liste d'ISBN", preview=False):
     isbns = re.findall(r"97[89][\d-]{10,14}|\b\d{9}[\dXx]\b", text)
     return _apply_records([{"isbn": i, "owned": True} for i in isbns], False, label, preview)
@@ -443,7 +479,7 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
     with db.session() as connection:
         cat = catalog_module.Catalog(connection)
     by_isbn = {v["isbn"]: v for v in cat.volumes.values() if v["isbn"]}
-    by_key = {}
+    by_key, by_edition_key, series_by_title = {}, {}, {}
     for v in cat.volumes.values():
         edition = cat.editions.get(v["edition_id"])
         if edition and v["number"] is not None:
@@ -451,6 +487,15 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
             # Priorité aux éditions de la collection pour « série + tome ».
             if (title, v["number"]) not in by_key or v["edition_id"] in cat.collection_editions:
                 by_key[(title, v["number"])] = v
+            # Colonne Édition présente : « série + édition + tome » (un Collector n'est jamais
+            # rapproché de l'édition simple).
+            ed_key = (title, edition_key(edition.get("title")), v["number"])
+            if ed_key not in by_edition_key or v["edition_id"] in cat.collection_editions:
+                by_edition_key[ed_key] = v
+    for series_id, row in cat.series.items():
+        title = catalog_module.normalize(row["title"])
+        if title not in series_by_title or series_id in cat.collection_series:
+            series_by_title[title] = series_id
     matched, unmatched, to_create = 0, [], {}
     added, already, conflicts = 0, 0, []
     now = timeutil.now_iso()
@@ -459,8 +504,12 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
             isbn = re.sub(r"[^0-9Xx]", "", rec.get("isbn", ""))
             number = int(re.sub(r"\D", "", rec["number"])) if re.search(r"\d", rec.get("number", "")) else None
             volume = by_isbn.get(isbn) if isbn else None
+            with_edition = "edition" in rec
             if not volume and rec.get("series") and number is not None:
-                volume = by_key.get((catalog_module.normalize(rec["series"]), number))
+                if with_edition:
+                    volume = by_edition_key.get((catalog_module.normalize(rec["series"]), edition_key(rec["edition"]), number))
+                else:
+                    volume = by_key.get((catalog_module.normalize(rec["series"]), number))
             if volume:
                 matched += 1
                 owned_now = volume["id"] in cat.possessions
@@ -478,8 +527,11 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
                 if rec["owned"]:
                     connection.execute("INSERT OR IGNORE INTO local_follows VALUES(?,1,?)", (volume["edition_id"], now))
             elif rec.get("series") and number is not None and create_missing:
-                group = to_create.setdefault(catalog_module.normalize(rec["series"]),
-                                             {"title": rec["series"], "publisher": rec.get("publisher", ""), "owned": set(), "max": 0, "isbns": {}})
+                ed = edition_key(rec.get("edition")) if with_edition else None
+                group = to_create.setdefault((catalog_module.normalize(rec["series"]), ed),
+                                             {"title": rec["series"], "publisher": rec.get("publisher", ""), "owned": set(), "max": 0,
+                                              "isbns": {}, "edition": (rec.get("edition") or "").strip() if ed else None,
+                                              "with_edition": with_edition})
                 group["max"] = max(group["max"], number)
                 if rec["owned"]:
                     group["owned"].add(number)
@@ -490,13 +542,22 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
     if preview:
         return {"preview": True, "matched": matched, "added": added, "already": already,
                 "conflicts": conflicts[:100], "conflicts_count": len(conflicts),
-                "to_create": [{"title": g["title"], "volumes": g["max"], "owned": len(g["owned"])} for g in to_create.values()],
+                "to_create": [{"title": g["title"], "edition": g["edition"], "volumes": g["max"], "owned": len(g["owned"])}
+                              for g in to_create.values()],
                 "unmatched": unmatched[:50], "unmatched_count": len(unmatched)}
     created = []
-    for group in to_create.values():
-        result = create_series(group["title"], group["publisher"], released=group["max"],
-                               owned=",".join(map(str, sorted(group["owned"]))), isbns=group["isbns"])
-        created.append(group["title"])
+    # Édition simple d'abord : les autres éditions d'une même série s'y rattachent ensuite.
+    for (title_key, ed), group in sorted(to_create.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
+        owned = ",".join(map(str, sorted(group["owned"])))
+        series_id = series_by_title.get(title_key) if group["with_edition"] else None
+        if series_id and ed:
+            add_edition(series_id, group["edition"], group["publisher"], released=group["max"], owned=owned, isbns=group["isbns"])
+            created.append(f'{group["title"]} — {group["edition"]}')
+        else:
+            result = create_series(group["title"], group["publisher"], released=group["max"], owned=owned,
+                                   edition_title=group["edition"] or None, isbns=group["isbns"])
+            series_by_title.setdefault(title_key, result["series_id"])
+            created.append(group["title"] + (f' — {group["edition"]}' if group["edition"] else ""))
         matched += len(group["owned"])
     summary = (f"{matched} tomes rapprochés ({added} ajoutés, {already} déjà possédés), {len(created)} séries créées, "
                f"{len(unmatched)} non reconnus" + (f", {len(conflicts)} conflits non appliqués" if conflicts else ""))
@@ -513,8 +574,9 @@ def export_rows():
     with db.session() as connection:
         cat = catalog_module.Catalog(connection)
         notes = {r["volume_id"]: dict(r) for r in connection.execute("SELECT * FROM volume_notes")}
-    header = ["Série", "Édition", "Éditeur", "Tome", "ISBN", "Possédé", "Date de sortie", "Ajouté le",
-              "Prix payé", "État", "Particularités", "Emplacement", "Note"]
+    # Prix payé = registre des dépenses (tous exemplaires) ; date de sortie jamais sentinelle.
+    header = ["Série", "Édition", "Éditeur", "Tome", "ISBN", "Possédé", "Lu", "Date de lecture", "Date de sortie",
+              "Ajouté le", "Prix payé", "État", "Particularités", "Emplacement", "Prêté à", "Commande", "Note"]
     rows = [header]
     for edition_id in sorted(cat.collection_editions, key=lambda e: catalog_module.normalize(
             cat.series.get(cat.editions.get(e, {}).get("series_id"), {}).get("title"))):
@@ -524,10 +586,13 @@ def export_rows():
         title = cat.series.get(edition["series_id"], {}).get("title", "?")
         for v in cat.volumes_by_edition.get(edition_id, []):
             n = notes.get(v["id"], {})
+            release = v["release_date"] if v["release_date"] and v["release_date"] != catalog_module.PAST else ""
             rows.append([title, edition.get("title") or "", cat.publishers.get(edition["publisher_id"], ""), v["number"],
-                         v["isbn"] or "", "oui" if v["id"] in cat.possessions else "non", v["release_date"] or "",
-                         (cat.possessions.get(v["id"]) or "")[:10], n.get("paid_price") or "", n.get("condition") or "",
-                         n.get("special") or "", n.get("location") or "", n.get("note") or ""])
+                         v["isbn"] or "", "oui" if v["id"] in cat.possessions else "non",
+                         "oui" if v["id"] in cat.reads else "non", cat.reads.get(v["id"]) or "", release,
+                         (cat.possessions.get(v["id"]) or "")[:10], cat.paid.get(v["id"], ""), n.get("condition") or "",
+                         n.get("special") or "", n.get("location") or "", cat.loaned.get(v["id"]) or "",
+                         cat.order_status.get(v["id"]) or "", n.get("note") or ""])
     return rows
 
 

@@ -191,11 +191,11 @@ class StandaloneTests(Base):
         notes = self.client.get("/api/volumes/v-o2/personal").json()
         self.assertEqual(notes["notes"]["paid_price"], 7.2)
 
-    def test_legacy_status_purchased_marks_owned_once(self):
+    def test_direct_reception_marks_owned_once(self):
         self.client.post("/api/todos", headers=H, json={"kind": "volume", "ref_id": "v-o2", "label": "t.2", "price": 7})
         todo = self.client.get("/api/todos").json()[0]
         for _ in range(2):
-            self.client.patch(f"/api/todos/{todo['id']}", headers=H, json={"status": "achete"})
+            self.client.post(f"/api/todos/{todo['id']}/receive", headers=H, json={})
         self.assertEqual(self.volume("v-o2")["state"], "possede")
         self.assertEqual(self.client.get("/api/budget/overview").json()["paid"], 7)
 

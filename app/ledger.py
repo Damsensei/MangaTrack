@@ -192,6 +192,16 @@ def paid_by_volume(connection):
         f"SELECT volume_id, SUM(amount) FROM ledger WHERE volume_id IS NOT NULL AND {PAID_SQL} GROUP BY volume_id")}  # noqa: S608
 
 
+def paid_by_volume_one(connection, volume_id):
+    """Payé pour un tome (tous exemplaires) et part du premier exemplaire (liste ou exemplaire)."""
+    total = first = 0.0
+    for r in connection.execute(f"SELECT source, amount FROM ledger WHERE volume_id=? AND {PAID_SQL}", (volume_id,)):  # noqa: S608
+        total += r[1]
+        if r[0] in ("todo", "exemplaire"):
+            first += r[1]
+    return {"total": _money(total), "first": _money(first) if first else None}
+
+
 def summarize(lines):
     """Totaux d'un ensemble de lignes : payé (achats + port − remboursements), revente à part."""
     total = {"purchases": 0.0, "shipping": 0.0, "refunds": 0.0, "resale": 0.0}
