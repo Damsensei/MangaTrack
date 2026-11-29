@@ -227,6 +227,66 @@ class SearchBrowserTests(base.BrowserTests):
         self.assertEqual(external, [])
         self.assertEqual([e for e in errors if "favicon" not in e], [])
 
+    # Comptes par champ avancé, dans le navigateur (module core/search.js de la page, même store).
+    COUNTS = """async (queries) => {
+      const s = await import('/assets/v4/core/search.js');
+      const st = await import('/assets/v4/core/store.js');
+      const out = {};
+      for (const [q, kind] of queries) out[`${kind} ${q}`] = s.filter(kind === 'series' ? st.seriesList() : st.volumes(), q, kind).length;
+      out.unknown = s.parse('foo:bar Re:Zero').unknown;
+      out.message = s.unknownFieldsMessage('foo:bar');
+      return out; }"""
+
+    def test_advanced_fields_mean_the_same_in_every_view(self):
+        """coffret:, suivi:, etat:, lu:, lecture: valables en vues Séries et Tomes ; champ inconnu signalé ;
+        lien « Voir les manquants » (#/achats/a-completer → etat:manquant) non vide."""
+        context = self.browser.new_context(base_url=self.base)
+        api = context.request
+        assert api.post("/api/login", data={"username": "admin", "password": PASSWORD}, headers=H).ok
+        data = api.get("/api/data").json()
+        brume = next(e for e in data["editions"] if e["series"] == "Brume Céleste")
+        assert api.post("/api/boxes", headers=H, data={"edition_id": brume["id"], "title": "Coffret intégral", "numbers": "1-5", "owned": True}).ok
+        lame_owned = sorted((v for v in data["volumes"] if v["series"] == "Lame d'Encre" and v["state"] == "possede"), key=lambda v: v["number"])
+        assert api.post(f"/api/volumes/{lame_owned[0]['id']}/read", headers=H, data={"read": True}).ok
+        context.close()
+
+        context, page, external, errors = self.open(1440, 900)
+        page.set_default_timeout(8000)
+        try:
+            page.wait_for_timeout(2500)  # coffrets (GET /api/boxes) chargés après les données
+            counts = page.evaluate(self.COUNTS, [
+                ["etat:manquant", "series"], ["etat:manquant", "volume"], ["etat:commande", "volume"], ["etat:precommande", "volume"],
+                ["coffret:oui", "series"], ["coffret:oui", "volume"], ["suivi:oui", "series"], ["suivi:oui", "volume"],
+                ["lu:lue", "volume"], ["lu:oui", "series"], ["lu:non", "series"], ["lecture:en_cours", "series"], ["lu:non", "volume"],
+            ])
+            self.assertEqual(counts["series etat:manquant"], 2)   # Lame d'Encre, Le Dernier Sabre
+            self.assertEqual(counts["volume etat:manquant"], 6)
+            self.assertEqual(counts["volume etat:commande"], 1)   # précommandes exclues
+            self.assertEqual(counts["volume etat:precommande"], 0)
+            self.assertEqual(counts["series coffret:oui"], 1)
+            self.assertEqual(counts["volume coffret:oui"], 5)
+            self.assertEqual(counts["series suivi:oui"], 3)
+            self.assertGreaterEqual(counts["volume suivi:oui"], 31)
+            self.assertEqual(counts["volume lu:lue"], 1)
+            self.assertEqual(counts["series lu:oui"], 0)          # série « lue » = entièrement lue
+            self.assertEqual(counts["series lu:non"], 3)
+            self.assertEqual(counts["series lecture:en_cours"], 1)
+            self.assertEqual(counts["volume lu:non"], 30)          # tomes possédés non lus seulement
+            self.assertEqual(counts["unknown"], ["foo", "re"])
+            self.assertIn("Champ inconnu : foo", counts["message"])
+            # Recherche globale : message explicite pour un champ inconnu
+            page.locator("#global-search").fill("foo:bar")
+            page.locator("#search-results").get_by_text("Champ inconnu : foo").wait_for()
+            # « Voir les manquants » (accueil, stats) : la Collection n'est plus vide
+            page.goto("/#/achats/a-completer")
+            page.wait_for_url("**/#/collection?*")
+            page.locator(".lib-results a[href^='#/serie']").first.wait_for()
+            self.assertEqual(page.locator(".lib-results a[href^='#/serie']").count(), 2)
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual([e for e in errors if "favicon" not in e], [])
+
 
 # Les scénarios hérités sont exécutés par tests/e2e/test_e2e.py, pas ici.
 for _name in [n for n in dir(base.BrowserTests) if n.startswith("test_")]:

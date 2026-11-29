@@ -129,7 +129,7 @@ class LedgerTests(Base):
         self.client.patch(f"/api/copies/{copy['copy_id']}", headers=H, json={"status": "vendu", "sold_price": 5})
         overview = self.overview()
         self.assertEqual((overview["refunds"], overview["resale"]), (2, 5))
-        self.assertEqual(overview["paid"], 8)  # 10 − 2 ; l'exemplaire n'a pas de date d'achat : hors mois
+        self.assertEqual(overview["paid"], 12)  # 10 − 2 + 4 : sans date d'achat, l'exemplaire est daté de sa saisie (v9)
         totals = self.client.get("/api/ledger").json()["totals"]
         self.assertEqual((totals["paid"], totals["resale"], totals["net"]), (12, 5, 7))
 

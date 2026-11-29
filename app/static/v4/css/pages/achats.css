@@ -148,3 +148,8 @@ a.plan-title:hover { color: var(--brand); text-decoration: underline; }
 .shop-search .input { border: 0; box-shadow: none; flex: 1 1 auto; min-width: 0; font-size: var(--fs-m); background: transparent; padding-left: 0; }
 .shop-search .input:focus-visible { outline: none; box-shadow: none; }
 .shop-search-ico { color: var(--muted); flex: none; }
+
+/* Conteneurs de page et d'onglet (crochets) */
+.achats, .budget, .plan, .calendrier, .budget-history { min-width: 0; }
+.achats-summary:empty { display: none; }
+.compare-body { padding-top: var(--sp-2); }

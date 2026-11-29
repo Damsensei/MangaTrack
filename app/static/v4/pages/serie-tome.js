@@ -20,6 +20,13 @@ const CONDITIONS = [["", "—"], ["neuf", "Neuf"], ["très bon", "Très bon"], [
 const COPY_STATUS = [["possede", "Possédé"], ["a_vendre", "À vendre"], ["vendu", "Vendu"]];
 const TODO_STATUS = { a_acheter: "dans votre liste d'achats", commande: "commandé", precommande: "précommandé" };
 const text = (value) => String(value ?? "").trim() || null;
+const STATE_TONE = { lu: ["read", "check"], possede: ["owned", "books"], manquant: ["missing", "plus"], commande: ["ordered", "package"], precommande: ["ordered", "clock"], "non-paru": ["unreleased", "calendar"] };
+/** État du tome en Tag icône + texte (design system §6) ; le prêt a son propre Tag. */
+function stateTag(v, st) {
+  const [tone, ico] = STATE_TONE[st.state] || STATE_TONE["non-paru"];
+  const label = volumeLabel(v, { ...st, loaned: false }).split(" · ").slice(1).join(" · ");
+  return Tag(label, { tone, icon: ico, title: volumeLabel(v, st) });
+}
 
 let connectorsAt = 0;
 let shopsOn = false;
@@ -150,7 +157,7 @@ export function VolumePanel(v, { open = null, refresh } = {}) {
   const st2 = st.loaned ? Tag(`Prêté à ${v.loaned_to}`, { tone: "loan", icon: "arrow-out" }) : null;
   return h("div", { class: "stack tome-panel", dataset: { volumeId: v.id, state: st.state } },
     h("div", { class: "row tome-head" }, h("div", { class: "thumb thumb--m" }, Cover({ src: v.image, title: v.series, number: v.number })),
-      h("div", { class: "stack-s grow" }, h("p", { text: volumeLabel(v, st) }), h("p", { class: "muted small", text: `${v.edition} · ${v.publisher}` }),
+      h("div", { class: "stack-s grow" }, h("div", { class: "row tome-state" }, stateTag(v, st)), h("p", { class: "muted small", text: `${v.edition} · ${v.publisher}` }),
         v.title ? h("p", { class: "small", text: v.title }) : null, st2)),
     h("dl", { class: "kv" }, h("dt", { text: "Sortie" }), h("dd", { text: date(v.release_date) }), h("dt", { text: "ISBN" }), h("dd", { text: v.isbn || "—" }),
       h("dt", { text: "Prix neuf" }), h("dd", { text: v.price_new != null ? `${eur(v.price_new)} · ${sourceLabel(v.price_source)}` : "—" }),

@@ -5,7 +5,7 @@ import { get } from "./core/api.js";
 import * as offline from "./core/offline.js";
 import * as store from "./core/store.js";
 import { href, navigate, onRoute, start } from "./core/router.js";
-import { globalSearch } from "./core/search.js";
+import { globalSearch, unknownFieldsMessage } from "./core/search.js";
 import { Cover, ErrorState, Menu, Skeleton, closeMenu, h, icon, toast } from "./core/ui.js";
 import { num, date } from "./core/format.js";
 import { activeConnectors, mangacollecSearchUrl } from "./pages/serie-actions.js";
@@ -109,7 +109,8 @@ function renderResults() {
   const online = group("Trouvées en ligne", "en-ligne");
   const footer = h("a", { class: "search-footer", href: href("/ajout", { q: query }), on: { click: closeResults } }, "Voir tous les résultats et créer une série");
   const empty = h("p", { class: "search-footer muted search-empty", text: "Aucun résultat dans votre collection." });
-  panel.replaceChildren(mine.el, known.el, online.el, empty, footer);
+  const unknownMsg = unknownFieldsMessage(res.parsed);
+  panel.replaceChildren(unknownMsg ? h("p", { class: "search-note", role: "note", text: unknownMsg }) : "", mine.el, known.el, online.el, empty, footer);
   const refreshEmpty = () => { empty.hidden = !mine.el.hidden || !known.el.hidden || !online.el.hidden; };
 
   if (res.isbn) {

@@ -41,16 +41,54 @@ const list = (rows) => h("ul", { class: "list widget-list" }, rows);
 const big = (value, label, metric) => h("p", { class: "widget-figure" }, h("span", { class: "stat-value", dataset: metric ? { metric } : {}, text: value }), label ? h("span", { class: "muted", text: ` ${label}` }) : null);
 const estTag = () => Tag("estimé", { tone: "unreleased", title: "Prix public estimé : pas un montant dépensé" });
 
+/** Rangée de couvertures 2:3 (« étagère ») : couverture, titre, détail, action sous la couverture. */
+function Shelf(items) {
+  return h("ul", { class: "home-shelf" }, items.map(({ cover, title, number, label, sub, link, action }) => h("li", { class: "shelf-item" },
+    h("a", { class: "shelf-link", href: link },
+      Cover({ src: cover, title, number }),
+      h("span", { class: "shelf-title", text: label }),
+      sub ? h("span", { class: "shelf-sub", text: sub }) : null),
+    action ? h("div", { class: "shelf-action" }, action) : null)));
+}
+
+const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+/**
+ * Engagé : MÊME définition que /api/budget/overview (`committed`), la page Budget et Achats › Liste,
+ * soit les commandes en cours + les précommandes imputées au mois courant (mois de sortie, jamais avant).
+ * Les précommandes des mois suivants ne sont pas engagées ce mois-ci : elles sont « à venir ».
+ */
+export function commitments(o) {
+  const orders = { count: Number(o.orders?.count) || 0, amount: Number(o.orders?.amount) || 0 };
+  const pre = o.preorders || {};
+  const committed = round2(o.committed);
+  const monthPreAmount = round2(Math.max(0, committed - orders.amount));
+  const monthPreCount = Number(pre.this_month) || 0;
+  return {
+    committed, orders, monthPreCount, monthPreAmount,
+    laterCount: Math.max(0, (Number(pre.count) || 0) - monthPreCount),
+    laterAmount: round2(Math.max(0, (Number(pre.amount) || 0) - monthPreAmount)),
+  };
+}
+/** Ligne distincte « À venir » (précommandes imputées aux mois suivants). */
+function upcomingLine(c) {
+  if (!c.laterCount) return null;
+  return h("p", { class: "widget-upcoming small" }, Tag("À venir", { tone: "ordered", icon: "clock" }),
+    h("span", {}, `${plural(c.laterCount, "précommande")} des mois suivants : `, h("b", { class: "num", dataset: { metric: "home-upcoming" }, text: eur(c.laterAmount) }),
+      h("span", { class: "muted", text: " (imputées à leur mois de sortie, hors budget de ce mois)" })));
+}
+
 // ------------------------------------------------------------------ Budget du mois
 async function budget(src) {
   const o = await src.budget();
   const body = [];
-  const hasBudget = Number(o.budget) > 0;
-  const committed = (o.orders?.amount || 0) + (o.preorders?.amount || 0);
+  // `budget_configured: false` = aucun budget saisi (le serveur ne renvoie plus de montant fictif) :
+  // on invite à le définir au lieu d'afficher un « reste à dépenser ».
+  const hasBudget = o.budget_configured !== false && Number(o.budget) > 0;
+  const c = commitments(o);
   if (!hasBudget) {
     body.push(big(eur(o.paid), "payés ce mois-ci", "home-paid"),
       h("p", { class: "muted small", text: "Aucun budget mensuel défini : indiquez-en un pour savoir ce qu'il vous reste." }));
-    return { body, actions: [Button({ label: "Définir mon budget", icon: "euro", variant: "primary", href: "#/parametres/prix" }), Button({ label: "Dépenses du mois", href: href("/stats/finances", { periode: "mois" }) })] };
+    return { body, actions: [Button({ label: "Définir mon budget", icon: "euro", variant: "primary", href: "#/parametres/prix" }), Button({ label: "Dépenses du mois", variant: "ghost", href: href("/stats/finances", { periode: "mois" }) })] };
   }
   body.push(h("p", { class: "widget-figure" },
     h("span", { class: "stat-value", dataset: { metric: "home-available" }, text: eur(o.available) }),
@@ -59,15 +97,18 @@ async function budget(src) {
     label: "Budget du mois", total: o.budget, format: (v) => eur(v),
     parts: [
       { key: "paid", label: "Payé", value: o.paid, pattern: "solid", tone: "owned" },
-      { key: "committed", label: "Engagé (commandes)", value: committed, pattern: "hatch", tone: "ordered" },
+      { key: "committed", label: "Engagé (commandes et précommandes du mois)", value: c.committed, pattern: "hatch", tone: "ordered" },
       { key: "estimated", label: "Prévu (sorties, prix estimés)", value: o.estimated, pattern: "dots", tone: "unreleased" },
     ],
   }));
   // le montant payé est aussi exposé tel quel pour le contrôle croisé (tests)
   body.at(-1).querySelector("[data-part=paid] .split-amount")?.setAttribute("data-metric", "home-paid");
+  body.at(-1).querySelector("[data-part=committed] .split-amount")?.setAttribute("data-metric", "home-budget-committed");
+  const later = upcomingLine(c);
+  if (later) body.push(later);
   if (o.available < 0) body.push(Notice({ tone: "warn", text: `Budget dépassé de ${eur(-o.available)} (payé et engagé).` }));
   else if (o.remaining < 0) body.push(Notice({ tone: "warn", text: `Les sorties prévues ce mois-ci dépasseraient le budget de ${eur(-o.remaining)}.` }));
-  return { body, actions: [Button({ label: "Voir le budget", icon: "euro", variant: "primary", href: "#/achats/budget" }), Button({ label: "Dépenses du mois", href: href("/stats/finances", { periode: "mois" }) })] };
+  return { body, actions: [Button({ label: "Voir le budget", icon: "euro", variant: "primary", href: "#/achats/budget" }), Button({ label: "Dépenses du mois", variant: "ghost", href: href("/stats/finances", { periode: "mois" }) })] };
 }
 
 // ------------------------------------------------------------------ Quoi acheter
@@ -90,7 +131,7 @@ async function acheter(src) {
   } else {
     body.push(h("p", { class: "muted", text: "Rien à acheter pour l'instant : aucun tome manquant ni sortie à venir dans les séries suivies." }));
   }
-  return { body, count: items.length || undefined, actions: [Button({ label: "Préparer mes achats", icon: "cart", variant: "primary", href: "#/achats/budget" })] };
+  return { body, count: items.length || undefined, actions: [Button({ label: "Préparer mes achats", icon: "cart", href: "#/achats/budget" })] };
 }
 
 // ------------------------------------------------------------------ Prochaines sorties (14 jours)
@@ -106,27 +147,28 @@ function sorties() {
   const body = [];
   if (!rows.length) body.push(h("p", { class: "muted", text: `Aucune sortie dans les ${UPCOMING_DAYS} prochains jours pour vos séries suivies.` }));
   else {
-    body.push(list(rows.slice(0, 5).map((v) => {
+    body.push(Shelf(rows.slice(0, 5).map((v) => {
       const st = store.volumeState(v).state;
       const tag = st === "precommande" ? Tag("Précommandé", { tone: "ordered", icon: "clock" })
         : st === "commande" ? Tag("Commandé", { tone: "ordered", icon: "package" })
           : Tag("À réserver", { tone: "unreleased", icon: "calendar" });
-      return Row({ cover: v.image, title: v.series, number: v.number, label: `${v.series} — t. ${v.number}`, sub: `${relative(v.release_date)} · ${date(v.release_date, { year: false })}`, link: volumeHref(v.id), aside: tag });
+      return { cover: v.image, title: v.series, number: v.number, label: `${v.series} — t. ${v.number}`, sub: `${date(v.release_date, { year: false })} · ${relative(v.release_date)}`, link: volumeHref(v.id), action: tag };
     })));
     if (rows.length > 5) body.push(h("p", { class: "small muted", text: `Et ${plural(rows.length - 5, "autre sortie", "autres sorties")}.` }));
   }
-  return { body, count: rows.length, actions: [Button({ label: "Calendrier des sorties", icon: "calendar", variant: "primary", href: "#/achats/calendrier" })] };
+  return { body, count: rows.length, actions: [Button({ label: "Calendrier des sorties", icon: "calendar", href: "#/achats/calendrier" })] };
 }
 
 // ------------------------------------------------------------------ Engagé (commandes + précommandes)
 async function engage(src) {
   const o = await src.budget();
-  const orders = o.orders || { count: 0, amount: 0 };
-  const pre = o.preorders || { count: 0, amount: 0 };
+  const c = commitments(o);
   const pending = store.todos().filter((t) => t.status === "commande" || t.status === "precommande")
     .sort((a, b) => String(a.expected_at || "9999").localeCompare(String(b.expected_at || "9999")));
-  const body = [big(eur(orders.amount + pre.amount), "engagés, pas encore payés", "home-committed")];
-  body.push(h("p", { class: "small muted", text: `${plural(orders.count, "commande")} (${eur(orders.amount)}) · ${plural(pre.count, "précommande")} (${eur(pre.amount)}) — débitées à la réception.` }));
+  const body = [big(eur(c.committed), "engagés ce mois-ci, pas encore payés", "home-committed")];
+  body.push(h("p", { class: "small muted", text: `${plural(c.orders.count, "commande")} en cours (${eur(c.orders.amount)}) · ${plural(c.monthPreCount, "précommande")} du mois (${eur(c.monthPreAmount)}), débitées à la réception.` }));
+  const later = upcomingLine(c);
+  if (later) body.push(later);
   if (pending.length) {
     body.push(list(pending.slice(0, 4).map((t) => Row({
       label: t.label, link: t.ref_id ? volumeHref(t.ref_id) : "#/achats",
@@ -134,7 +176,7 @@ async function engage(src) {
       aside: t.status === "precommande" ? Tag("Précommandé", { tone: "ordered", icon: "clock" }) : Tag("Commandé", { tone: "ordered", icon: "package" }),
     }))));
   }
-  return { body, count: pending.length || undefined, actions: [Button({ label: "Suivre mes commandes", icon: "package", variant: "primary", href: "#/achats" })] };
+  return { body, count: pending.length || undefined, actions: [Button({ label: "Suivre mes commandes", icon: "package", href: "#/achats" })] };
 }
 
 // ------------------------------------------------------------------ Presque complètes
@@ -150,7 +192,7 @@ function presque() {
         link: href("/serie", e.series_id), aside: h("span", { class: "num" }, eur(e.missing_cost), " ", estTag()) });
     })));
   }
-  return { body, count: eds.length || undefined, actions: [Button({ label: "Compléter ces séries", icon: "plus", variant: "primary", href: "#/achats/a-completer" })] };
+  return { body, count: eds.length || undefined, actions: [Button({ label: "Compléter ces séries", icon: "plus", href: "#/achats/a-completer" })] };
 }
 
 // ------------------------------------------------------------------ Manquants
@@ -164,7 +206,7 @@ function manquants() {
     body.push(h("p", { class: "widget-figure" }, h("span", { class: "stat-value", text: num(count) }), h("span", { class: "muted", text: ` ${count > 1 ? "tomes parus manquants" : "tome paru manquant"} · ${eur(cost, { round: true })} ` }), estTag()));
     body.push(list(eds.sort((a, b) => b.missing - a.missing).slice(0, 3).map((e) => Row({ label: editionLabel(e), sub: `${plural(e.missing, "tome manquant", "tomes manquants")}`, link: href("/serie", e.series_id), aside: h("span", { class: "num", text: eur(e.missing_cost) }) }))));
   }
-  return { body, count: count || undefined, actions: [Button({ label: "Voir les manquants", icon: "plus", variant: "primary", href: "#/achats/a-completer" })] };
+  return { body, count: count || undefined, actions: [Button({ label: "Voir les manquants", icon: "plus", href: "#/achats/a-completer" })] };
 }
 
 // ------------------------------------------------------------------ Continuer ma lecture
@@ -176,14 +218,14 @@ async function lecture(src, { refresh }) {
   if (!rows.length) {
     body.push(h("p", { class: "muted", text: (r.not_started || []).length ? "Aucune série en cours : commencez-en une parmi vos tomes à lire." : "Rien à lire pour l'instant." }));
   } else {
-    body.push(list(rows.map((x) => {
-      const btn = Button({ label: "Lu", icon: "check", size: "small", attrs: { "aria-label": `Marquer ${x.series} tome ${x.next.number} comme lu` } });
+    body.push(Shelf(rows.map((x) => {
+      const btn = Button({ label: "Lu", icon: "check", size: "small", block: true, attrs: { "aria-label": `Marquer ${x.series} tome ${x.next.number} comme lu` } });
       btn.addEventListener("click", () => markRead(btn, x, refresh));
-      return Row({ cover: x.next.image, title: x.series, number: x.next.number, label: `${x.series} — t. ${x.next.number}`,
-        sub: `${x.read}/${x.owned} lus · ${plural(x.unread, "tome", "tomes")} à lire`, link: volumeHref(x.next.id), aside: btn });
+      return { cover: x.next.image, title: x.series, number: x.next.number, label: `${x.series} — t. ${x.next.number}`,
+        sub: `${x.read}/${x.owned} lus · ${x.unread} à lire`, link: volumeHref(x.next.id), action: btn };
     })));
   }
-  return { body, actions: [Button({ label: "Tout ce qui est à lire", icon: "book-open", variant: "primary", href: href("/collection", { q: "lu:non" }) })] };
+  return { body, actions: [Button({ label: "Tout ce qui est à lire", icon: "book-open", href: href("/collection", { q: "lu:non" }) })] };
 }
 
 async function markRead(btn, x, refresh) {
@@ -212,11 +254,11 @@ async function pile(src) {
   if (s.pile) {
     const pace = Number(s.pace_per_month) || 0;
     body.push(h("p", { class: "small" }, pace > 0
-      ? `Au rythme actuel (${num(Math.round(pace * 10) / 10)} tomes par mois), environ ${plural(Math.ceil(s.months_to_clear || s.pile / pace), "mois")} de lecture.`
+      ? `Au rythme actuel (${num(Math.round(pace * 10) / 10)} tomes par mois), environ ${plural(Math.ceil(s.months_to_clear || s.pile / pace), "mois", "mois")} de lecture.`
       : "Aucune lecture datée sur les 12 derniers mois : rythme inconnu."));
     body.push(h("p", { class: "small muted" }, `${plural(s.this_month || 0, "tome lu", "tomes lus")} ce mois-ci · ${s.percent_read ?? 0} % de la collection lue.`));
   }
-  return { body, actions: [Button({ label: "Choisir ma prochaine lecture", icon: "book-open", variant: "primary", href: href("/collection", { q: "lu:non" }) }), Button({ label: "Rythme de lecture", icon: "chart", href: "#/stats/lecture" })] };
+  return { body, actions: [Button({ label: "Choisir ma prochaine lecture", icon: "book-open", href: href("/collection", { q: "lu:non" }) }), Button({ label: "Rythme de lecture", icon: "chart", variant: "ghost", href: "#/stats/lecture" })] };
 }
 
 // ------------------------------------------------------------------ Dernières évolutions
@@ -255,7 +297,7 @@ async function evolutions(src) {
         link: e ? href("/serie", e.series_id) : "#/collection", aside: Tag(verb, { tone, icon: ico }) });
     })));
   }
-  return { body, actions: [Button({ label: "Évolution dans le temps", icon: "chart", variant: "primary", href: "#/stats/temps" })] };
+  return { body, actions: [Button({ label: "Évolution dans le temps", icon: "chart", href: "#/stats/temps" })] };
 }
 
 // ------------------------------------------------------------------ Priorités et favoris
@@ -281,7 +323,7 @@ async function priorites(src) {
       link: t.ref_id ? volumeHref(t.ref_id) : "#/achats", aside: Tag("Priorité haute", { icon: "star" }) }))));
   }
   if (!body.length) body.push(h("p", { class: "muted", text: "Aucun favori ni achat prioritaire. Marquez une série en favori depuis sa fiche, ou donnez une priorité haute à un tome de votre liste." }));
-  return { body, actions: [Button({ label: favorites.length || wanted.length ? "Ma liste d'achats" : "Parcourir ma collection", icon: favorites.length || wanted.length ? "cart" : "books", variant: "primary", href: favorites.length || wanted.length ? "#/achats" : "#/collection" })] };
+  return { body, actions: [Button({ label: favorites.length || wanted.length ? "Ma liste d'achats" : "Parcourir ma collection", icon: favorites.length || wanted.length ? "cart" : "books", href: favorites.length || wanted.length ? "#/achats" : "#/collection" })] };
 }
 
 /** Catalogue des widgets, dans l'ordre par défaut. */

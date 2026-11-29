@@ -14,7 +14,7 @@ import {
   Button, Cover, EmptyState, Field, Modal, Notice, PageHead, Switch, Tag, VolumeTile, guard, h, icon, input, toast,
 } from "../core/ui.js";
 import { date, eur, plural, ranges } from "../core/format.js";
-import { PriceCompare, PriceTag, ShoppingSearch, catalogPrice, ensureCss, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
+import { PriceCompare, PriceTag, ShoppingSearch, catalogPrice, ensureCss, fetchOverview, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
 
 // ------------------------------------------------------------------ panier (IndexedDB)
 const DB_NAME = "manga-offline-panier";
@@ -65,18 +65,20 @@ const VERDICT = {
 };
 
 export async function render(root, params, ctx) {
+  ensureCss("achats"); // champ de recherche large, tags de prix, comparateur (partagés avec Achats)
   ensureCss("magasin");
   ctx.setTitle("Mode magasin");
   let cart = await cartRead();
   let planRes = null;
   let planToken = 0;
+  let monthOverview = null; // « disponible ce mois », affiché même panier vide
 
   const field = input({ name: "q", type: "search", maxlength: 200, placeholder: "ISBN ou titre", autocomplete: "off", enterkeyhint: "search", "aria-label": "ISBN ou titre", value: params.query?.isbn || params.query?.q || "" });
   const canScan = "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia);
   const form = h("form", { class: "shop-search", role: "search" },
     icon("search", "shop-search-ico"), field,
     Button({ label: "Chercher", type: "submit", variant: "primary" }),
-    Button({ label: "Scanner", icon: "scan", onClick: () => scan(), attrs: { disabled: !canScan, title: canScan ? "Scanner un code-barres" : "Scan caméra indisponible sur ce navigateur" } }));
+    Button({ label: h("span", { class: "shop-btn-label", text: "Scanner" }), icon: "scan", onClick: () => scan(), attrs: { disabled: !canScan, title: canScan ? "Scanner un code-barres" : "Scan caméra indisponible sur ce navigateur" } }));
   const answer = h("section", { class: "shop-answer", "aria-live": "polite" });
   const cartEl = h("section", { class: "card stack-s shop-cart", "aria-label": "Panier du jour" });
 
@@ -244,7 +246,12 @@ export async function render(root, params, ctx) {
 
   function drawCart() {
     if (!cart.lines.length) {
-      cartEl.replaceChildren(h("h2", {}, icon("cart"), " Panier du jour"), h("p", { class: "muted small", text: "Vide. Cherchez un tome puis « Ajouter au panier » pour savoir si tout rentre dans le budget." }));
+      cartEl.replaceChildren(h("h2", {}, icon("cart"), " Panier du jour"),
+        monthOverview && monthOverview.budget_configured === false
+          ? h("p", { class: "small" }, "Aucun budget mensuel défini. ", h("a", { href: "#/parametres/prix", text: "Définir mon budget" }))
+          : monthOverview ? h("dl", { class: "kv cart-kv" }, h("dt", { text: "Disponible ce mois" }),
+            h("dd", { class: ["num cart-remaining", monthOverview.available < 0 && "is-over"], dataset: { testid: "panier-disponible" } }, h("b", { text: eur(monthOverview.available) }))) : null,
+        h("p", { class: "muted small", text: "Vide. Cherchez un tome puis « Ajouter au panier » pour savoir si tout rentre dans le budget." }));
       return;
     }
     const byId = new Map((planRes?.cart?.lines || []).map((l) => [l.id, l]));
@@ -338,6 +345,7 @@ export async function render(root, params, ctx) {
 
   drawCart();
   computeCart();
+  fetchOverview().then((o) => { monthOverview = o; if (!cart.lines.length) drawCart(); }, () => {});
   if (params.query?.isbn || params.query?.q) lookup(params.query.isbn || params.query.q);
   if (params.query?.scan && canScan) scan();
   else field.focus({ preventScroll: true });

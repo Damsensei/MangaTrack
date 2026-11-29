@@ -472,6 +472,8 @@ def overview(month=None, context=None):
     missing = [v for v in volumes if v["state"] == "manquant"]
     return {
         "month": month, "budget": _money(budget), "budget_base": base, "carry_over": carry, "exceptional": exceptional,
+        # False : aucun budget mensuel saisi (montants à 0, afficher « Définir mon budget »).
+        "budget_configured": bool(cat.settings.get("budget_configured")),
         "strict": strict, "paid": paid, "committed": committed, "estimated": estimated,
         "refunds": totals["refunds"], "resale": totals["resale"], "shipping": totals["shipping"],
         "remaining": _money(budget - paid - committed - estimated), "available": _money(budget - paid - committed),

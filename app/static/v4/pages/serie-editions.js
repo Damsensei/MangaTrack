@@ -1,8 +1,8 @@
 /* Outils d'édition de la fiche série (appelés par serie.js) :
    - EditionTools(édition) dans chaque bloc d'édition : suivre / ne plus suivre, prix unitaire,
      plage « 3-12 » possédés ou non, coffrets (liste, posséder, créer), nouveau tome (édition locale) ;
-   - SeriesEditions() sous les grilles : autres éditions à suivre, créer une autre édition,
-     supprimer définitivement une série locale.
+   - SeriesEditions() sous les grilles : autres éditions à suivre, créer une autre édition ;
+   - deleteLocalSeries() : suppression définitive d'une série locale (menu ⋯ de la fiche).
    Les coffrets et les éditions non suivies viennent de GET /api/series/{id}/sheet (fourni par ctx.sheet()).
    Contrats : PUT /api/editions/{id}/follow {following}, PUT /api/editions/{id}/price {unit_price},
    POST /api/editions/{id}/owned-range {numbers, owned}, GET|POST /api/boxes, PUT /api/boxes/{id}/owned {owned},
@@ -177,8 +177,31 @@ export function EditionTools(edition, ctx) {
   return el;
 }
 
+/** Série créée dans l'application (seule une série locale peut être supprimée définitivement). */
+export const isLocalSeries = isLocal;
+
 /**
- * Bloc « Éditions » sous les grilles : SeriesEditions({ seriesId, title, publisher, sheet, reload, onDeleted }).
+ * Suppression définitive d'une série locale (menu ⋯ de la fiche, serie.js) : confirmation, DELETE,
+ * puis onDeleted(). Renvoie true si la série a été supprimée.
+ */
+export async function deleteLocalSeries({ seriesId, title, button, onDeleted }) {
+  const ok = await confirmDialog({
+    title: "Supprimer définitivement cette série ?",
+    text: `« ${title} », ses éditions, ses tomes, vos notes, prêts et prix saisis sur ses tomes seront effacés. Les achats de la liste restent au registre. Action irréversible.`,
+    confirmLabel: "Supprimer définitivement", danger: true,
+  });
+  if (!ok) return false;
+  const done = await guard(button, async () => {
+    await send(`/api/local/series/${enc(seriesId)}`, "DELETE", {}, { noQueue: true });
+    toast("Série supprimée.", { tone: "success" });
+    await onDeleted?.();
+    return true;
+  });
+  return Boolean(done);
+}
+
+/**
+ * Bloc « Éditions » sous les grilles : SeriesEditions({ seriesId, title, publisher, sheet, reload }).
  * L'élément expose `refresh()` (après chargement de /sheet).
  */
 export function SeriesEditions(ctx) {
@@ -225,29 +248,11 @@ export function SeriesEditions(ctx) {
     await ctx.reload();
   }));
 
-  const remove = isLocal(ctx.seriesId) ? Button({ label: "Supprimer définitivement la série", icon: "trash", variant: "danger", onClick: async (event) => {
-    const button = event.currentTarget;
-    const ok = await confirmDialog({
-      title: "Supprimer définitivement cette série ?",
-      text: `« ${ctx.title} », ses éditions, ses tomes, vos notes, prêts et prix saisis sur ses tomes seront effacés. Les achats de la liste restent au registre. Action irréversible.`,
-      confirmLabel: "Supprimer définitivement", danger: true,
-    });
-    if (!ok || !button.isConnected) return;
-    await guard(button, async () => {
-      await send(`/api/local/series/${enc(ctx.seriesId)}`, "DELETE", {}, { noQueue: true });
-      toast("Série supprimée.", { tone: "success" });
-      await ctx.onDeleted();
-    });
-  } }) : null;
-
   const el = h("section", { class: "card stack-s serie-editions" },
     h("h2", { class: "h3", text: "Éditions" }),
     others,
     h("details", { class: "disclosure" }, h("summary", { text: "Créer une autre édition" }),
-      Notice({ text: "Perfect, collector, réédition… La nouvelle édition est suivie ; ses tomes sont créés d'après le nombre de tomes parus." }), create),
-    remove ? h("details", { class: "disclosure" }, h("summary", { text: "Supprimer la série" }),
-      h("p", { class: "muted small", text: "Série créée dans l'application : vous pouvez l'effacer complètement. Pour la masquer seulement, utilisez « Retirer cette série »." }),
-      h("div", { class: "btn-row" }, remove)) : null);
+      Notice({ text: "Perfect, collector, réédition… La nouvelle édition est suivie ; ses tomes sont créés d'après le nombre de tomes parus." }), create));
   el.refresh = refresh;
   refresh();
   return el;

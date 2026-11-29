@@ -41,7 +41,7 @@ export function SortTable({ caption, columns, rows, link, sort = {}, limit = 25 
       return h("td", { class: c.num ? "num" : null, text });
     })));
     const more = sorted.length > state.limit
-      ? Button({ label: `Afficher les ${num(sorted.length - state.limit)} autres lignes`, size: "small", variant: "ghost", attrs: { class: "btn btn--ghost btn--small sort-table-more" }, onClick: () => { state.limit = Infinity; draw(); } })
+      ? Button({ label: sorted.length - state.limit === 1 ? "Afficher l'autre ligne" : `Afficher les ${num(sorted.length - state.limit)} autres lignes`, size: "small", variant: "ghost", attrs: { class: "btn btn--ghost btn--small sort-table-more" }, onClick: () => { state.limit = Infinity; draw(); } })
       : null;
     wrap.replaceChildren(
       h("div", { class: "table-wrap" }, h("table", { class: "table sort-table" }, h("caption", { class: "sr-only", text: caption }), h("thead", {}, head), h("tbody", {}, body))));

@@ -1,4 +1,4 @@
-# Modèle de données (schéma v8)
+# Modèle de données (schéma v9)
 
 SQLite, fichier `DATA_DIR/mangacollec-addon.db`. Version courante : `meta.schema_version`
 (voir `app/migrations.py`). Montants en euros décimaux (centimes arrondis).
@@ -38,7 +38,7 @@ pages, non vendu).
 ## Achats et budget
 | Table | Rôle |
 | --- | --- |
-| `ledger` | **registre des dépenses (v6), source unique de « payé »** : `kind` (`achat`, `port`, `remboursement` < 0, `revente` > 0), `amount`, `booked_on` (date de débit, NULL = inconnue), `source` (`todo`, `exemplaire`, `copie`, `coffret`, `manuel`) + `source_id` (unique par source et type), `volume_id`, `box_id`, `shop`, `label` |
+| `ledger` | **registre des dépenses (v6), source unique de « payé »** : `kind` (`achat`, `port`, `remboursement` < 0, `revente` > 0), `amount`, `booked_on` (date de débit, toujours renseignée depuis la v9 : date d'achat, sinon date de saisie de la source, posée une fois puis conservée), `source` (`todo`, `exemplaire`, `copie`, `coffret`, `manuel`) + `source_id` (unique par source et type), `volume_id`, `box_id`, `shop`, `label` |
 | `todos` | liste d'envies / achats : `a_acheter` → `commande` \| `precommande` (`ordered_at`, `expected_at`, `shipping`, `order_ref`, `condition`) → `achete` (`received_at`, `purchased_at` = date de débit) ; annulation (retour `a_acheter`) ; `refund` + `refunded_at` ; `target_price` ; `gift` |
 | `local_box_possessions` | possession locale d'un coffret + `paid_price`, `purchase_date`, `shop` (v6, prix payé ≠ prix public `boxes.price`) |
 | `budgets` | annuel, exceptionnel (libellé `AAAA-MM…`), mensuel par série ; le budget mensuel global est le réglage `monthly_budget` (+ `budget_strict`, `budget_carry_over`) |
@@ -85,8 +85,10 @@ l'interface, `GET/PUT /api/preferences`, 20 000 caractères et 6 niveaux au maxi
 | 6 | `ledger` (registre des dépenses) ; `todos.refunded_at` ; `local_box_possessions.paid_price/purchase_date/shop`. Reprise **sans double comptage** : achats reçus de la liste (prix, port, remboursement), puis `volume_notes.paid_price` seulement pour les tomes sans achat de liste, puis `copies` (achat, revente). Données d'origine inchangées |
 | 7 | `todos.expected_at` ; reprise : une `commande` passée avant la date de sortie connue du tome (hors « paru ») devient `precommande` |
 | 8 | `lists`, `list_items` ; `series_personal.priority`, `series_personal.favorite` |
+| 9 | `ledger.booked_on` renseigné pour les lignes sans date (prix saisi sans date d'achat : compté dans Stats mais dans aucun mois du Budget) : date d'achat de la source, sinon sa date de saisie, sinon création de la ligne, sinon jour de la reprise. Seule la date change (mêmes lignes, mêmes montants) |
 
-Procédure : sauvegarde `DATA_DIR/backups/pre-migration-vN-*.db` avant toute migration
+Procédure : sauvegarde `pre-migration-vN-*.db` dans `BACKUP_DIR` (volume `/backups`, hors du volume
+de la base) s'il est configuré et inscriptible, sinon dans `DATA_DIR/backups` (avertissement journalisé), avant toute migration
 d'une base contenant des données, puis chaque migration dans un SAVEPOINT. **Rollback** :
 arrêter l'application, remplacer le fichier de base par la sauvegarde `pre-migration-…`,
 redéployer la version précédente.

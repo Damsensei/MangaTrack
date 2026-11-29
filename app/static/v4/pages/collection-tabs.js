@@ -98,7 +98,7 @@ export function renderReading(host) {
 
   function item(e, { queue = false, index = 0, total = 0 } = {}) {
     const next = e.next;
-    const readNext = next ? Button({ label: `Lu : t.${next.number}`, icon: "check", variant: "primary", size: "small", onClick: (ev) => guard(ev.currentTarget, async () => {
+    const readNext = next ? Button({ label: `Lu : t.${next.number}`, icon: "check", size: "small", onClick: (ev) => guard(ev.currentTarget, async () => {
       await store.mutate({ apply: () => store.patchVolume(next.id, { read: true }), run: () => send(`/api/volumes/${encodeURIComponent(next.id)}/read`, "POST", { read: true }) });
       reload();
     }, { success: `Tome ${next.number} marqué lu.` }) }) : null;
@@ -301,7 +301,7 @@ export function renderIdeas(host) {
     const parts = [];
     if (taste.genres?.length) {
       parts.push(h("section", { class: "stack-s" }, SectionHead({ title: "Vos goûts" }),
-        h("div", { class: "chip-row lib-wrap" }, taste.genres.slice(0, 8).map((g) => Tag(`${g.label} · ${num(g.count)}`, { tone: "brand" })))));
+        h("div", { class: "chip-row lib-wrap" }, taste.genres.slice(0, 8).map((g) => Tag(`${g.label} · ${num(g.count)}`)))));
     }
     if (items.length) {
       parts.push(h("section", { class: "stack-s" }, SectionHead({ title: `Recommandées par les lecteurs de vos séries (${num(items.length)})` }),
@@ -310,7 +310,7 @@ export function renderIdeas(host) {
             h("span", { class: "lib-thumb lib-thumb--l" }, Cover({ src: it.cover, title: it.title })),
             h("span", { class: "lib-row-main" }, h("span", { class: "lib-row-title", text: it.title }),
               h("span", { class: "muted xs", text: `Car vous lisez ${it.because.slice(0, 2).join(", ")}${it.because.length > 2 ? ` et ${plural(it.because.length - 2, "autre")}` : ""}` }),
-              it.series_id ? Tag("Dans le catalogue", { tone: "read", icon: "check" }) : null)))))));
+              it.series_id ? Tag("Dans le catalogue", { icon: "check" }) : null)))))));
     }
     if (suggestions.length) {
       parts.push(h("section", { class: "stack-s" }, SectionHead({ title: `Suggestions du catalogue (${num(suggestions.length)})` }),

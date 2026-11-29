@@ -1,10 +1,17 @@
 import { get } from "../core/api.js";
-import { ErrorState, Field, PageHead, Skeleton, Tabs, h, input, select } from "../core/ui.js";
+import { Button, ErrorState, Field, PageHead, Sheet, Tabs, h, input, select } from "../core/ui.js";
 import * as store from "../core/store.js";
 import { href } from "../core/router.js";
 import { loadPrefs, pick, setPref } from "./accueil-prefs.js";
 import { useCss } from "./collection-shared.js";
 import * as sections from "./stats-sections.js";
+
+/** Squelette aux dimensions finales : rangée de chiffres clés + bloc graphique de 200 px. */
+function StatsSkeleton() {
+  return h("div", { class: "stats-skeleton", "aria-hidden": "true" },
+    h("div", { class: "stat-tiles" }, Array.from({ length: 4 }, () => h("div", { class: "skeleton skeleton--tile" }))),
+    h("div", { class: "card stack-s" }, h("div", { class: "skeleton skeleton--line short" }), h("div", { class: "skeleton skeleton--chart" })));
+}
 
 const tabs = [["apercu", "Vue d'ensemble"], ["collection", "Collection"], ["lecture", "Lecture"],
   ["finances", "Finances"], ["auteurs", "Auteurs"], ["editeurs", "Éditeurs"], ["genres", "Genres"],
@@ -39,7 +46,7 @@ export function render(root, params, ctx) {
     request = controller;
     tabsHost.replaceChildren(Tabs({ label: "Sections des statistiques", current: section,
       items: tabs.map(([id, label]) => ({ id, label, href: href("/stats", id, filters) })) }));
-    body.replaceChildren(Skeleton({ kind: "lines" }));
+    body.replaceChildren(StatsSkeleton());
     const { from, to, editeur, genre } = filters;
     const query = (obj) => new URLSearchParams(Object.entries(obj).filter(([, value]) => value)).toString();
     const options = { signal: controller.signal, noQueue: true };
@@ -74,13 +81,23 @@ export function render(root, params, ctx) {
   }
 
   form.append(h("button", { type: "submit", class: "btn", text: "Appliquer les filtres" }));
+  // Sous 768 px, les filtres vivent dans une feuille du bas (bouton « Filtrer (n) ») : le formulaire
+  // y est déplacé à l'ouverture et remis à sa place à la fermeture (un seul formulaire, un seul état).
+  const formSlot = h("div", { class: "stats-filters-slot" }, form);
+  const filterLabel = () => { const n = Object.values(filters).filter(Boolean).length; return n ? `Filtrer (${n})` : "Filtrer"; };
+  const filterBtn = Button({ label: filterLabel(), icon: "filter", attrs: { class: "btn stats-filter-btn", "aria-haspopup": "dialog" }, onClick: () => {
+    sheet = Sheet({ title: "Filtrer les statistiques", content: form, onClose: () => { sheet = null; formSlot.append(form); } });
+  } });
+  let sheet = null;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     for (const [key, , control] of fields) filters[key] = control.value;
+    filterBtn.lastChild.textContent = filterLabel();
+    sheet?.close("ok");
     ctx.setQuery(filters);
     draw();
   });
-  root.append(h("div", { class: "page" }, PageHead({ title: "Statistiques" }), tabsHost, form, body));
+  root.append(h("div", { class: "page stats-page" }, PageHead({ title: "Statistiques", actions: [filterBtn] }), tabsHost, formSlot, body));
   draw();
-  return () => request?.abort();
+  return () => { request?.abort(); sheet?.close("quitter"); };
 }

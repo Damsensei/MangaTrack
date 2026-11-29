@@ -22,7 +22,9 @@ Règles :
 Les fonctions prennent une connexion ouverte (appelées dans la transaction de l'écriture
 d'origine ou d'une migration) et n'ouvrent jamais de session.
 """
+import re
 import secrets
+import sqlite3
 
 from . import timeutil
 
@@ -52,8 +54,12 @@ def _money(value):
     return round(float(value or 0), 2)
 
 
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
 def _day(value):
-    return value[:10] if value and len(value) >= 10 else None
+    """AAAA-MM-JJ tiré d'une date ou d'un horodatage ISO ; None si absent ou illisible."""
+    return value[:10] if isinstance(value, str) and _DAY.match(value) else None
 
 
 def _put(connection, source, source_id, kind, amount, booked_on, volume_id=None, box_id=None, shop=None, label=None,
@@ -161,6 +167,39 @@ def rebuild(connection):
         sync_copy(connection, row[0])
     for row in connection.execute("SELECT box_id FROM local_box_possessions").fetchall():
         sync_box(connection, row[0])
+
+
+# Date de repli des lignes sans date, par source : (requête, colonnes candidates dans l'ordre).
+_FALLBACK_SQL = {
+    "exemplaire": ("SELECT purchase_date, updated_at FROM volume_notes WHERE volume_id=?", None),
+    "todo": ("SELECT purchased_at, received_at, updated_at, created_at FROM todos WHERE id=?", None),
+    "copie": ("SELECT purchase_date, created_at FROM copies WHERE id=?", "revente"),
+    "coffret": ("SELECT purchase_date, updated_at FROM local_box_possessions WHERE box_id=?", None),
+}
+
+
+def fill_missing_dates(connection):
+    """Date de débit des lignes qui n'en ont pas (registre antérieur à la v9).
+
+    Ordre : date d'achat de la source, date de saisie de la source, création de la ligne
+    (reprise v6 ou saisie), jour de la reprise. Seul `booked_on` est écrit : ni montant ni
+    nombre de lignes ne changent (aucun double comptage possible). Idempotente."""
+    today = timeutil.today()
+    filled = 0
+    for line in connection.execute("SELECT id, kind, source, source_id, created_at FROM ledger WHERE booked_on IS NULL").fetchall():
+        candidates = []
+        query = _FALLBACK_SQL.get(line["source"])
+        if query and line["kind"] != query[1]:  # revente : la date d'achat de l'exemplaire ne vaut pas
+            try:
+                found = connection.execute(query[0], (line["source_id"],)).fetchone()
+            except sqlite3.OperationalError:  # colonne absente d'une base ancienne : repli suivant
+                found = None
+            candidates.extend(found or ())
+        candidates += [line["created_at"], today]
+        day = next(d for d in map(_day, candidates) if d)
+        connection.execute("UPDATE ledger SET booked_on=? WHERE id=?", (day, line["id"]))
+        filled += 1
+    return filled
 
 
 # ---- lignes manuelles -------------------------------------------------------------------------

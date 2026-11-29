@@ -8,13 +8,14 @@ import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href, navigate } from "../core/router.js";
-import { Button, Cover, ErrorState, Field, Gauge, Legend, Notice, PageHead, Segmented, Sheet, Tabs, Tag, VolumeTile, confirmDialog, guard, h, select, toast } from "../core/ui.js";
+import { Button, Cover, ErrorState, Field, Gauge, Legend, Menu, Notice, PageHead, Segmented, Sheet, Tabs, Tag, VolumeTile, confirmDialog, guard, h, icon, select, toast } from "../core/ui.js";
+import { eur, plural } from "../core/format.js";
 import { addTodos, cameFrom, isFavorite, loadLists, setFavorite, smartBack, useCss } from "./collection-shared.js";
 
-import { ShoppingSearch, ensureCss } from "./achats-common.js";
+import { ShoppingSearch, ensureCss, isEstimated } from "./achats-common.js";
 import { SeriesInfo, Synopsis } from "./serie-infos.js";
 import { followKnown, ownedDialog, purchaseDialog } from "./serie-actions.js";
-import { EditionTools, SeriesEditions } from "./serie-editions.js";
+import { EditionTools, SeriesEditions, deleteLocalSeries, isLocalSeries } from "./serie-editions.js";
 import { VolumePanel } from "./serie-tome.js";
 
 const TABS = [{ id: "tomes", label: "Tomes", icon: "books" }, { id: "infos", label: "Infos et résumé", icon: "info" }];
@@ -114,7 +115,9 @@ export function render(root, params, ctx) {
   const status = h("div", { class: "stack-s" });
   const legend = h("div", { class: "serie-legend" });
   const tags = h("div", { class: "row serie-tags" });
-  const hint = h("p", { class: "muted small serie-hint", "aria-live": "polite" });
+  const missingSlot = h("span", { class: "serie-missing-slot" }); // « Manquants → liste d'achats » (barre d'actions)
+  const hint = h("p", { class: "muted small serie-hint", "aria-live": "polite" }); // mode Lecture seulement
+  const spend = h("dl", { class: "serie-spend", hidden: true, "aria-label": "Dépenses de la série" });
   const ownedNow = () => (store.series(params.id) || s).owned > 0;
   let info = null; // GET /api/series/{id}/sheet : coffrets, éditions non suivies, favori/priorité
   let alive = true;
@@ -122,7 +125,6 @@ export function render(root, params, ctx) {
   const reload = async () => { await fresh(); await loadSheet(); };
   const editionsBlock = SeriesEditions({
     seriesId: s.id, title: s.title, publisher: s.publishers[0] || "", sheet: () => info, reload,
-    onDeleted: async () => { await fresh(); ctx.navigate("#/collection", { replace: true }); },
   });
 
   // Favori et priorité (PUT /api/series/{id}/personal ; favori = liste « Favoris » + note personnelle).
@@ -153,6 +155,32 @@ export function render(root, params, ctx) {
     }
     editionsBlock.refresh();
     tools.forEach((el) => el.refresh());
+    drawSpend();
+  }
+
+  /** Dépenses de la série (D6) : payé = registre (sheet.spending : achats + port − remboursements) ;
+   *  tomes possédés sans achat enregistré valorisés à part, au prix public ou estimé (jamais ajoutés au payé). */
+  function drawSpend() {
+    const paid = info?.spending;
+    if (!paid) { spend.hidden = true; return; }
+    const boxed = new Set(); // tomes d'un coffret possédé : payés avec le coffret
+    for (const e of info.editions || []) for (const box of e.boxes || []) if (box.owned) for (const n of box.numbers || []) boxed.add(`${e.id}:${n}`);
+    const unpaid = s.editions.flatMap((e) => store.volumesOf(e.id))
+      .filter((v) => store.volumeState(v).owned && typeof v.paid !== "number" && !boxed.has(`${v.edition_id}:${v.number}`));
+    let pub = 0; let est = 0; let pubN = 0; let estN = 0; let unknown = 0;
+    for (const v of unpaid) {
+      if (v.price_new === null || v.price_new === undefined) unknown += 1;
+      else if (isEstimated(v.price_source)) { est += Number(v.price_new); estN += 1; } else { pub += Number(v.price_new); pubN += 1; }
+    }
+    const item = (label, value, note, tone) => h("div", { class: "serie-spend-item", dataset: { tone } },
+      h("dt", { text: label }), h("dd", {}, h("span", { class: "num", text: value }), note ? h("small", { class: "serie-spend-note", text: note }) : null));
+    spend.replaceChildren(...[
+      item("Payé", eur(paid.paid || 0), paid.lines ? plural(paid.lines, "ligne au registre", "lignes au registre") : "aucun achat enregistré", "paid"),
+      pubN ? item("Prix public", eur(pub), `${plural(pubN, "tome")} sans achat`, "public") : null,
+      estN ? item("Estimé", eur(est), `${plural(estN, "tome")} sans achat`, "estimated") : null,
+      unknown ? item("Prix inconnu", plural(unknown, "tome"), null, "unknown") : null,
+    ].filter(Boolean));
+    spend.hidden = !(paid.lines || pubN || estN);
   }
 
   function drawStatus() {
@@ -169,6 +197,8 @@ export function render(root, params, ctx) {
     tags.replaceChildren(...[
       s.statusLabel ? Tag(s.statusLabel, { icon: "info" }) : null,
       s.missing ? Tag(`Manque ${s.missing}`, { tone: "missing", icon: "plus" }) : null,
+    ].filter(Boolean));
+    missingSlot.replaceChildren(...[
       missing.length ? Button({ label: `Manquants → liste d'achats (${missing.length})`, icon: "cart", size: "small", onClick: (event) => guard(event.currentTarget, async () => {
         const result = await addTodos(missing);
         toast(`${result.added} tome(s) ajouté(s) à la liste d'achats.`, { tone: "success", action: { label: "Voir mes achats", onClick: () => navigate("#/achats") } });
@@ -182,9 +212,9 @@ export function render(root, params, ctx) {
     drawTags();
     if (tab !== "tomes") return;
     const reading = view.mode === "lecture";
-    hint.textContent = reading
-      ? "Mode Lecture : touchez un tome pour marquer lus les tomes 1 à N ; touchez un tome lu pour le marquer non lu, avec les suivants."
-      : "Touchez un tome pour ouvrir son panneau (possession, exemplaire, prêt, achat).";
+    // Aide seulement en mode Lecture (le toucher y change de sens) : pas d'aide permanente en mode Collection.
+    hint.textContent = reading ? "Mode Lecture : touchez un tome pour marquer lus les tomes 1 à N ; touchez un tome lu pour le marquer non lu, avec les suivants." : "";
+    hint.hidden = !reading;
     grids.replaceChildren(...s.editions.map((e) => {
       if (!tools.has(e.id)) tools.set(e.id, EditionTools(e, { sheet: () => info, reload }));
       const el = tools.get(e.id);
@@ -197,10 +227,18 @@ export function render(root, params, ctx) {
         el);
     }), editionsBlock);
     legend.replaceChildren(Legend({ mode: view.mode }));
+    drawSpend();
   }
   const owning = ownedNow();
-  const remove = Button({ label: owning ? "Retirer cette série" : "Ne plus suivre", variant: "ghost", onClick: async (event) => {
-    const button = event.currentTarget;
+  // Actions destructives regroupées dans un menu ⋯ unique (jamais au niveau de Favori).
+  const moreBtn = Button({ label: "Plus d'actions sur la série", icon: "more", variant: "ghost", iconOnly: true, attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
+    onClick: (event) => Menu(event.currentTarget, [
+      { label: owning ? "Retirer cette série" : "Ne plus suivre", hint: owning ? "La masquer de la collection (réversible)" : "Ni alertes, ni calendrier", icon: "x", danger: true, onClick: removeSeries },
+      ...(isLocalSeries(s.id) ? [{ label: "Supprimer définitivement la série", hint: "Série créée ici : tout est effacé", icon: "trash", danger: true,
+        onClick: () => deleteLocalSeries({ seriesId: s.id, title: s.title, button: moreBtn, onDeleted: async () => { await fresh(); ctx.navigate("#/collection", { replace: true }); } }) }] : []),
+    ]) });
+  async function removeSeries() {
+    const button = moreBtn;
     const confirmed = await confirmDialog(owning ? {
       title: "Retirer cette série de la collection ?",
       text: `« ${s.title} » et ses éditions disparaîtront de la collection. Vous pourrez réintégrer la série depuis sa fiche. Votre historique est conservé.`,
@@ -218,7 +256,7 @@ export function render(root, params, ctx) {
       await store.load({ force: true });
       if (button.isConnected) ctx.navigate(href("/serie", params.id), { replace: true });
     }, { success: owning ? "Série retirée de la collection." : "Série plus suivie." });
-  } });
+  }
   const back = owning ? { href: "#/collection", label: "Collection" } : { href: href("/achats", "suivies"), label: "Séries suivies" };
   const body = tab === "infos"
     ? SeriesInfo(s.id, { title: s.title })
@@ -226,13 +264,20 @@ export function render(root, params, ctx) {
       h("div", { class: "serie-toolbar" },
         Segmented({ label: "Affichage des tomes", value: view.mode, options: [{ value: "collection", label: "Collection", icon: "books" }, { value: "lecture", label: "Lecture", icon: "book-open" }],
           onChange: (mode) => { view.mode = mode; setView("serie", { mode }); draw(); } }),
-        h("details", { class: "disclosure serie-legend-box", open: true }, h("summary", { text: "Légende des tomes" }), legend)),
+        // Légende repliée par défaut sur mobile (< 768 px) : la grille passe avant.
+        h("details", { class: "disclosure serie-legend-box", open: matchMedia("(min-width: 768px)").matches }, h("summary", { text: "Légende" }), legend)),
       hint,
       grids);
+  const subtitle = [s.authors.join(", "), s.publishers.join(", ")].filter(Boolean).join(" · ");
   root.append(h("div", { class: "page serie-page" },
-    PageHead({ title: s.title, subtitle: [s.authors.join(", "), s.publishers.join(", ")].filter(Boolean).join(" · "), actions: [favButton, remove], back }),
-    h("div", { class: "row serie-head" }, h("div", { class: "thumb thumb--l" }, Cover({ src: s.cover, title: s.title })),
-      h("div", { class: "grow stack-s" }, gauge, tags, priority)),
+    h("a", { class: "back-link", href: back.href }, icon("chevron-left"), back.label),
+    // En-tête : couverture (96 px sur mobile) à côté du titre, jauge, état, dépenses, actions.
+    h("header", { class: "serie-hero" }, h("div", { class: "thumb serie-cover" }, Cover({ src: s.cover, title: s.title })),
+      h("div", { class: "serie-hero-main" },
+        h("h1", { class: "serie-title", text: s.title, tabindex: "-1" }),
+        subtitle ? h("p", { class: "serie-sub", text: subtitle }) : null,
+        gauge, tags, spend),
+      h("div", { class: "serie-actions" }, missingSlot, favButton, priority, moreBtn)),
     status,
     Tabs({ label: "Rubriques de la série", current: tab, items: TABS.map((t) => ({ ...t, href: t.id === "tomes" ? href("/serie", s.id) : href("/serie", s.id, t.id) })) }),
     body));

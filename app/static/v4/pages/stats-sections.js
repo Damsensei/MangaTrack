@@ -17,6 +17,8 @@ const tagEst = () => Tag("estimé", { tone: "unreleased", title: "Prix estimé :
 const tagPublic = () => Tag("prix public", { tone: "unreleased", title: "Valeur neuve au prix public" });
 const card = (title, ...children) => h("section", { class: "card stack-s" }, title ? h("h2", { class: "chart-title", text: title }) : null, ...children);
 const tiles = (list) => h("div", { class: "stat-tiles" }, list);
+/** Carte de graphique « lecture » : barres en --st-read (le vert signifie lu, uniquement). */
+const readCard = (...children) => h("section", { class: "card stack-s chart-tone-read" }, ...children);
 
 /** « nov. 26 » (axe) et « novembre 2026 » (titre). */
 function shortMonth(ym) {
@@ -35,7 +37,10 @@ function monthly(rows, key, { filters, max = 24 } = {}) {
     list = list.filter((r) => r.month >= cut);
   }
   const now = currentMonth();
-  return list.filter((r) => r.month <= now || r[key]).map((r) => ({ label: shortMonth(r.month), title: longMonth(r.month), value: Number(r[key]) || 0, highlight: r.month === now }));
+  const data = list.filter((r) => r.month <= now || r[key]).map((r) => ({ label: shortMonth(r.month), title: longMonth(r.month), value: Number(r[key]) || 0, highlight: r.month === now }));
+  // L'axe commence au premier mois non nul (pas de colonnes vides à gauche).
+  const first = data.findIndex((d) => d.value);
+  return first > 0 ? data.slice(first) : data;
 }
 
 const q = (field, value) => href("/collection", { q: `${field}:"${value}"` });
@@ -67,7 +72,7 @@ export function apercu(s, ctx) {
     ]),
     h("div", { class: "stats-cols" },
       card(null, BarChart({ title: "Tomes ajoutés par mois", data: monthly(s.timeline, "acquired", ctx), valueLabel: "Tomes ajoutés" })),
-      card(null, BarChart({ title: "Tomes lus par mois", data: monthly(s.timeline, "read", ctx), valueLabel: "Tomes lus" }))),
+      readCard(BarChart({ title: "Tomes lus par mois", data: monthly(s.timeline, "read", ctx), valueLabel: "Tomes lus" }))),
     card(null, HBars({ title: "Séries les plus fournies", rows: (s.by_series || []).slice().sort((a, b) => b.owned - a.owned).map((r) => ({ label: r.name, value: r.owned, sub: `${r.read} lus · ${r.missing} manquants`, href: serieLink(r) })), limit: 8 })),
   ];
 }
@@ -102,11 +107,11 @@ export function lecture(s, ctx) {
       StatTile({ label: ctx.filters.from ? "Lus sur la période" : "Tomes lus", value: num(ctx.filters.from ? r.read_in_period : r.read), hint: `${r.read_rate} % de la collection lue`, href: href("/collection", { q: "lu:oui" }) }),
       StatTile({ label: "Pile à lire", value: num(r.to_read), tag: tagPublic(), hint: eur0(r.to_read_value), href: href("/collection", { q: "lu:non" }) }),
       StatTile({ label: "Rythme", value: pace ? `${num(Math.round(pace * 10) / 10)} / mois` : "—", hint: "moyenne des 12 derniers mois" }),
-      StatTile({ label: "Durée estimée de la pile", value: pace && rs.months_to_clear ? plural(Math.ceil(rs.months_to_clear), "mois") : "—", hint: pace ? "au rythme actuel" : "aucune lecture datée récente" }),
+      StatTile({ label: "Durée estimée de la pile", value: pace && rs.months_to_clear ? plural(Math.ceil(rs.months_to_clear), "mois", "mois") : "—", hint: pace ? "au rythme actuel" : "aucune lecture datée récente" }),
       StatTile({ label: "Pages lues", value: num(r.pages_read) }),
     ]),
     goalCard(ctx),
-    card(null, BarChart({ title: "Tomes lus par mois", data: monthly(r.by_month, "read", ctx), valueLabel: "Tomes lus" })),
+    readCard(BarChart({ title: "Tomes lus par mois", data: monthly(r.by_month, "read", ctx), valueLabel: "Tomes lus" })),
     h("div", { class: "stats-cols" },
       card(null, HBars({ title: "Lecture par auteur", tone: "read", rows: (s.by_author || []).filter((a) => a.owned).sort((a, b) => b.read - a.read).map((a) => ({ label: a.name, value: a.read, valueText: `${num(a.read)} / ${num(a.owned)}`, sub: `${a.read_rate} % lus · ${a.to_read} à lire`, href: q("auteur", a.name) })) })),
       card(null, HBars({ title: "Lecture par genre", tone: "read", rows: (s.by_kind || []).filter((a) => a.owned).sort((a, b) => b.read - a.read).map((a) => ({ label: a.name, value: a.read, valueText: `${num(a.read)} / ${num(a.owned)}`, sub: `${a.read_rate} % lus · ${a.to_read} à lire`, href: q("genre", a.name) })) }))),
@@ -158,7 +163,8 @@ export function finances(s, ctx) {
   if (b && Number(b.budget) > 0) {
     nodes.push(card(`Budget de ${longMonth(b.month)} (hors filtres)`, Split({ label: "Budget du mois", total: b.budget, format: (v) => eur(v), parts: [
       { key: "paid", label: "Payé", value: b.paid, pattern: "solid", tone: "owned" },
-      { key: "committed", label: "Engagé (commandes)", value: (b.orders?.amount || 0) + (b.preorders?.amount || 0), pattern: "hatch", tone: "ordered" },
+      // même « engagé » que /api/budget/overview, la page Budget et l'accueil (précommandes du mois seulement)
+      { key: "committed", label: "Engagé (commandes et précommandes du mois)", value: b.committed, pattern: "hatch", tone: "ordered" },
       { key: "estimated", label: "Prévu (sorties, prix estimés)", value: b.estimated, pattern: "dots", tone: "unreleased" },
     ] }), h("p", { class: "small muted", text: `Budget ${eur(b.budget)} · reste après payé et engagé : ${eur(b.available)}.` })));
   }
@@ -221,7 +227,7 @@ export function temps(s, ctx) {
     note,
     h("div", { class: "stats-cols" },
       card(null, BarChart({ title: "Tomes ajoutés par mois", data: monthly(s.timeline, "acquired", ctx), valueLabel: "Ajoutés" })),
-      card(null, BarChart({ title: "Tomes lus par mois", data: monthly(s.timeline, "read", ctx), valueLabel: "Lus" })),
+      readCard(BarChart({ title: "Tomes lus par mois", data: monthly(s.timeline, "read", ctx), valueLabel: "Lus" })),
       card(null, BarChart({ title: "Payé par mois", data: monthly(s.timeline, "paid", ctx), format: eur0, valueLabel: "Payé" })),
       card(null, BarChart({ title: "Tomes possédés parus par mois", data: monthly(s.timeline, "released", ctx), valueLabel: "Parus" }))),
     SectionHead({ title: "Par année" }),

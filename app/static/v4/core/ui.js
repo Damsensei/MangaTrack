@@ -171,8 +171,9 @@ export function VolumeTile(v, { mode = "collection", size = "m", href, onClick, 
   };
   const children = [
     h("span", { "aria-hidden": "true", text: size === "s" ? "" : v.number ?? "?" }),
-    st.state === "lu" && size !== "s" ? icon("check", "vol-check") : null,
-    STATE_ICON[st.state] && size !== "s" ? icon(STATE_ICON[st.state], "vol-ico") : null,
+    // Taille s (légende) : icône aussi, centrée — la légende doit rester lisible en niveaux de gris.
+    st.state === "lu" ? icon("check", "vol-check") : null,
+    STATE_ICON[st.state] ? icon(STATE_ICON[st.state], "vol-ico") : null,
     st.loaned ? h("span", { class: "vol-loan", "aria-hidden": "true" }, icon("arrow-out")) : null,
   ];
   if (href) return h("a", { ...attrs, href }, children);

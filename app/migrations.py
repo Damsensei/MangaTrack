@@ -8,6 +8,7 @@ Règles : idempotente (vérifier avant ALTER), jamais de suppression de données
 jamais renuméroter une migration publiée.
 """
 import logging
+import os
 import sqlite3
 from pathlib import Path
 
@@ -190,7 +191,17 @@ def _v8(connection):
     _add(connection, "series_personal", "favorite", "INTEGER NOT NULL DEFAULT 0")
 
 
-MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8)]
+def _v9(connection):
+    """Registre : chaque ligne a une date de débit. Un prix saisi sans date d'achat comptait
+    dans Stats (total) mais dans aucun mois du Budget ni de l'Accueil. Reprise des lignes sans
+    date (date de saisie de la source, sinon de la ligne, sinon du jour) ; montants inchangés."""
+    from . import ledger
+    filled = ledger.fill_missing_dates(connection)
+    if filled:
+        log.info("Registre : %s ligne(s) sans date de débit datée(s)", filled)
+
+
+MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9)]
 LATEST = MIGRATIONS[-1][0]
 
 
@@ -216,18 +227,44 @@ def _has_user_data(connection):
     return False
 
 
+def _backup_directory(db_path):
+    """BACKUP_DIR (volume distinct de la base : la sauvegarde survit à la perte du volume de
+    données) s'il est configuré et accessible en écriture ; sinon DATA_DIR/backups."""
+    local = Path(db_path).parent / "backups"
+    configured = os.getenv("BACKUP_DIR")
+    if not configured:
+        return local
+    directory = Path(configured)
+    if directory.is_dir() and os.access(directory, os.W_OK):
+        return directory
+    log.warning("BACKUP_DIR %s absent ou non inscriptible : sauvegarde avant migration dans %s", directory, local)
+    return local
+
+
 def backup_before(connection, db_path, version):
     """Copie cohérente de la base avant migration (rollback = restaurer ce fichier)."""
     if not db_path or str(db_path) == ":memory:":
         return None
-    directory = Path(db_path).parent / "backups"
-    directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"pre-migration-v{version}-{timeutil.now().strftime('%Y%m%d-%H%M%S')}.db"
-    destination = sqlite3.connect(target)
+    name = f"pre-migration-v{version}-{timeutil.now().strftime('%Y%m%d-%H%M%S')}.db"
     connection.commit()
-    connection.backup(destination)
-    destination.close()
-    return target
+    directory = _backup_directory(db_path)
+    local = Path(db_path).parent / "backups"
+    for candidate in dict.fromkeys((directory, local)):
+        target = candidate / name
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            destination = sqlite3.connect(target)
+            try:
+                connection.backup(destination)
+            finally:
+                destination.close()
+            return target
+        except (OSError, sqlite3.Error):
+            if candidate == local:
+                raise
+            log.warning("Sauvegarde avant migration impossible dans %s : repli sur %s", candidate, local, exc_info=True)
+            Path(target).unlink(missing_ok=True)
+    return None
 
 
 def apply(connection, db_path=None):

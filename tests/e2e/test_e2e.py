@@ -120,6 +120,14 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_selector("#view .tiles, #view .card", timeout=15000)
         return context, page, external, errors
 
+    def mobile_tomes_selection(self, page):
+        """Sous 768 px, unité et sélection sont dans le Sheet « Affichage » de la Collection."""
+        page.get_by_role("button", name="Affichage", exact=True).click()
+        sheet = page.locator(".sheet")
+        sheet.get_by_role("group", name="Unité").get_by_role("button", name="Tomes").click()
+        sheet.get_by_role("button", name="Sélectionner des éléments").click()
+        sheet.wait_for(state="detached")
+
     def assert_no_overflow(self, page, label):
         width = page.evaluate("document.documentElement.scrollWidth")
         inner = page.evaluate("window.innerWidth")
@@ -361,12 +369,15 @@ class BrowserTests(unittest.TestCase):
             page.goto(f"/#/serie/{sid}")
             page.reload()
             page.set_default_timeout(7000)
-            remove = page.get_by_role("button", name="Retirer cette série", exact=True)
-            remove.click()
+            # Actions destructives regroupées dans le menu ⋯ de la fiche.
+            more = page.get_by_role("button", name="Plus d'actions sur la série")
+            more.click()
+            page.get_by_role("menuitem", name="Retirer cette série").click()
             dialog = page.get_by_role("dialog", name="Retirer cette série de la collection ?")
             dialog.get_by_role("button", name="Annuler").click()
             self.assertTrue(context.request.get(f"/api/series/{sid}/sheet").json()["in_collection"])
-            remove.click()
+            more.click()
+            page.get_by_role("menuitem", name="Retirer cette série").click()
             dialog.get_by_role("button", name="Retirer la série", exact=True).click()
             page.get_by_role("button", name="Réintégrer à la collection").wait_for()
             self.assertFalse(context.request.get(f"/api/series/{sid}/sheet").json()["in_collection"])
@@ -377,7 +388,7 @@ class BrowserTests(unittest.TestCase):
             page.locator("#global-search").fill(title)
             page.locator("[data-group=connues]").get_by_role("option", name=title).click()
             page.get_by_role("button", name="Réintégrer à la collection").click()
-            remove.wait_for()
+            more.wait_for()
             restored = context.request.get(f"/api/series/{sid}/sheet").json()
             self.assertTrue(restored["in_collection"])
             self.assertEqual(restored["progress"]["owned"], 2)
@@ -523,8 +534,7 @@ class BrowserTests(unittest.TestCase):
             # Plage « 12 » → possédé, depuis Collection › Tomes › Sélection › Possédé.
             page.goto("/#/collection?q=%22Lame%20d'Encre%22%20tome%3A12")
             self.settle(page)
-            page.locator(".segmented[aria-label='Unité']").get_by_role("button", name="Tomes").click()
-            page.get_by_role("button", name="Sélectionner").click()
+            self.mobile_tomes_selection(page)
             page.get_by_role("button", name="Tout (1)").click()
             page.locator(".lib-selbar-actions").get_by_role("button", name="Possédé").click()
             page.get_by_role("dialog").get_by_role("button", name="Marquer possédés").click()
@@ -627,8 +637,7 @@ class BrowserTests(unittest.TestCase):
             edition = next(e for e in data["editions"] if e["series"] == "Le Dernier Sabre")
             page.goto("/#/collection?q=%22Le%20Dernier%20Sabre%22%20tome%3C5")
             self.settle(page)
-            page.locator(".segmented[aria-label='Unité']").get_by_role("button", name="Tomes").click()
-            page.get_by_role("button", name="Sélectionner").click()
+            self.mobile_tomes_selection(page)
             page.get_by_role("button", name="Tout (4)").click()
             page.locator(".lib-selbar-actions").get_by_role("button", name="Lu").click()
             page.get_by_role("dialog").get_by_role("button", name="Marquer lus").click()

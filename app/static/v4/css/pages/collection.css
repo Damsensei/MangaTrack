@@ -26,3 +26,92 @@
 .lib-up .ico, .lib-flip { transform: rotate(180deg); }
 .lib-sortbox { flex-wrap: nowrap; max-width: 100%; }
 .lib-sortbox > .select { min-width: 0; }
+
+/* ---- barre d'outils : une seule rangée sous 768 px (recherche + Filtres + Affichage → Sheet) */
+.lib-mobile-only { position: relative; flex: none; }
+.lib-filter-count {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 var(--sp-1);
+  border-radius: var(--r-pill); background: var(--brand); color: var(--brand-ink);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums;
+}
+.lib-mobile-only .lib-filter-count { position: absolute; top: 2px; right: 2px; }
+.lib-view-label { white-space: nowrap; }
+.lib-sort { width: auto; }
+@media (max-width: 767px) {
+  .lib-tools { display: none; }
+  .lib-toolbar { gap: 0; }
+  .lib-search { gap: var(--sp-1); }
+  /* puces : une ligne qui défile horizontalement */
+  .lib-saved, .lib-active { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .lib-saved > *, .lib-active > * { flex: none; }
+}
+@media (min-width: 768px) { .lib-mobile-only { display: none; } }
+.lib-saved > .chip { white-space: nowrap; }
+.lib-active[hidden] { display: none; }
+.lib-active-chip .ico { width: 14px; height: 14px; }
+.lib-meta { align-items: flex-start; }
+.lib-count { margin: 0; }
+.lib-legend { min-width: 0; }
+.lib-legend-box > summary { min-height: 32px; color: var(--muted); font-size: var(--fs-xs); }
+.lib-legend-body { padding-top: var(--sp-1); }
+.lib-key--owned { background: var(--st-owned); }
+.lib-filters .lib-facet { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-m); }
+.lib-display-group { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-m); display: grid; gap: var(--sp-2); }
+.lib-display-group > legend { font-size: var(--fs-s); font-weight: var(--fw-semi); padding: 0 var(--sp-1); }
+.lib-display-modes .segmented { flex-wrap: wrap; }
+.lib-display .lib-sortbox { flex-wrap: wrap; }
+.lib-display .lib-sortbox > .select { flex: 1 1 160px; }
+
+/* ---- cartes : prêté / favori en Tag texte ; tome non possédé visuellement distinct (mode Tomes) */
+.lib-card-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.lib-tome-card .lib-tags { margin-top: auto; }
+.lib-tome-card:is([data-state="manquant"], [data-state="commande"], [data-state="precommande"], [data-state="non-paru"]) .cover { opacity: .45; }
+.lib-tome-card[data-state="manquant"] .cover { outline: 2px dashed var(--st-missing); outline-offset: 2px; }
+.lib-row-tags { display: flex; flex: none; }
+.lib-results .is-recent { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-m); }
+.is-selecting .lib-results .manga-card, .is-selecting .lib-results .lib-row { cursor: pointer; }
+
+/* ---- tableau : en-têtes triables, titres sans soulignement */
+.lib-table { max-width: 100%; }
+.lib-th-btn {
+  display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 32px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; font-weight: var(--fw-semi); cursor: pointer; border-radius: var(--r-s);
+}
+.lib-th-btn:hover { color: var(--text); }
+.lib-th-btn .ico { width: 14px; height: 14px; }
+th[aria-sort] .lib-th-btn { color: var(--text); }
+.lib-th-check, .lib-td-check { width: 44px; }
+.lib-check-hit { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); cursor: pointer; }
+.lib-td-title a { color: var(--text); text-decoration: none; font-weight: var(--fw-semi); }
+.lib-td-title a:hover { text-decoration: underline; }
+.lib-selbar-info { display: flex; flex-direction: column; }
+.lib-selbar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); border-radius: var(--r-l); }
+
+/* ---- Lecture : chiffres en grille, titres sobres */
+.lib-stats { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
+.lib-stats .stat { padding: var(--sp-3) var(--sp-4); }
+.lib-row-title { color: var(--text); text-decoration: none; font-weight: var(--fw-semi); overflow-wrap: anywhere; }
+a.lib-row-title:hover { text-decoration: underline; }
+
+/* ---- Prêts, Idées */
+.lib-wrap { flex-wrap: wrap; }
+.lib-h3 { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-l); font-weight: var(--fw-semi); }
+.lib-center { text-align: center; }
+.lib-ideas { display: grid; gap: var(--sp-2); padding: 0; margin: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.lib-idea {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: var(--sp-2); text-align: start;
+  border: 1px solid var(--border); border-radius: var(--r-l); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.lib-idea:hover { background: var(--surface-2); }
+
+/* ---- barre d'actions groupées : collante en bas dès qu'une sélection est active (au-dessus de la barre mobile) */
+.lib-selbar:not([hidden]) {
+  position: sticky; bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + var(--sp-2)); z-index: 5;
+  border-color: var(--brand); box-shadow: var(--sh-2);
+}
+@media (min-width: 768px) { .lib-selbar:not([hidden]) { bottom: var(--sp-3); } }
+
+/* ---- crochets restants : grille de cartes, sens du tri dans l'en-tête de tableau (chevron bas = décroissant) */
+.lib-grid { align-items: start; }
+.lib-sort-asc { transform: rotate(180deg); }
+.lib-sort-desc { transform: none; }

@@ -112,7 +112,9 @@ DEFAULT_SETTINGS = {
     "special_keywords": ["perfect", "deluxe", "collector", "ultimate", "kanzenban",
                          "intégrale", "integrale", "luxe", "master", "full color", "couleur"],
     "used_ratio": 0.55,
-    "monthly_budget": 60.0,
+    # Aucun budget tant que l'utilisateur n'en a pas saisi un (jusqu'en 4.0 : 60 € fictifs
+    # affichés comme un vrai budget). Lecture : `float(... or 0)` ; `budget_configured` le dit.
+    "monthly_budget": None,
     "shipping_per_order": 0.0,
     "budget_strict": False,       # le plan d'achat ne dépasse jamais le budget du mois
     "budget_carry_over": False,   # le non-dépensé du mois précédent s'ajoute  # frais de port ajoutés une fois au plan d'achat
@@ -230,10 +232,18 @@ def get_setting(connection, key):
 
 
 def all_settings(connection):
+    """Réglages complétés des valeurs par défaut, plus `budget_configured` (calculé, jamais stocké).
+
+    Budget « configuré » = une valeur `monthly_budget` enregistrée (PUT /api/settings ne
+    l'écrit que si le champ est envoyé). Base existante : la valeur par défaut de 60 € n'était
+    jamais stockée, donc une base sans ligne passe à « non défini » ; une ligne présente est
+    conservée telle quelle, même égale à 60, car on ne peut pas prouver qu'elle n'a pas été
+    saisie (préférer garder un budget validé plutôt que l'effacer)."""
     values = dict(DEFAULT_SETTINGS)
     for row in connection.execute("SELECT key, value FROM settings"):
         if row["key"] in DEFAULT_SETTINGS:
             values[row["key"]] = _complete(row["key"], json.loads(row["value"]))
+    values["budget_configured"] = values["monthly_budget"] is not None
     return values
 
 

@@ -1,18 +1,52 @@
 /* Fiche série, outils d'édition et panneau tome (pages/serie*.js). Jetons uniquement (docs/DESIGN-SYSTEM.md). */
 
-/* ---- en-tête */
-.serie-head { align-items: flex-start; flex-wrap: nowrap; min-width: 0; }
-.serie-head > .grow { min-width: 0; }
+/* ---- en-tête : couverture à côté du titre (96 px mobile, 160 px ≥ 768) */
+.serie-page { gap: var(--sp-4); }
+.serie-page > .back-link { align-self: flex-start; margin-bottom: calc(-1 * var(--sp-3)); }
+/* Grille : couverture | titre ; les actions prennent toute la largeur sous 768 px, la colonne du titre au-delà. */
+.serie-hero { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-3); align-items: start; min-width: 0; }
+.serie-cover { width: 96px; }
+.serie-hero-main { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.serie-hero > .serie-actions { grid-column: 1 / -1; }
+.serie-missing-slot:empty { display: none; }
+.serie-title { overflow-wrap: anywhere; }
+.serie-sub { margin: 0; color: var(--muted); font-size: var(--fs-s); }
 .serie-tags { flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
-.serie-priority { width: auto; max-width: 100%; align-self: flex-start; }
+.serie-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.serie-priority { width: auto; max-width: 100%; }
+@media (min-width: 768px) {
+  .serie-page { gap: var(--sp-5); }
+  .serie-hero { grid-template-columns: 160px minmax(0, 1fr); gap: var(--sp-3) var(--sp-5); }
+  .serie-hero > .serie-cover { grid-row: 1 / span 2; }
+  .serie-hero > .serie-actions { grid-column: 2; }
+  .serie-cover { width: 160px; }
+  .serie-hero-main { gap: var(--sp-3); }
+}
+
+/* ---- dépenses de la série : payé (registre) / prix public / estimé, jamais additionnés */
+.serie-spend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0; font-size: var(--fs-s); }
+.serie-spend[hidden] { display: none; }
+.serie-spend-item { display: flex; align-items: baseline; gap: var(--sp-1); min-width: 0; }
+.serie-spend-item dt { color: var(--muted); }
+.serie-spend-item dt::after { content: " :"; }
+.serie-spend-item dd { margin: 0; font-weight: var(--fw-semi); }
+.serie-spend-item[data-tone="estimated"] dd .num { font-style: italic; }
+.serie-spend-note { color: var(--muted); font-weight: var(--fw-regular); font-size: var(--fs-xs); margin-left: var(--sp-1); }
 .serie-fav[aria-pressed="true"] { color: var(--st-gold); border-color: var(--st-gold); background: var(--st-gold-soft); }
 .serie-fav[aria-pressed="true"] .ico { fill: currentColor; }
 
 /* ---- barre de la grille : mode + légende (toujours visible, repliable) */
 .serie-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-start; justify-content: space-between; min-width: 0; }
 .serie-legend-box { flex: 1 1 260px; min-width: 0; }
-.serie-legend-box > summary { min-height: 32px; color: var(--muted); }
+.serie-legend-box > summary { color: var(--muted); }
+.serie-legend { min-width: 0; padding-top: var(--sp-1); }
 .serie-hint { margin: 0; }
+.serie-hint[hidden] { display: none; }
+@media (max-width: 767px) {
+  .serie-toolbar { align-items: center; }
+  .serie-legend-box { flex: 0 1 auto; }
+  .serie-legend-box[open] { flex-basis: 100%; }
+}
 
 /* ---- outils d'édition */
 .edition-tools { border-top: 1px solid var(--border); padding-top: var(--sp-2); min-width: 0; }
@@ -29,6 +63,10 @@
 /* ---- panneau tome */
 .tome-head { align-items: flex-start; flex-wrap: nowrap; }
 .tome-head > .grow { min-width: 0; }
+.tome-state { flex-wrap: wrap; gap: var(--sp-2); }
+.tome-primary { flex-wrap: wrap; }
+.tome-panes:empty { display: none; }
+.tome-shops { min-width: 0; }
 .tome-tools { border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .tome-tools .btn[aria-expanded="true"] { background: var(--brand-soft); color: var(--text); }
 .tome-pane { min-width: 0; }

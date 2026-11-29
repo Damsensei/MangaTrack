@@ -163,7 +163,7 @@ function renderList(body, params, ctx) {
           h("span", { class: "muted small" }, g.status === "achete" ? "" : `${g.status === "a_acheter" ? "prévu" : "engagé"} ${eur(sum)}`),
           selecting && total ? Button({ label: "Tout", size: "small", variant: "ghost", onClick: () => { const all = shown.every((t) => selected.has(t.id)); shown.forEach((t) => (all ? selected.delete(t.id) : selected.add(t.id))); drawGroups(); } }) : null),
         total ? h("ul", { class: "todo-list" }, shown.map((t) => TodoCard(t))) : h("p", { class: "muted small", text: "Rien à acheter pour l'instant." }),
-        total > shown.length ? Button({ label: `Afficher ${Math.min(20, total - shown.length)} de plus (${num(total - shown.length)} restants)`, variant: "ghost", onClick: () => { view.receivedLimit += 20; setView("achats-liste", { receivedLimit: view.receivedLimit }); drawGroups(); } }) : null);
+        total > shown.length ? Button({ label: `Afficher ${Math.min(20, total - shown.length)} de plus (${plural(total - shown.length, "restant")})`, variant: "ghost", onClick: () => { view.receivedLimit += 20; setView("achats-liste", { receivedLimit: view.receivedLimit }); drawGroups(); } }) : null);
       groupsEl.append(section);
     }
     drawBulk();

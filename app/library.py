@@ -495,7 +495,17 @@ HEADERS = {
     "owned": ("possede", "possédé", "owned", "statut", "status", "etat collection"),
     "publisher": ("editeur", "éditeur", "publisher"),
     "edition": ("edition", "édition"),
+    # Colonnes personnelles (export CSV réimportable) : appliquées aux tomes rapprochés ou créés.
+    "read": ("lu", "read"),
+    "read_at": ("date de lecture", "lu le", "read at"),
+    "paid": ("prix payé", "prix paye", "paid", "prix d'achat", "paid price"),
+    "purchase_date": ("date d'achat", "acheté le", "achete le", "purchase date"),
+    "added_at": ("ajouté le", "ajoute le", "added"),
+    "location": ("emplacement", "rangement", "location"),
+    "note": ("note", "notes", "commentaire", "remarque"),
 }
+EXTRA_FIELDS = ("read", "paid", "location", "note")
+YES = ("oui", "yes", "1", "true", "x", "lu", "vrai")
 # Bornes d'import (déni de service : bombe de décompression, fichiers géants).
 XLSX_MAX_UNCOMPRESSED = 60_000_000  # octets décompressés, toutes parties de l'archive
 MAX_CELLS_PER_ROW = 60
@@ -553,6 +563,8 @@ def import_rows(rows, create_missing=True, label="import", preview=False, allow_
     columns = [_column(h) for h in rows[0]]
     if "series" not in columns and "isbn" not in columns:
         raise ValueError("Colonnes attendues : « Série » et « Tome », ou « ISBN » (en-tête en première ligne).")
+    # Colonnes non reconnues : annoncées dans l'aperçu et le résultat, jamais ignorées en silence.
+    ignored = [str(h).strip() for h, name in zip(rows[0], columns) if not name and str(h).strip()]
     records = []
     for row in rows[1:]:
         rec = {name: str(row[i]).strip() for i, name in enumerate(columns) if name and i < len(row)}
@@ -561,7 +573,9 @@ def import_rows(rows, create_missing=True, label="import", preview=False, allow_
         records.append(rec)
     if len(records) > MAX_IMPORT_ROWS:
         raise ValueError(f"Fichier trop long : {MAX_IMPORT_ROWS} lignes au maximum.")
-    return _apply_records(records, create_missing, label, preview, allow_unown)
+    result = _apply_records(records, create_missing, label, preview, allow_unown)
+    result["ignored_columns"] = ignored
+    return result
 
 
 MAX_IMPORT_ROWS = 50000
@@ -578,16 +592,78 @@ def import_isbns(text, label="liste d'ISBN", preview=False):
     return _apply_records([{"isbn": i, "owned": True} for i in isbns], False, label, preview)
 
 
-def _apply_records(records, create_missing, label, preview=False, allow_unown=False):
-    """Rapproche puis applique (ou, en aperçu, décrit sans rien écrire).
+def _date(text):
+    """AAAA-MM-JJ ou JJ/MM/AAAA -> AAAA-MM-JJ ; None sinon."""
+    text = (text or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", text):
+        return text[:10]
+    match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", text)
+    return f"{match[3]}-{int(match[2]):02d}-{int(match[1]):02d}" if match else None
 
-    Idempotent : un tome déjà possédé n'est pas réécrit. Jamais d'écrasement silencieux :
-    une ligne « non possédé » sur un tome possédé est un conflit, appliqué seulement si
-    allow_unown est demandé explicitement."""
-    with db.session() as connection:
-        cat = catalog_module.Catalog(connection)
-    by_isbn = {v["isbn"]: v for v in cat.volumes.values() if v["isbn"]}
-    by_key, by_edition_key, series_by_title = {}, {}, {}
+
+def _extras(rec):
+    """Données personnelles d'une ligne : lu (+ date), prix payé (+ date), emplacement, note.
+    Cellule vide = aucune information (jamais d'effacement par l'import)."""
+    extras = {}
+    if catalog_module.normalize(rec.get("read", "")) in YES:
+        extras["read"] = _date(rec.get("read_at"))
+    paid = re.sub(r"[^\d,.]", "", rec.get("paid", "")).replace(",", ".")
+    try:
+        if paid and 0 < float(paid) <= 10000:
+            extras["paid"] = (round(float(paid), 2), _date(rec.get("purchase_date")) or _date(rec.get("added_at")))
+    except ValueError:
+        pass
+    for field in ("location", "note"):
+        if rec.get(field):
+            extras[field] = rec[field][:500]
+    return extras
+
+
+def _apply_extras(connection, volume_id, extras, label, counts, conflicts, preview):
+    """Applique (ou compte, en aperçu) les données personnelles d'une ligne à un tome.
+
+    Lu : ajouté (jamais retiré par l'import). Prix payé : écrit comme prix du premier exemplaire,
+    donc au registre des dépenses (date d'achat, sinon « Ajouté le », sinon date de saisie),
+    seulement si le tome n'a encore rien de payé ; même montant = déjà présent ; montant
+    différent = conflit non appliqué (pas de double comptage : réimporter son propre export ne
+    change rien). Emplacement et note : la valeur du fichier remplace l'ancienne."""
+    from . import ledger, reading
+    now = timeutil.now_iso()
+    note = connection.execute("SELECT location, note FROM volume_notes WHERE volume_id=?", (volume_id,)).fetchone()
+    if "read" in extras and not connection.execute("SELECT 1 FROM reads WHERE volume_id=?", (volume_id,)).fetchone():
+        counts["read"] += 1
+        if not preview:
+            connection.execute("INSERT INTO reads(volume_id, read_at, created_at) VALUES(?,?,?)", (volume_id, extras["read"], now))
+            edition = connection.execute("SELECT edition_id FROM volumes WHERE id=?", (volume_id,)).fetchone()
+            if edition:
+                reading._sync_upto(connection, edition[0])
+    if "paid" in extras:
+        price, bought_on = extras["paid"]
+        existing = ledger.paid_by_volume_one(connection, volume_id)["total"]
+        if not existing:
+            counts["paid"] += 1
+            if not preview:
+                connection.execute(
+                    """INSERT INTO volume_notes(volume_id, paid_price, purchase_date, updated_at) VALUES(?,?,?,?)
+                       ON CONFLICT(volume_id) DO UPDATE SET paid_price=excluded.paid_price,
+                       purchase_date=COALESCE(volume_notes.purchase_date, excluded.purchase_date), updated_at=excluded.updated_at""",
+                    (volume_id, price, bought_on, now))
+                ledger.sync_volume_note(connection, volume_id)
+        elif abs(existing - price) >= 0.005:
+            conflicts.append(f"{label} : payé {existing:.2f} € ici, {price:.2f} € dans le fichier (prix non importé)")
+    for field in ("location", "note"):
+        if field in extras and (note[field] if note else None) != extras[field]:
+            counts[field] += 1
+            if not preview:
+                connection.execute(
+                    f"""INSERT INTO volume_notes(volume_id, {field}, updated_at) VALUES(?,?,?)
+                        ON CONFLICT(volume_id) DO UPDATE SET {field}=excluded.{field}, updated_at=excluded.updated_at""",  # noqa: S608
+                    (volume_id, extras[field], now))
+
+
+def _volume_index(cat):
+    """Index de rapprochement : (titre, tome) et (titre, édition, tome)."""
+    by_key, by_edition_key = {}, {}
     for v in cat.volumes.values():
         edition = cat.editions.get(v["edition_id"])
         if edition and v["number"] is not None:
@@ -600,12 +676,28 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
             ed_key = (title, edition_key(edition.get("title")), v["number"])
             if ed_key not in by_edition_key or v["edition_id"] in cat.collection_editions:
                 by_edition_key[ed_key] = v
+    return by_key, by_edition_key
+
+
+def _apply_records(records, create_missing, label, preview=False, allow_unown=False):
+    """Rapproche puis applique (ou, en aperçu, décrit sans rien écrire).
+
+    Idempotent : un tome déjà possédé n'est pas réécrit. Jamais d'écrasement silencieux :
+    une ligne « non possédé » sur un tome possédé est un conflit, appliqué seulement si
+    allow_unown est demandé explicitement."""
+    with db.session() as connection:
+        cat = catalog_module.Catalog(connection)
+    by_isbn = {v["isbn"]: v for v in cat.volumes.values() if v["isbn"]}
+    by_key, by_edition_key = _volume_index(cat)
+    series_by_title = {}
     for series_id, row in cat.series.items():
         title = catalog_module.normalize(row["title"])
         if title not in series_by_title or series_id in cat.collection_series:
             series_by_title[title] = series_id
     matched, unmatched, to_create = 0, [], {}
     added, already, conflicts = 0, 0, []
+    extra_counts = dict.fromkeys(EXTRA_FIELDS, 0)
+    extra_conflicts, pending_extras = [], []
     now = timeutil.now_iso()
     with db.session() as connection:
         for rec in records:
@@ -618,6 +710,18 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
                     volume = by_edition_key.get((catalog_module.normalize(rec["series"]), edition_key(rec["edition"]), number))
                 else:
                     volume = by_key.get((catalog_module.normalize(rec["series"]), number))
+            extras = _extras(rec)
+            if volume and extras:
+                title = cat.series.get(cat.editions[volume["edition_id"]]["series_id"], {}).get("title", "?")
+                _apply_extras(connection, volume["id"], extras, f"{title} t.{volume['number']}", extra_counts,
+                              extra_conflicts, preview)
+            elif extras and rec.get("series") and number is not None and create_missing:
+                # Tome créé par cet import : données appliquées après la création.
+                pending_extras.append((catalog_module.normalize(rec["series"]),
+                                       edition_key(rec.get("edition")) if with_edition else None, number, extras))
+                if preview:
+                    for field in EXTRA_FIELDS:
+                        extra_counts[field] += field in extras
             if volume:
                 matched += 1
                 owned_now = volume["id"] in cat.possessions
@@ -649,6 +753,7 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
                 unmatched.append(rec.get("isbn") or f'{rec.get("series", "?")} t.{rec.get("number", "?")}')
     if preview:
         return {"preview": True, "matched": matched, "added": added, "already": already,
+                "personal": extra_counts, "personal_conflicts": extra_conflicts[:100],
                 "conflicts": conflicts[:100], "conflicts_count": len(conflicts),
                 "to_create": [{"title": g["title"], "edition": g["edition"], "volumes": g["max"], "owned": len(g["owned"])}
                               for g in to_create.values()],
@@ -667,13 +772,26 @@ def _apply_records(records, create_missing, label, preview=False, allow_unown=Fa
             series_by_title.setdefault(title_key, result["series_id"])
             created.append(group["title"] + (f' — {group["edition"]}' if group["edition"] else ""))
         matched += len(group["owned"])
+    if pending_extras:
+        with db.session() as connection:
+            cat = catalog_module.Catalog(connection)
+            by_key, by_edition_key = _volume_index(cat)
+            for title_key, ed, number, extras in pending_extras:
+                volume = by_edition_key.get((title_key, ed, number)) if ed is not None else by_key.get((title_key, number))
+                if volume:
+                    _apply_extras(connection, volume["id"], extras, f"t.{number}", extra_counts, extra_conflicts, False)
+    personal = ", ".join(f"{n} {word}" for n, word in zip(
+        (extra_counts[f] for f in EXTRA_FIELDS), ("lus", "prix payés", "emplacements", "notes")) if n)
     summary = (f"{matched} tomes rapprochés ({added} ajoutés, {already} déjà possédés), {len(created)} séries créées, "
-               f"{len(unmatched)} non reconnus" + (f", {len(conflicts)} conflits non appliqués" if conflicts else ""))
+               f"{len(unmatched)} non reconnus" + (f", {len(conflicts)} conflits non appliqués" if conflicts else "")
+               + (f" ; {personal}" if personal else "")
+               + (f", {len(extra_conflicts)} prix non importés" if extra_conflicts else ""))
     with db.session() as connection:
         log_import(connection, "import", label, summary)
     if matched or created:
         record("import", None, f"{label} : {summary}")
     return {"matched": matched, "added": added, "already": already, "created": created, "conflicts": conflicts[:100],
+            "personal": extra_counts, "personal_conflicts": extra_conflicts[:100],
             "conflicts_count": len(conflicts), "unmatched": unmatched[:50], "unmatched_count": len(unmatched), "summary": summary}
 
 

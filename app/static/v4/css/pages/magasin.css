@@ -1,7 +1,127 @@
-.shop-search, .cart-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
-.shop-search > .input { flex: 1 1 160px; min-width: 0; }
-.shop-search-ico { width: 20px; height: 20px; flex: none; }
-.cart-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
-.cart-line { padding-block: var(--sp-2); border-bottom: 1px solid var(--border); }
-.scan-video { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+/* Mode magasin (pages/magasin.js) — écran clé en librairie, pensé pour le téléphone d'abord.
+   Deux questions visibles d'emblée à 390 px : « Je l'ai déjà ? » (verdict) et « ça rentre dans
+   mon budget ? » (panier). Le champ de recherche large (.shop-search), les tags de prix et le
+   comparateur viennent de achats.css (chargée aussi par la page). Jetons uniquement. */
+
+/* ------------------------------------------------------------------ mise en page */
+.magasin { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.magasin > * { grid-column: 1 / -1; min-width: 0; }
+.magasin > p { margin: 0; }
+.shop-answer { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.shop-answer:empty { display: none; }
+@media (min-width: 1024px) {
+  /* Réponse à gauche, panier à droite toujours visible */
+  .magasin { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: var(--sp-5); }
+  .magasin > .shop-answer { grid-column: 1; }
+  .magasin > .shop-cart { grid-column: 2; position: sticky; top: calc(var(--header-h) + var(--sp-4)); }
+  .magasin > .shop-answer:empty + .shop-cart { grid-column: 1 / -1; max-width: 640px; }
+}
+
+/* Libellé « Scanner » réduit à l'icône sur petit écran (reste lu par les lecteurs d'écran) */
+@media (max-width: 479px) {
+  .shop-search .shop-btn-label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .shop-search .btn:has(.shop-btn-label) { padding: 0; width: var(--tap); }
+}
+
+/* ------------------------------------------------------------------ choix de la série */
+.shop-answer ul.list { list-style: none; padding: 0; margin: 0; }
+.shop-pick {
+  all: unset; box-sizing: border-box;
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%;
+  min-height: 64px; padding: var(--sp-2); border-radius: var(--r-m);
+  border-bottom: 1px solid var(--border); color: var(--text); text-align: left; cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+.shop-answer li:last-child > .shop-pick { border-bottom: 0; }
+.shop-pick:hover { background: var(--surface-2); }
+.shop-pick:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; box-shadow: 0 0 0 4px var(--focus); }
+.shop-pick .thumb { width: 40px; }
+.shop-pick .list-row-main > span:first-child { font-weight: var(--fw-semi); overflow-wrap: anywhere; }
+.shop-pick > .ico:last-child { color: var(--muted); }
+.shop-pick .cover--placeholder { padding: var(--sp-1); }
+.shop-pick .cover-title, .shop-pick .cover-num { display: none; }
+.shop-pick .cover-initials { font-size: var(--fs-s); }
+
+/* Fiche rapide d'une série (tous ses tomes) */
+.shop-owned { margin: var(--sp-1) 0 var(--sp-2); font-weight: var(--fw-semi); font-variant-numeric: tabular-nums; }
+.shop-answer .card h2 { font-size: var(--fs-l); overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ verdict « Je l'ai déjà ? »
+   Un état = forme (filet épais + pastille pleine) + icône + texte ; la couleur ne fait que renforcer. */
+.shop-verdict {
+  --pad: var(--sp-4);
+  --tone-c: var(--st-unreleased);
+  --tone-soft: var(--st-unreleased-soft);
+  display: flex; flex-direction: column; gap: var(--sp-4);
+  padding: var(--pad); overflow: hidden;
+  border-left: 6px solid var(--tone-c);
+}
+@media (min-width: 768px) { .shop-verdict { --pad: var(--sp-5); } }
+.shop-verdict[data-tone="read"] { --tone-c: var(--st-read); --tone-soft: var(--st-read-soft); }
+.shop-verdict[data-tone="owned"] { --tone-c: var(--st-owned); --tone-soft: var(--st-owned-soft); }
+.shop-verdict[data-tone="missing"] { --tone-c: var(--st-missing); --tone-soft: var(--st-missing-soft); }
+.shop-verdict[data-tone="ordered"] { --tone-c: var(--st-ordered); --tone-soft: var(--st-ordered-soft); }
+.shop-verdict[data-tone="unreleased"] { --tone-c: var(--st-unreleased); --tone-soft: var(--st-unreleased-soft); }
+/* Manquant : filet tireté (même forme que la case de tome « manquant ») */
+.shop-verdict[data-verdict="manquant"] { border-left-style: dashed; }
+.shop-verdict[data-verdict="precommande"] { border-left-style: dotted; }
+
+.shop-verdict-head {
+  display: flex; align-items: center; gap: var(--sp-3);
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;
+  padding: var(--sp-4) var(--pad);
+  background: var(--tone-soft); border-bottom: 1px solid var(--border);
+}
+.shop-verdict-head > .ico {
+  width: 44px; height: 44px; padding: var(--sp-2); border-radius: 50%;
+  background: var(--tone-c); color: var(--on-state); stroke-width: 2.5;
+}
+.shop-verdict-head > div { min-width: 0; }
+.shop-verdict-label {
+  margin: 0; color: var(--tone-c);
+  font-family: var(--font-title); font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: var(--lh-title); letter-spacing: -.01em;
+}
+.shop-verdict-sub { margin: var(--sp-1) 0 0; font-size: var(--fs-s); color: var(--text); overflow-wrap: anywhere; }
+.shop-verdict-sub:empty { display: none; }
+@media (min-width: 768px) { .shop-verdict-label { font-size: var(--fs-2xl); } }
+
+.shop-verdict-body { align-items: flex-start; flex-wrap: nowrap; }
+.shop-verdict-body .thumb { width: 72px; }
+@media (min-width: 768px) { .shop-verdict-body .thumb { width: 96px; } }
+.shop-verdict-body p { margin: 0; overflow-wrap: anywhere; }
+.shop-verdict > .btn-row > .btn { flex: 1 1 auto; }
+@media (min-width: 768px) { .shop-verdict > .btn-row > .btn { flex: 0 0 auto; } }
+.shop-verdict .compare { margin-top: 0; }
+
+/* ------------------------------------------------------------------ panier « ça rentre dans mon budget ? » */
+.shop-cart h2 { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-l); margin: 0; }
+.shop-cart > .row-between { flex-wrap: nowrap; }
+.cart-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.cart-line {
+  display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; align-items: center; gap: var(--sp-2);
+  padding-block: var(--sp-2); border-bottom: 1px solid var(--border);
+}
+.cart-line:last-child { border-bottom: 0; }
+.cart-line b { overflow-wrap: anywhere; }
+.cart-line[data-status="deja_possede"] b, .cart-line[data-status="deja_commande"] b { color: var(--muted); }
+.shop-price { width: 100%; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.cart-totals {
+  display: flex; flex-direction: column; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-m); background: var(--surface-2);
+}
+.cart-kv { grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; }
+.cart-kv dd { text-align: right; font-variant-numeric: tabular-nums; }
+/* Dernière ligne = « Budget restant après » : la réponse, en évidence */
+.cart-totals .cart-kv dt:last-of-type, .cart-totals .cart-kv dd:last-of-type {
+  padding-top: var(--sp-2); border-top: 1px solid var(--border-strong);
+  color: var(--text); font-weight: var(--fw-semi); font-size: var(--fs-m);
+}
+.shop-cart > .cart-kv dd { font-size: var(--fs-l); }
+.cart-remaining { color: var(--text); }
 .cart-remaining.is-over { color: var(--st-missing); }
+
+.scan-video { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: var(--r-m); background: var(--surface-2); }

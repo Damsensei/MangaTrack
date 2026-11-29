@@ -10,7 +10,7 @@ import { filter as searchFilter, HELP } from "../core/search.js";
 import { getView, resetView, savedScroll, setView } from "../core/state.js";
 import { href } from "../core/router.js";
 import {
-  Button, Check, Chip, Cover, EmptyState, Gauge, Legend, MangaCard, Menu, Modal, Segmented, Sheet, Tag,
+  Button, Check, Chip, Cover, EmptyState, Gauge, Legend, MangaCard, Menu, Modal, Segmented, Sheet, Tag, seriesBadge,
   confirmDialog, guard, h, icon, input, select, toast, volumeLabel,
 } from "../core/ui.js";
 import { date, eur, num, plural, ranges } from "../core/format.js";
@@ -58,6 +58,8 @@ const TOME_SORTS = {
 };
 const ratio = (a, b) => (b > 0 ? a / b : 0);
 const nextKey = (s) => { const n = s.nextRelease; return n ? String(n.release_date || n) : "9999"; };
+// Filet d'état du tableau (td.state-cell) : même vocabulaire que les badges de carte (seriesBadge) et les Tags.
+const STATE_TONE = { lu: "read", possede: "owned", manquant: "missing", commande: "ordered", precommande: "ordered", "non-paru": "unreleased" };
 const STATE_ORDER = ["manquant", "commande", "precommande", "possede", "lu", "non-paru"];
 const stateRank = (v) => STATE_ORDER.indexOf(store.volumeState(v).state);
 
@@ -165,12 +167,20 @@ export function renderLibrary(container, params, ctx) {
   const dirBtn = Button({ label: "Inverser l'ordre", icon: "chevron-down", variant: "ghost", iconOnly: true, onClick: () => { save({ dir: view.dir === "asc" ? "desc" : "asc" }); refresh(); } });
   const viewBtn = Button({ label: "Affichage", icon: "grid", onClick: (e) => openViewMenu(e.currentTarget), attrs: { "aria-haspopup": "menu" } });
   const selectBtn = Button({ label: "Sélectionner", icon: "check", onClick: () => setSelecting(!selecting) });
+  // Sous 768 px : une seule rangée (recherche + Filtres + Affichage) ; tri, mode, densité, unité et
+  // sélection passent dans un Sheet « Affichage » (la barre complète .lib-tools est masquée en CSS).
+  const mFilterBtn = Button({ label: "Filtres", icon: "filter", iconOnly: true, onClick: openFilters, attrs: { "aria-haspopup": "dialog", class: "btn btn--icon lib-mobile-only" } });
+  const displayBtn = Button({ label: "Affichage", icon: "sliders", iconOnly: true, onClick: openDisplay, attrs: { "aria-haspopup": "dialog", class: "btn btn--icon lib-mobile-only" } });
+  const wide = () => matchMedia("(min-width: 768px)").matches;
   const unitSeg = h("div");
   const density = h("div");
   const savedRow = h("div", { class: "chip-row lib-saved", role: "group", "aria-label": "Filtres rapides et sauvegardés" });
   const activeRow = h("div", { class: "lib-active", "aria-live": "polite" });
   const count = h("p", { class: "lib-count muted small", "aria-live": "polite" });
   const legendBox = h("div", { class: "lib-legend" });
+  const legendInner = h("div", { class: "lib-legend-body" });
+  // Légende des tomes repliée par défaut sur mobile ; l'état ouvert/fermé survit aux redessins.
+  const legendDetails = h("details", { class: "disclosure lib-legend-box", open: wide() }, h("summary", { text: "Légende" }), legendInner);
   const results = h("div", { class: "lib-results" });
   const sentinel = h("div", { class: "lib-sentinel", "aria-hidden": "true" });
   const selBar = h("div", { class: "lib-selbar", role: "region", "aria-label": "Actions sur la sélection", hidden: true });
@@ -216,8 +226,10 @@ export function renderLibrary(container, params, ctx) {
       Object.entries(common).forEach(([k, v]) => card.setAttribute(k, v));
       if (selecting) card.setAttribute("aria-pressed", String(isSel));
       if (isSel) card.classList.add("is-selected");
-      if (ex.loaned) card.append(h("span", { class: "lib-loan-pin", title: plural(ex.loaned, "tome prêté", "tomes prêtés") }, icon("arrow-out"), h("span", { class: "sr-only", text: "Prêté" })));
-      if (isFavorite(s.id)) card.append(h("span", { class: "lib-fav-pin", title: "Favori" }, icon("star"), h("span", { class: "sr-only", text: "Favori" })));
+      // Prêté / Favori : Tag icône + texte sous la carte (jamais une icône seule).
+      const extra = [ex.loaned ? Tag("Prêté", { tone: "loan", icon: "arrow-out", title: plural(ex.loaned, "tome prêté", "tomes prêtés") }) : null,
+        isFavorite(s.id) ? Tag("Favori", { tone: "gold", icon: "star" }) : null].filter(Boolean);
+      if (extra.length) card.append(h("span", { class: "lib-card-tags" }, extra));
       return card;
     }
     const meta = [s.publishers.join(", "), s.statusLabel].filter(Boolean).join(" · ");
@@ -255,8 +267,8 @@ export function renderLibrary(container, params, ctx) {
       const content = [Cover({ src: v.image, title: v.series, number: v.number }),
         h("span", { class: "manga-card-title", text: `${v.series} t.${v.number ?? "?"}` }), tag];
       const card = selecting
-        ? h("button", { class: ["manga-card", "lib-tome-card", isSel && "is-selected"], type: "button", "aria-pressed": String(isSel), "aria-label": label, on: { click: (e) => onItemClick(e, v, index) } }, content)
-        : h("a", { class: "manga-card lib-tome-card", href: link, "aria-label": label }, content);
+        ? h("button", { class: ["manga-card", "lib-tome-card", isSel && "is-selected"], type: "button", "aria-pressed": String(isSel), "aria-label": label, dataset: { state: st.state }, on: { click: (e) => onItemClick(e, v, index) } }, content)
+        : h("a", { class: "manga-card lib-tome-card", href: link, "aria-label": label, dataset: { state: st.state } }, content);
       Object.entries(common).forEach(([k, val]) => card.setAttribute(k, val));
       return card;
     }
@@ -315,7 +327,7 @@ export function renderLibrary(container, params, ctx) {
         const sid = tomes ? store.edition(item.edition_id)?.series_id : item.id;
         const text = tomes ? item.series : item.title;
         const st = tomes ? store.volumeState(item).state : null;
-        cell = h("td", { class: "state-cell lib-td-title", dataset: { tone: tomes ? (st === "lu" ? "read" : st === "manquant" ? "missing" : null) : (item.missing ? "missing" : item.complete ? "gold" : item.owned ? "read" : null) } },
+        cell = h("td", { class: "state-cell lib-td-title", dataset: { tone: tomes ? (STATE_TONE[st] || null) : (seriesBadge({ ...item, loaned: seriesExtras().get(item.id)?.loaned }) || {}).tone } },
           h("a", { href: tomes ? href("/serie", sid, "tome", item.id) : href("/serie", sid), text }));
       } else if (c === "state") {
         cell = h("td", {}, stateTag(store.volumeState(item), item));
@@ -392,7 +404,12 @@ export function renderLibrary(container, params, ctx) {
     count.textContent = [filtered ? `${plural(rows.length, noun)} sur ${num(total)}` : plural(rows.length, noun),
       view.unit === "tomes" ? `${num(ownedTomes)} possédés` : plural(ownedTomes, "tome possédé", "tomes possédés"),
       value > 0 ? `valeur ${eur(value, { round: true })}` : null].filter(Boolean).join(" · ");
-    legendBox.replaceChildren(view.unit === "tomes" ? Legend({ mode: "collection" }) : h("span", { class: "lib-gauge-key muted xs" }, h("span", { class: "lib-key lib-key--owned" }), "possédés", h("span", { class: "lib-key lib-key--read" }), "lus"));
+    if (view.unit === "tomes") {
+      legendInner.replaceChildren(Legend({ mode: "collection" }));
+      if (legendBox.firstChild !== legendDetails) legendBox.replaceChildren(legendDetails);
+    } else {
+      legendBox.replaceChildren(h("span", { class: "lib-gauge-key muted xs" }, h("span", { class: "lib-key lib-key--owned" }), "possédés", h("span", { class: "lib-key lib-key--read" }), "lus"));
+    }
   }
 
   // ---- sélection
@@ -580,9 +597,11 @@ export function renderLibrary(container, params, ctx) {
     chips.push(Chip("Enregistrer ce filtre", { icon: "plus", onClick: saveFilter, title: dirty ? "Enregistrer la recherche et les filtres actuels" : "Choisissez d'abord une recherche ou des filtres" }));
     if (lists?.filters?.length) chips.push(Chip("Gérer", { icon: "edit", onClick: (e) => Menu(e.currentTarget, lists.filters.map((l) => ({ label: `Supprimer « ${l.name} »`, icon: "trash", danger: true, onClick: () => removeSaved(l) }))) }));
     savedRow.replaceChildren(...chips);
-    filterBtn.querySelector(".lib-filter-count")?.remove();
     const n = activeCount(view.filters);
-    if (n) filterBtn.append(h("span", { class: "lib-filter-count", text: String(n) }));
+    for (const btn of [filterBtn, mFilterBtn]) {
+      btn.querySelector(".lib-filter-count")?.remove();
+      if (n) btn.append(h("span", { class: "lib-filter-count", text: String(n), "aria-label": `${n} actif${n > 1 ? "s" : ""}` }));
+    }
     drawActive();
   }
   async function removeSaved(l) {
@@ -667,7 +686,8 @@ export function renderLibrary(container, params, ctx) {
       const n = countFor();
       showBtn.lastChild.textContent = `Afficher ${plural(n, view.unit === "tomes" ? "tome" : "série")}`;
     }
-    body.append(
+    // Natif append() écrirait « null » pour un groupe absent (ex. aucune collection) : on filtre.
+    body.append(...[
       group("Possession", (view.unit === "tomes" ? OWN_TOMES : OWN_SERIES).map(([v, l]) => [v, l]), "own"),
       group("Lecture", (view.unit === "tomes" ? READ_TOMES : READ_SERIES).map(([v, l]) => [v, l]), "read"),
       h("fieldset", { class: "lib-facet" }, h("legend", { text: "Prêts et favoris" }), h("div", { class: "lib-facet-chips" },
@@ -676,7 +696,7 @@ export function renderLibrary(container, params, ctx) {
       lists?.collections?.length ? group("Mes collections", lists.collections.map((l) => [l.id, l.name, lists.members.get(l.id)?.size || 0]), "lists") : null,
       group("Éditeur", facets.publisher, "publisher"),
       group("Genre", facets.kind, "kind"),
-      group("Statut de parution", facets.status, "status"));
+      group("Statut de parution", facets.status, "status")].filter(Boolean));
     const sheet = Sheet({
       title: "Filtres", content: body,
       actions: [Button({ label: "Tout effacer", variant: "ghost", onClick: () => { sheet.close("reset"); resetAll(); } }), showBtn],
@@ -690,6 +710,33 @@ export function renderLibrary(container, params, ctx) {
       return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([v, n]) => [v, v, n]);
     };
     return { publisher: tally((s) => s.publishers), kind: tally((s) => s.kinds), status: tally((s) => [s.statusLabel]) };
+  }
+
+  // ---- Sheet « Affichage » (mobile) : unité, mode, tri, densité, outils du tableau, sélection
+  function openDisplay() {
+    const body = h("div", { class: "stack lib-display" });
+    const group = (title, ...children) => h("fieldset", { class: "lib-facet lib-display-group" }, h("legend", { text: title }), ...children);
+    const fill = () => {
+      const sortBox = h("select", { class: "select", "aria-label": "Trier par", on: { change: (e) => { const def = sorts()[e.target.value]; save({ sort: e.target.value, dir: def?.desc ? "desc" : "asc" }); refresh(); fill(); } } },
+        Object.entries(sorts()).map(([k, d]) => h("option", { value: k, text: d.label, selected: k === view.sort })));
+      body.replaceChildren(
+        group("Afficher", Segmented({ label: "Unité", value: view.unit, options: [{ value: "series", label: "Séries" }, { value: "tomes", label: "Tomes" }],
+          onChange: (unit) => { save({ unit, limit: 0, filters: { ...view.filters, own: [], read: [] } }); selected.clear(); drawToolbar(); drawSaved(); refresh({ resetLimit: true }); fill(); } })),
+        group("Mode", h("div", { class: "lib-display-modes" }, Segmented({ label: "Mode d'affichage", value: view.mode, options: MODES.map((m) => ({ value: m.value, label: m.label, icon: m.icon })),
+          onChange: (mode) => { save({ mode, limit: 0 }); drawToolbar(); draw({ keepLimit: false }); fill(); } }))),
+        group("Tri", h("div", { class: "lib-sortbox" }, sortBox,
+          Segmented({ label: "Ordre", value: view.dir, options: [{ value: "asc", label: "Croissant" }, { value: "desc", label: "Décroissant" }], onChange: (dir) => { save({ dir }); refresh(); } }))),
+        view.mode === "tableau"
+          ? group("Tableau", h("div", { class: "btn-row" },
+            Button({ label: "Colonnes…", icon: "sliders", size: "small", onClick: () => { sheet.close("ok"); chooseColumns(); } }),
+            Button({ label: "Exporter (Excel)", icon: "download", size: "small", onClick: () => exportTable() }),
+            Button({ label: "Envoyer par e-mail", icon: "mail", size: "small", onClick: () => { sheet.close("ok"); mailTable(); } })))
+          : group("Densité", Segmented({ label: "Densité", value: view.density, options: [{ value: "s", label: "Dense" }, { value: "m", label: "Normale" }, { value: "l", label: "Aérée" }],
+            onChange: (d) => { save({ density: d }); results.className = `lib-results lib-density-${d}`; } })),
+        Button({ label: selecting ? "Terminer la sélection" : "Sélectionner des éléments", icon: "check", block: true, onClick: () => { sheet.close("ok"); setSelecting(!selecting); } }));
+    };
+    fill();
+    const sheet = Sheet({ title: "Affichage", content: body, actions: [{ label: "Fermer", variant: "primary", value: "ok" }] });
   }
 
   // ---- menu d'affichage
@@ -787,7 +834,7 @@ export function renderLibrary(container, params, ctx) {
   // ---- assemblage
   container.append(
     h("div", { class: "lib-toolbar" },
-      h("div", { class: "lib-search" }, icon("search", "lib-search-ico"), search, helpBtn),
+      h("div", { class: "lib-search" }, icon("search", "lib-search-ico"), search, helpBtn, mFilterBtn, displayBtn),
       h("div", { class: "lib-tools" }, filterBtn, h("div", { class: "lib-sortbox" }, sortSel, dirBtn), viewBtn, density, unitSeg, selectBtn)),
     savedRow, activeRow,
     h("div", { class: "row-between lib-meta" }, count, legendBox), followedNote,

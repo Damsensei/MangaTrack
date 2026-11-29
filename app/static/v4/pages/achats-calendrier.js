@@ -52,7 +52,7 @@ export function render(body) {
         h("div", { class: "section-head" }, h("h2", { text: title }), h("span", { class: "muted small", text: `${plural(vols.length, "sortie")} · ${eur(cost)} (public/estimé)` })),
         h("ul", { class: "todo-list" }, vols.map(row))));
     }
-    if (dated.length > shown.length) section.append(Button({ label: `Afficher plus (${num(dated.length - shown.length)} restantes)`, variant: "ghost", onClick: () => { view.limit += 60; setView("achats-calendrier", { limit: view.limit }); draw(); } }));
+    if (dated.length > shown.length) section.append(Button({ label: `Afficher plus (${plural(dated.length - shown.length, "restante")})`, variant: "ghost", onClick: () => { view.limit += 60; setView("achats-calendrier", { limit: view.limit }); draw(); } }));
     if (undated.length) section.append(Notice({ text: `${plural(undated.length, "tome annoncé", "tomes annoncés")} sans date de sortie (non comptés dans le prévisionnel).` }));
     return section;
   }

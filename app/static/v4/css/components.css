@@ -238,7 +238,7 @@ button.vol:hover, a.vol:hover { filter: brightness(.96); }
   opacity: .5; color: var(--st-unreleased); border-color: var(--st-unreleased); background: transparent;
 }
 .vol--s { --tile: 24px; height: 24px; min-width: 24px; width: 24px; font-size: 0; border-radius: 4px; }
-.vol--s .vol-ico { width: 10px; height: 10px; top: 1px; right: 1px; }
+.vol--s .vol-ico, .vol--s .vol-check { position: static; width: 12px; height: 12px; }
 .vol--s .vol-loan { width: 14px; height: 14px; top: -5px; right: -5px; }
 
 /* Légende unique */
@@ -261,6 +261,11 @@ button.legend-item[aria-pressed="true"] { color: var(--text); background: var(--
 .table td.state-cell[data-tone="read"] { border-left-color: var(--st-read); }
 .table td.state-cell[data-tone="missing"] { border-left-color: var(--st-missing); }
 .table td.state-cell[data-tone="gold"] { border-left-color: var(--st-gold); }
+.table td.state-cell[data-tone="owned"] { border-left-color: var(--st-owned); }
+.table td.state-cell[data-tone="ordered"] { border-left-color: var(--st-ordered); }
+.table td.state-cell[data-tone="loan"] { border-left-color: var(--st-loan); }
+.table td.state-cell[data-tone="unreleased"] { border-left-color: var(--st-unreleased); border-left-style: dashed; }
+.table td.state-cell[data-tone="missing"] { border-left-style: dashed; }
 
 /* ------------------------------------------------------------------ états vide / chargement / erreur */
 .empty {
