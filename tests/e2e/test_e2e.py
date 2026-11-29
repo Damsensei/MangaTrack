@@ -293,6 +293,74 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
 
+    def test_v4_stats_dashboard_customize_and_chart_tooltips(self):
+        """Stats › Vue d'ensemble : blocs personnalisables (préférence `stats_blocks`), info-bulles
+        au clavier, légende d'anneau focalisable, étagère et valeur estimée ; thème sombre."""
+        for width in (1440, 390):
+            with self.subTest(width=width):
+                context, page, external, errors = self.open(width, 900)
+                try:
+                    page.emulate_media(color_scheme="dark" if width == 390 else "light")
+                    page.goto("/#/stats")
+                    self.settle(page)
+                    board = page.locator(".stats-board")
+                    board.locator(".stats-block[data-block=kpi] .stat-tiles").wait_for()
+                    self.assertGreaterEqual(board.locator(".stats-block").count(), 8)
+                    shelf = board.locator(".stats-block[data-block=etagere]")
+                    self.assertRegex(shelf.inner_text(), r"≈ \d")
+                    self.assertIn("estimation", shelf.inner_text())
+                    stats = context.request.get("/api/stats").json()
+                    if stats["finance"].get("estimated_value") is not None:
+                        value = board.locator(".stats-block[data-block=valeur]")
+                        self.assertIn("Payé réel", value.inner_text())
+                        self.assertIn("Valeur actuelle estimée", value.inner_text())
+                    # Info-bulle au clavier : focus sur l'histogramme puis ← (mois précédent).
+                    host = board.locator(".stats-block[data-block=ajouts] .chart-host")
+                    host.focus()
+                    page.keyboard.press("ArrowLeft")
+                    tip = host.locator(".chart-tip")
+                    tip.wait_for(state="visible")
+                    self.assertRegex(tip.inner_text(), r"\d")
+                    # Légende de l'anneau : le focus d'une ligne affiche sa part au centre.
+                    row = board.locator(".stats-block[data-block=editeurs] .chart-legend-row").first
+                    row.focus()
+                    self.assertIn("%", board.locator(".stats-block[data-block=editeurs] .donut-value").inner_text())
+                    self.assert_clean_view(page, f"stats-board-{width}")
+                    page.screenshot(path=str(SHOTS / f"v4-{width}-stats-board.png"), full_page=True)
+
+                    # Personnaliser : masquer « Séries les plus fournies », monter « Longueur d'étagère ».
+                    order = lambda: page.locator(".stats-board .stats-block").evaluate_all("(els) => els.map((e) => e.dataset.block)")
+                    before = order()
+                    page.get_by_role("button", name="Personnaliser").click()
+                    sheet = page.locator("dialog.sheet")
+                    sheet.get_by_label("Séries les plus fournies").uncheck()
+                    sheet.get_by_role("button", name="Monter « Longueur d'étagère »").click()
+                    self.assertTrue(sheet.get_by_role("button", name="Monter « Longueur d'étagère »").evaluate("(b) => b === document.activeElement"))
+                    sheet.get_by_role("button", name="Enregistrer").click()
+                    sheet.wait_for(state="detached")
+                    page.locator(".stats-board .stats-block[data-block=series]").wait_for(state="detached")
+                    page.locator(".stats-board .stats-block[data-block=etagere]").wait_for()  # tableau redessiné
+                    self.assertTrue(page.get_by_role("button", name="Personnaliser").evaluate("(b) => b === document.activeElement"))
+                    after = order()
+                    self.assertLess(after.index("etagere"), before.index("etagere"))
+                    saved = context.request.get("/api/preferences").json()["stats_blocks"]
+                    self.assertIn("series", saved["hidden"])
+                    page.reload()
+                    self.settle(page)
+                    page.locator(".stats-board .stats-block[data-block=kpi]").wait_for()
+                    self.assertEqual(page.locator(".stats-board .stats-block[data-block=series]").count(), 0)
+                    self.assertEqual(order(), after)
+                    # Rétablir par défaut (les autres scénarios attendent la vue par défaut).
+                    page.get_by_role("button", name="Personnaliser").click()
+                    sheet.get_by_role("button", name="Rétablir par défaut").click()
+                    sheet.get_by_role("button", name="Enregistrer").click()
+                    page.locator(".stats-board .stats-block[data-block=series]").wait_for()
+                    self.assertEqual(order(), before)
+                finally:
+                    context.close()
+                self.assertEqual(external, [])
+                self.assertEqual([e for e in errors if "favicon" not in e], [])
+
     def test_v4_shops_and_previous_missing_volumes(self):
         context, page, external, errors = self.open(390, 844)
         query = "Naruto Two Blue Vortex tome 1"

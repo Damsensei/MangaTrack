@@ -3,6 +3,8 @@
    (Déjà possédé · Il vous manque · Déjà commandé · Pas encore paru).
    « Ça rentre dans mon budget ? » : panier du jour, total, port, budget restant (POST /api/plan {cart}).
    « J'ai acheté » : POST /api/volumes/{id}/buy avec le prix réellement payé (registre + possession).
+   « En boutique » : GET /api/shops/search (recherche directe sur les sites configurés, aussi hors
+   collection), chargée après le verdict sans le bloquer ; un refus du site = lien « Voir sur le site ».
    Le panier est gardé sur l'appareil dans IndexedDB « manga-offline-panier » : la déconnexion
    (core/offline.js › purge) efface toutes les bases « manga-offline-* », donc le panier aussi. */
 
@@ -15,6 +17,7 @@ import {
 } from "../core/ui.js";
 import { date, eur, plural, ranges } from "../core/format.js";
 import { PriceCompare, PriceTag, ShoppingSearch, catalogPrice, ensureCss, fetchOverview, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
+import { ExternalLink, StatusTag, statusHelp, usePrixCss } from "./prix-common.js";
 
 // ------------------------------------------------------------------ panier (IndexedDB)
 const DB_NAME = "manga-offline-panier";
@@ -67,6 +70,7 @@ const VERDICT = {
 export async function render(root, params, ctx) {
   ensureCss("achats"); // champ de recherche large, tags de prix, comparateur (partagés avec Achats)
   ensureCss("magasin");
+  usePrixCss();
   ctx.setTitle("Mode magasin");
   let cart = await cartRead();
   let planRes = null;
@@ -80,6 +84,7 @@ export async function render(root, params, ctx) {
     Button({ label: "Chercher", type: "submit", variant: "primary" }),
     Button({ label: h("span", { class: "shop-btn-label", text: "Scanner" }), icon: "scan", onClick: () => scan(), attrs: { disabled: !canScan, title: canScan ? "Scanner un code-barres" : "Scan caméra indisponible sur ce navigateur" } }));
   const answer = h("section", { class: "shop-answer", "aria-live": "polite" });
+  const online = h("section", { class: "shop-online", "aria-label": "En boutique" });
   const cartEl = h("section", { class: "card stack-s shop-cart", "aria-label": "Panier du jour" });
   // Résumé du panier collé en bas de l'écran sur mobile : « ça rentre dans mon budget ? » reste visible
   // pendant la lecture du verdict ; un toucher descend au panier. Masqué ≥ 1024 px (panier à droite).
@@ -94,18 +99,19 @@ export async function render(root, params, ctx) {
     PageHead({ title: "Mode magasin", subtitle: "« Je l'ai déjà ? » et « ça rentre dans mon budget ? »" }),
     form,
     canScan ? null : h("p", { class: "muted xs", text: "Le scan caméra n'est pas pris en charge par ce navigateur : saisissez l'ISBN (13 chiffres sous le code-barres) ou le titre." }),
-    answer, cartBar, cartEl));
+    h("div", { class: "shop-main" }, answer, online), cartBar, cartEl));
 
   form.addEventListener("submit", (e) => { e.preventDefault(); lookup(field.value); });
 
   // ---------------------------------------------------------------- recherche
   async function lookup(raw) {
     const q = String(raw || "").trim();
-    if (!q) { answer.replaceChildren(); return; }
+    if (!q) { answer.replaceChildren(); online.replaceChildren(); onlineKey = ""; return; }
     const isbn = asIsbn(q);
     if (isbn) {
       const v = store.byIsbn(isbn);
-      if (v) { showVolume(v); return; }
+      searchShops({ isbn, volume: v || null });
+      if (v) { showVolume(v, { fromPick: false }); return; }
       answer.replaceChildren(h("p", { class: "muted", text: `Recherche de l'ISBN ${isbn}…` }));
       try {
         const res = await get(`/api/isbn/${isbn}`);
@@ -115,6 +121,7 @@ export async function render(root, params, ctx) {
       return;
     }
     const res = globalSearch(q, { limit: 6 });
+    searchShops({ q: q.slice(0, 200) });
     if (!res.series.length) {
       answer.replaceChildren(EmptyState({ icon: "search", title: "Pas dans votre collection", action: { label: "Ajouter cette série", icon: "plus", href: href("/ajout", { q }) } }),
         ShoppingSearch({ query: q.slice(0, 200) }));
@@ -144,7 +151,9 @@ export async function render(root, params, ctx) {
       h("div", { class: "vol-grid" }, vols.map((v) => VolumeTile(v, { onClick: () => showVolume(v) })))));
   }
 
-  function showVolume(v) {
+  function showVolume(v, { fromPick = true } = {}) {
+    // Tome choisi dans une série : la recherche en boutique vise ce tome (ISBN, sinon titre + numéro).
+    if (fromPick) searchShops(v.isbn ? { isbn: v.isbn, volume: v } : { q: `${v.series} ${v.number ?? ""}`.trim(), volume: v });
     const st = store.volumeState(v);
     const verdict = VERDICT[st.state] || VERDICT["non-paru"];
     const s = store.seriesOfVolume(v);
@@ -198,6 +207,90 @@ export async function render(root, params, ctx) {
     answer.replaceChildren(box);
   }
 
+  // ---------------------------------------------------------------- en boutique (GET /api/shops/search)
+  // État de la recherche en cours : clé (dédoublonnage), tome visé (panier), réponse ou erreur.
+  let onlineKey = "";
+  let onlineToken = 0;
+  let onlineCtx = { volume: null, res: null, error: null, label: "" };
+
+  function searchShops({ q = "", isbn = "", volume = null }) {
+    const key = isbn ? `isbn:${isbn}` : `q:${q.toLowerCase()}`;
+    if (key === onlineKey) { onlineCtx.volume = volume || onlineCtx.volume; drawOnline(); return; }
+    onlineKey = key;
+    const mine = ++onlineToken;
+    onlineCtx = { volume, res: null, error: null, label: isbn ? `ISBN ${isbn}` : `« ${q} »`, params: { q, isbn, volume } };
+    drawOnline();
+    const query = new URLSearchParams(isbn ? { isbn } : { q });
+    get(`/api/shops/search?${query}`, { noQueue: true }).then((res) => {
+      if (mine === onlineToken) { onlineCtx.res = res; drawOnline(); }
+    }, (error) => {
+      if (mine === onlineToken) { onlineCtx.error = error; drawOnline(); }
+    });
+  }
+
+  function drawOnline() {
+    if (!onlineKey) { online.replaceChildren(); return; }
+    const { res, error, label } = onlineCtx;
+    const head = h("div", { class: "row-between shopres-head" },
+      h("h2", {}, icon("store"), " En boutique"), h("span", { class: "muted xs", text: label }));
+    if (error) {
+      online.replaceChildren(h("div", { class: "card stack-s" }, head,
+        Notice({ tone: "warn", text: `Recherche en boutique indisponible : ${error.message}` }),
+        h("div", { class: "btn-row" }, Button({ label: "Réessayer", icon: "refresh", size: "small", onClick: () => { onlineKey = ""; searchShops(onlineCtx.params); } }))));
+      return;
+    }
+    if (!res) {
+      online.replaceChildren(h("div", { class: "card stack-s", "aria-busy": "true" }, head,
+        h("p", { class: "muted small", text: "Recherche directe sur les sites configurés… (quelques secondes au plus)" }),
+        h("div", { class: "shopres-skel", "aria-hidden": "true" }, [0, 1, 2].map(() => h("span", { class: "skeleton skeleton--line" })))));
+      return;
+    }
+    const cartable = volume && !store.volumeState(volume).owned ? volume : null;
+    const inCart = cartable ? cart.lines.find((l) => l.id === cartable.id) : null;
+    const shopsRes = res.results || [];
+    const found = shopsRes.reduce((n, s) => n + (s.results || []).length, 0);
+    online.replaceChildren(h("div", { class: "card stack-s" }, head,
+      shopsRes.length ? h("p", { class: "muted xs", text: `${found ? `${found} résultat${found > 1 ? "s" : ""}` : "Aucun résultat lu"} sur ${shopsRes.length} boutique${shopsRes.length > 1 ? "s" : ""}. Prix affichés par les sites, à vérifier sur place : rien n'est enregistré comme payé.` }) : null,
+      shopsRes.length
+        ? h("ul", { class: "shopres-list" }, shopsRes.map((shop) => shopBlock(shop, cartable, inCart)))
+        : h("p", { class: "small" }, "Aucune boutique n'a de recherche directe. Ajoutez une « adresse de recherche directe » à une boutique dans ",
+          h("a", { href: href("/parametres", "prix"), text: "Paramètres › Budget, prix et boutiques" }), ".")));
+  }
+
+  function shopBlock(shop, cartable, inCart) {
+    const items = shop.status === "ok" ? (shop.results || []).slice(0, 5) : [];
+    const when = shop.checked_at ? `${shop.cached ? "en cache · " : ""}lu à ${new Date(shop.checked_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "";
+    return h("li", { class: "shopres", dataset: { shop: shop.shop, status: shop.status } },
+      h("div", { class: "shopres-shop" },
+        h("b", { class: "shopres-name", text: shop.name }),
+        shop.condition ? Tag(shop.condition === "occasion" ? "occasion" : "neuf", { tone: shop.condition === "occasion" ? "loan" : "owned" }) : null,
+        StatusTag(shop.status),
+        when ? h("small", { class: "muted", text: when }) : null),
+      items.length
+        ? h("ul", { class: "shopres-items" }, items.map((r) => {
+          const stock = r.in_stock === true || r.in_stock === 1 ? "En stock" : r.in_stock === false || r.in_stock === 0 ? "Indisponible" : "";
+          const already = inCart && r.price != null && Number(inCart.price) === Number(r.price);
+          return h("li", { class: "shopres-item" },
+            h("span", { class: "thumb shopres-thumb" }, Cover({ src: r.image || null, title: r.title || shop.name })),
+            h("div", { class: "shopres-main" },
+              ExternalLink(r.url || shop.url_recherche, r.title || "Voir le produit", { cls: "shopres-title", srLabel: ` (${shop.name}, nouvel onglet)` }),
+              h("div", { class: "shopres-meta" },
+                r.price != null ? h("b", { class: "num shopres-price", text: eur(r.price) }) : h("small", { class: "muted", text: "prix non lu" }),
+                stock ? h("small", { class: ["shopres-stock", stock === "Indisponible" && "is-out"], text: stock }) : null,
+                r.condition && r.condition !== shop.condition ? h("small", { class: "muted", text: r.condition }) : null)),
+            cartable && r.price != null
+              ? Button({ label: already ? "Au panier" : `Au panier · ${eur(r.price)}`, icon: "cart", size: "small", variant: already ? "ghost" : "secondary",
+                attrs: { disabled: already, "aria-label": already ? `Déjà au panier à ${eur(r.price)}` : `Ajouter ${cartable.series} t.${cartable.number} au panier à ${eur(r.price)} (${shop.name})` },
+                onClick: () => addToCart(cartable, Number(r.price), shop.name) })
+              : null);
+        }))
+        : h("p", { class: "small shopres-help", text: statusHelp(shop.status, shop.detail) }),
+      shop.url_recherche
+        ? h("div", { class: "btn-row" }, h("a", { class: ["btn btn--small", shop.status === "ok" ? "btn--ghost" : null], href: shop.url_recherche, target: "_blank", rel: "noopener noreferrer" },
+          icon("external"), shop.status === "ok" ? "Tous les résultats" : "Voir sur le site", h("span", { class: "sr-only", text: ` ${shop.name} (nouvel onglet)` })))
+        : null);
+  }
+
   // ---------------------------------------------------------------- scan
   async function scan() {
     let stream;
@@ -226,12 +319,17 @@ export async function render(root, params, ctx) {
   }
 
   // ---------------------------------------------------------------- panier
-  function addToCart(v) {
-    if (cart.lines.some((l) => l.id === v.id)) return;
-    cart.lines.push({ id: v.id, price: v.price_new ?? null });
+  /** `price` : prix trouvé en boutique (sinon prix catalogue) ; remplace le prix d'une ligne déjà au panier. */
+  function addToCart(v, price = null, shopName = "") {
+    const line = cart.lines.find((l) => l.id === v.id);
+    if (line && price === null) return;
+    if (line) line.price = price;
+    else cart.lines.push({ id: v.id, price: price ?? v.price_new ?? null });
+    if (shopName && !cart.shop) cart.shop = shopName;
     cartWrite(cart);
-    toast(`${v.series} t.${v.number} ajouté au panier`, { tone: "success" });
-    showVolume(v);
+    toast(price !== null ? `${v.series} t.${v.number} au panier à ${eur(price)}` : `${v.series} t.${v.number} ajouté au panier`, { tone: "success" });
+    showVolume(v, { fromPick: false });
+    drawOnline();
     computeCart();
   }
   function removeFromCart(id) {
@@ -348,7 +446,7 @@ export async function render(root, params, ctx) {
             cartWrite(cart);
             await refreshAll();
             await store.load({ force: true }).catch(() => {});
-            showVolume(store.volume(v.id) || v);
+            showVolume(store.volume(v.id) || v, { fromPick: false });
             computeCart();
           }, { success: "Achat enregistré" });
         },

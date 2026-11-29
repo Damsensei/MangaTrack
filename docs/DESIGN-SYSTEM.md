@@ -16,6 +16,7 @@ Règles :
 1. Toute couleur, taille, espace, rayon ou ombre vient d'un jeton. Valeur littérale = refusée en revue
    (seule exception : les pastilles posées sur une couverture, jetons `--on-cover-*`).
 2. `--brand` = action, sélection, focus. Rien d'autre (pas pour un état, pas pour un graphique décoratif).
+   Les graphiques ont leur propre palette catégorielle `--viz-*` (§2 bis), jamais `--brand`.
 3. Le vert (`--st-read`) signifie **lu**, uniquement.
 4. Un état = forme + icône + texte ; la couleur ne fait que renforcer (lisible en niveaux de gris).
 
@@ -45,6 +46,55 @@ Règles :
 Thème : `<html data-theme="light|dark">` posé par `theme.js` ; sans attribut, le thème suit
 `prefers-color-scheme`. Choix dans Paramètres › Apparence (le bouton d'en-tête est supprimé).
 Sombre : aucune ombre au repos, séparation par `--border`.
+
+## 2 bis. Palette des graphiques
+
+Une couleur de graphique fait **un seul travail** :
+
+- **État** (lu, à lire, manquant, à paraître, commandé, prêté…) → jetons `--st-*` du §2, avec motif
+  (hachures = manquant, points = à paraître) et libellé : le vert ne signifie toujours que « lu ».
+- **Identité** d'une série de données (un genre, un éditeur, « tomes ajoutés », « payé ») → palette
+  catégorielle `--viz-1` à `--viz-8`, **dans cet ordre fixe**, jamais recyclée : au-delà, la queue est
+  regroupée en « Autres » (`--viz-other`, neutre). L'ordre est le mécanisme de sécurité daltonisme.
+
+| Jeton | Teinte | Clair | Sombre | Contraste clair (`--surface` / `--bg`) | Contraste sombre (`--surface` / `--bg`) |
+| --- | --- | --- | --- | --- | --- |
+| `--viz-1` | bleu | #2a72d4 | #468ce8 | 4,7 / 4,3 | 5,1 / 5,6 |
+| `--viz-2` | orange | #e0631c | #e8702e | 3,5 / 3,2 | 5,6 / 6,1 |
+| `--viz-3` | sarcelle | #0a8fa3 | #14a3b4 | 3,8 / 3,5 | 5,8 / 6,3 |
+| `--viz-4` | ambre | #b98000 | #c98f0c | 3,4 / 3,1 | 6,2 / 6,7 |
+| `--viz-5` | magenta | #d14592 | #e25aa6 | 4,2 / 3,9 | 5,2 / 5,6 |
+| `--viz-6` | violet | #7552e0 | #9a82f2 | 5,2 / 4,8 | 5,7 / 6,2 |
+| `--viz-7` | terre | #9c5a2a | #ad6a3a | 5,4 / 4,9 | 4,1 / 4,4 |
+| `--viz-8` | rose | #e0679a | #e3739f | 3,2 / 2,9 | 6,0 / 6,5 |
+| `--viz-other` | neutre (« Autres ») | #8a8478 | #7d7987 | 3,7 | 4,1 |
+| `--viz-wash` | opacité des aires | 14 % | 20 % | — | — |
+
+Validation (OKLab ×100, simulation Machado 2009, outil de validation de palette du guide dataviz) :
+toutes les marques ≥ 3:1 sur `--surface` dans les deux thèmes (sur le fond papier `--bg`, `--viz-8`
+clair descend à 2,9:1 : les marques sont posées sur des cartes `--surface`) ; luminance OKLCH dans la
+bande (clair 0,43–0,78, sombre 0,48–0,70), chroma ≥ 0,10 ; voisins (y compris 8 → 1 pour l'anneau)
+écart daltonien (protan/deutan) ≥ 11,4 (cible 8) et écart en vision normale ≥ 16,7 (plancher 15).
+Pas de vert ni de rouge francs dans la palette (réservés à « lu » et « manquant ») ; pas d'indigo
+proche de `--brand`.
+
+Règles d'usage (implémentées par `app/static/v4/charts.js`, styles `css/pages/stats.css`) :
+
+- **La couleur suit l'entité, pas son rang** : genres et éditeurs prennent leur teinte selon leur rang
+  dans toute la collection (`stableColors`, 5 teintes + « Autres ») ; un filtre ne repeint jamais.
+- Un graphique à **une seule série** prend une seule teinte (barres classées, histogramme) ; un
+  graphique qui montre déjà des entités colorées garde ses barres à l'encre `--st-owned`.
+- **Le texte n'est jamais à la couleur de la série** : valeurs et légendes en `--text` / `--muted`,
+  l'identité est portée par une pastille, un trait ou la marque elle-même.
+- Formes : barres classées horizontales (auteurs, séries, boutiques), anneau ≤ 6 parts ou barre
+  100 % (genres, éditeurs, états), histogramme ou aire (temps), jauge circulaire (complétion,
+  objectif), chiffre clé + mini-courbe 12 mois. Barres ≤ 24 px, bout arrondi 4 px, écart 2 px entre
+  segments, grille en filets pleins. Période en cours = barre hachurée de la même teinte (« partiel »).
+- Chaque graphique : résumé `aria-label`, valeurs en texte (légende chiffrée ou « Voir les valeurs »),
+  info-bulle au survol, au toucher et au clavier (focus puis ← →, Début, Fin), état vide dessiné
+  (pictogramme + phrase).
+- Montants : « payé » (réel, plein) et « valeur estimée » (hachuré, étiquette « estimation » + source)
+  ne sont jamais additionnés ni présentés comme un seul total.
 
 ## 3. Typographie
 
@@ -122,7 +172,8 @@ si paru ; sinon non paru (`a_paraitre`, `date_inconnue`, `non_suivi`).
 - **Onglets** (`Tabs`, soulignement `--brand`, défilement horizontal), **Segmented** (choix exclusif court), **Menu** (clavier ↑ ↓ Échap).
 - **Modal** : formulaires courts et confirmations uniquement. **Sheet** : panneau latéral 480 px (≥ 768) / feuille du bas (mobile) — fiche tome. Les deux sont des `<dialog>` modaux.
 - **Notice** : message contextuel (info / avertissement / succès). **Section** : titre + filet vertical d'encre + séparateur.
-- **Graphiques** (à appliquer par le lot Stats) : barres ≤ 48 px, hauteur fixe 200 px, libellés 12 px non mis à l'échelle, valeurs inscrites, grille `--border`, série par défaut `--st-owned`, mise en avant `--brand`, catégories dans l'ordre read/ordered/loan/gold/missing (5 max).
+- **Graphiques** (`charts.js`, §2 bis) : `BarChart` (histogramme ou aire, hauteur 200 px), `HBars`, `StackBar` (barre 100 %, règle graduée), `Donut`, `Ring`, `Sparkline`, `StatTile` (+ mini-courbe), `Split` (budget). Libellés 12 px non mis à l'échelle, valeurs inscrites avec parcimonie, grille `--border`. Couleur : `color: 1..8` (palette `--viz-*`) ou un état (`"read"`, `"missing"`…).
+- **Stats › Vue d'ensemble** : tableau de bord de blocs choisis, ordonnés et masqués par l'utilisateur (« Personnaliser » : cases, ↑ ↓, glisser-déposer) ; préférence `stats_blocks` de `/api/preferences` (`pages/stats-blocks.js`).
 
 ## 8. Interactions
 

@@ -8,13 +8,15 @@
 .magasin > * { grid-column: 1 / -1; min-width: 0; }
 .magasin > p { margin: 0; }
 .shop-answer { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-.shop-answer:empty { display: none; }
+.shop-answer:empty, .shop-online:empty { display: none; }
+/* Verdict puis « En boutique » dans la même colonne (le panier reste à droite ≥ 1024 px) */
+.shop-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.shop-main:not(:has(> :not(:empty))) { display: none; }
 @media (min-width: 1024px) {
   /* Réponse à gauche, panier à droite toujours visible */
   .magasin { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: var(--sp-5); }
-  .magasin > .shop-answer { grid-column: 1; }
+  .magasin > .shop-main { grid-column: 1; }
   .magasin > .shop-cart { grid-column: 2; position: sticky; top: calc(var(--header-h) + var(--sp-4)); }
-  .magasin > .shop-answer:empty + .shop-cart { grid-column: 1 / -1; max-width: 640px; }
 }
 
 /* Libellé « Scanner » réduit à l'icône sur petit écran (reste lu par les lecteurs d'écran) */
@@ -141,3 +143,37 @@
 .cart-kv dd { padding-left: var(--sp-4); }
 
 .scan-video { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: var(--r-m); background: var(--surface-2); }
+
+/* ------------------------------------------------------------------ « En boutique » (GET /api/shops/search)
+   Une boutique = nom + Tag neuf/occasion + statut (icône + texte), puis ≤ 5 résultats ou une phrase
+   d'explication et le lien direct vers le site (refus = jamais contourné). */
+.shop-online { min-width: 0; }
+.shopres-head { flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.shopres-head h2 { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-l); margin: 0; }
+.shopres-skel { display: flex; flex-direction: column; gap: var(--sp-2); }
+.shopres-list, .shopres-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.shopres { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-3); border-top: 1px solid var(--border); min-width: 0; }
+.shopres:first-child { border-top: 0; padding-top: 0; }
+.shopres-shop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.shopres-name { font-size: var(--fs-m); margin-right: var(--sp-1); overflow-wrap: anywhere; }
+.shopres-help { margin: 0; color: var(--muted); }
+.shopres[data-status="refuse"] .shopres-help { color: var(--text); }
+.shopres-item {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: var(--sp-2) var(--sp-3);
+  padding-block: var(--sp-2); border-bottom: 1px solid var(--border);
+}
+.shopres-item:last-child { border-bottom: 0; }
+.shopres-item > .btn { grid-column: 2; justify-self: start; }
+@media (min-width: 480px) {
+  .shopres-item { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .shopres-item > .btn { grid-column: 3; justify-self: end; }
+}
+.shopres-thumb { width: 44px; }
+.shopres-thumb .cover-title, .shopres-thumb .cover-num { display: none; }
+.shopres-thumb .cover-initials { font-size: var(--fs-xs); }
+.shopres-main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.shopres-title { font-weight: var(--fw-semi); overflow-wrap: anywhere; }
+.shopres-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.shopres-price { font-size: var(--fs-m); }
+.shopres-stock { color: var(--muted); }
+.shopres-stock.is-out { color: var(--st-missing); }

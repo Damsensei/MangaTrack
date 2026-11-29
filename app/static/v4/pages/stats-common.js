@@ -54,7 +54,7 @@ export const serieLink = (row) => (row.series_id ? href("/serie", row.series_id)
  * pas dans la vue courante — un filtre ne repeint jamais les survivants (« la couleur suit
  * l'entité »). Les `slots` premiers prennent --viz-1..N, les autres « Autres » (neutre).
  */
-export function stableColors(key, slots = 6) {
+export function stableColors(key, slots = 5) {
   const counts = new Map();
   for (const s of store.seriesList()) {
     if (!(s.owned > 0)) continue;
@@ -64,8 +64,8 @@ export function stableColors(key, slots = 6) {
   return (name) => { const i = ranked.indexOf(name); return i >= 0 && i < slots ? i + 1 : "other"; };
 }
 
-/** Parts d'un anneau par entité : couleurs stables, la queue regroupée en « Autres ». */
-export function entityParts(rows, key, field, { value = (r) => r.owned, format = num, slots = 6 } = {}) {
+/** Parts d'un anneau par entité : couleurs stables (5 teintes + « Autres » = 6 parts au plus). */
+export function entityParts(rows, key, field, { value = (r) => r.owned, slots = 5 } = {}) {
   const color = stableColors(key, slots);
   const named = [];
   let other = { label: "Autres", value: 0, color: "other", names: [] };
@@ -116,7 +116,7 @@ export function shelfBlock(s) {
   const owned = Number(c.owned) || 0;
   if (!cm || !owned) return [ChartEmpty("Aucun tome possédé : l'étagère est vide.")];
   const perVolume = cm / owned;
-  const parts = entityParts(s.by_publisher, "publishers", "editeur", { value: (r) => (Number(r.owned) || 0) * perVolume, slots: 6 })
+  const parts = entityParts(s.by_publisher, "publishers", "editeur", { value: (r) => (Number(r.owned) || 0) * perVolume })
     .map((p) => ({ ...p, sub: plural(Math.round(p.value / perVolume), "tome") }));
   const base = Math.max(cm, parts.reduce((t, p) => t + p.value, 0));
   const step = rulerStep(base);
@@ -135,26 +135,28 @@ export function shelfBlock(s) {
 
 // ------------------------------------------------------------------ payé réel vs valeur estimée
 /**
- * Valeur actuelle estimée (`finance.estimated_value`, ajoutée par le backend ; absente = null).
- * Formes acceptées : nombre, ou { total|value|amount, by_source: [{ source, value|amount, count }]
- * | { source: montant } , date|as_of }. Renvoie { total, sources[], asOf } ou null.
+ * Valeur actuelle estimée de /api/stats (docs/API-V4.md « Payé réel et valeur estimée ») :
+ * `finance.estimated_value` (nombre) + `finance.valuation { by_source: { boutique, googlebooks,
+ * bareme: { count, value } }, coverage, unknown, owned }`. Absente (ancien serveur) → null, et le
+ * bloc est masqué. Tolère aussi { total|value, by_source: [{ source, value, count }] }.
  */
 export function valuation(f) {
   const v = f?.estimated_value;
   if (v === undefined || v === null) return null;
-  if (typeof v === "number") return Number.isFinite(v) ? { total: v, sources: [], asOf: null } : null;
-  if (typeof v !== "object") return null;
-  const total = Number(v.total ?? v.value ?? v.amount ?? v.estimated);
+  const detail = f.valuation && typeof f.valuation === "object" ? f.valuation : {};
+  const obj = typeof v === "object" ? v : {};
+  const total = Number(typeof v === "object" ? (v.total ?? v.value ?? v.amount ?? v.estimated_value) : v);
   if (!Number.isFinite(total)) return null;
-  let src = v.by_source ?? f.estimated_value_by_source ?? [];
+  let src = obj.by_source ?? detail.by_source ?? [];
   if (!Array.isArray(src)) src = Object.entries(src).map(([source, x]) => (x && typeof x === "object" ? { source, ...x } : { source, value: x }));
-  const sources = src.map((r) => ({ source: String(r.label ?? r.source ?? "source inconnue"), value: Number(r.value ?? r.amount ?? r.total) || 0, count: Number(r.count ?? r.volumes) || 0 }))
+  const sources = src.map((r) => ({ source: String(r.source ?? r.label ?? "inconnue"), value: Number(r.value ?? r.amount ?? r.total) || 0, count: Number(r.count ?? r.volumes) || 0 }))
     .filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
-  return { total, sources, asOf: v.as_of || v.date || null };
+  const coverage = Number(detail.coverage ?? obj.coverage);
+  return { total, sources, coverage: Number.isFinite(coverage) ? coverage : null };
 }
 
-const SOURCE_LABELS = { price_new: "prix public", prix_public: "prix public", public: "prix public", occasion: "cote occasion", used: "cote occasion", market: "cote du marché", manual: "saisie manuelle", manuel: "saisie manuelle", paid: "prix payé", average: "prix moyen" };
-const sourceLabel = (s) => SOURCE_LABELS[s] || s.replace(/_/g, " ");
+const SOURCE_LABELS = { boutique: "prix neuf relevé en boutique", googlebooks: "prix catalogue Google Books", bareme: "barème par catégorie (estimé)" };
+const sourceLabel = (s) => SOURCE_LABELS[s] || SOURCE_LABELS[s.split(":")[0]] || s.replace(/_/g, " ");
 
 /** Bloc « Payé réel vs valeur estimée » : deux montants distincts, la valeur marquée estimation. */
 export function valueBlock(s) {
@@ -162,22 +164,22 @@ export function valueBlock(s) {
   const val = valuation(f);
   if (!val) return null;
   const paid = Number(f.paid) || 0;
+  if (!paid && !val.total) return [ChartEmpty("Rien à comparer : aucun montant payé ni tome possédé.")];
   const max = Math.max(paid, val.total, 1);
   const diff = val.total - paid;
   const row = (label, amount, c, pattern, tag) => h("div", { class: "vs-row" },
     h("div", { class: "vs-head" }, h("span", { class: "vs-label", text: label }), tag),
     h("div", { class: "vs-line" },
-      h("span", { class: "vs-track", "aria-hidden": "true" }, h("span", { class: "vs-fill", dataset: { c, pattern }, vars: { "--p": Math.max(1, Math.round((amount / max) * 100)) } })),
+      h("span", { class: "vs-track", "aria-hidden": "true" }, h("span", { class: "vs-fill", dataset: { c, pattern }, vars: { "--p": amount > 0 ? Math.max(1, Math.round((amount / max) * 100)) : 0 } })),
       h("span", { class: "vs-amount num", text: eur0(amount) })));
-  const main = val.sources[0];
   return [
     h("div", { class: "vs", role: "group", "aria-label": `Payé réel ${eur0(paid)} ; valeur actuelle estimée ${eur0(val.total)}` },
       row("Payé réel", paid, "1", "solid", tagPaid()),
       row("Valeur actuelle estimée", val.total, "2", "hatch", tagEst("estimation", "Valeur estimée : pas une dépense ni une vente"))),
     h("p", { class: "small muted", text: `${diff >= 0 ? "Écart estimé : +" : "Écart estimé : −"}${eur0(Math.abs(diff))} par rapport au payé (indicatif).` }),
-    val.sources.length ? h("ul", { class: "vs-sources" }, val.sources.map((r) => h("li", {},
+    val.sources.length ? h("ul", { class: "vs-sources", "aria-label": "Sources de l'estimation" }, val.sources.map((r) => h("li", {},
       h("span", { text: `Source : ${sourceLabel(r.source)}` }),
-      h("span", { class: "num", text: `${eur0(r.value)}${r.count ? ` · ${plural(r.count, "tome")}` : ""}` })))) : null,
-    !val.sources.length && main === undefined ? h("p", { class: "stats-legend-note", text: "Source de l'estimation non précisée." }) : null,
+      h("span", { class: "num", text: `${eur0(r.value)}${r.count ? ` · ${plural(r.count, "tome")}` : ""}` })))) : h("p", { class: "stats-legend-note", text: "Source de l'estimation non précisée." }),
+    h("p", { class: "stats-legend-note", text: `Valeur fictive au prix public neuf des tomes possédés${val.coverage !== null ? ` ; ${num(Math.round(val.coverage))} % des tomes ont un prix observé, les autres suivent le barème` : ""}. La période choisie ne s'y applique pas.` }),
   ];
 }

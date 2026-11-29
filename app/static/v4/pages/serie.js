@@ -13,6 +13,7 @@ import { eur, plural } from "../core/format.js";
 import { addTodos, cameFrom, isFavorite, loadLists, setFavorite, smartBack, useCss } from "./collection-shared.js";
 
 import { ShoppingSearch, ensureCss, isEstimated } from "./achats-common.js";
+import { coverageText, usePrixCss } from "./prix-common.js";
 import { SeriesInfo, Synopsis } from "./serie-infos.js";
 import { followKnown, ownedDialog, purchaseDialog } from "./serie-actions.js";
 import { EditionTools, SeriesEditions, deleteLocalSeries, isLocalSeries } from "./serie-editions.js";
@@ -118,6 +119,11 @@ export function render(root, params, ctx) {
   const missingSlot = h("span", { class: "serie-missing-slot" }); // « Manquants → liste d'achats » (barre d'actions)
   const hint = h("p", { class: "muted small serie-hint", "aria-live": "polite" }); // mode Lecture seulement
   const spend = h("dl", { class: "serie-spend", hidden: true, "aria-label": "Dépenses de la série" });
+  // Relevé des prix de la série (POST /api/prices/refresh {series_id}, suivi par GET jusqu'à running:false).
+  const priceMsg = h("p", { class: "muted xs serie-price-msg", "aria-live": "polite" });
+  const priceTools = h("div", { class: "serie-price-tools" },
+    Button({ label: "Relever les prix de la série", icon: "refresh", size: "small", variant: "ghost", onClick: (event) => refreshPrices(event.currentTarget) }), priceMsg);
+  let worth = null; // groupe de /api/valuation?group=serie pour cette série (valeur estimée, jamais additionnée au payé)
   const ownedNow = () => (store.series(params.id) || s).owned > 0;
   let info = null; // GET /api/series/{id}/sheet : coffrets, éditions non suivies, favori/priorité
   let alive = true;
@@ -158,13 +164,48 @@ export function render(root, params, ctx) {
     drawSpend();
   }
 
+  async function loadWorth() {
+    try {
+      const all = await get("/api/valuation?group=serie", { noQueue: true });
+      if (!alive) return;
+      worth = (all.groups || []).find((g) => g.key === s.id) || null;
+    } catch { worth = null; }
+    if (alive) drawSpend();
+  }
+
+  async function refreshPrices(button) {
+    const say = (text, tone) => { priceMsg.textContent = text; priceMsg.dataset.tone = tone || ""; };
+    await guard(button, async () => {
+      let job;
+      try {
+        job = await send("/api/prices/refresh", "POST", { series_id: s.id }, { noQueue: true });
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        say(`Relevé impossible : ${error.detail || error.message}`, "warn");
+        return;
+      }
+      say(`Relevé lancé : ${plural(job.total || 0, "tome")}${job.skipped ? ` (${job.skipped} au-delà de 50 non relevés)` : ""}…`);
+      for (let i = 0; i < 400 && alive; i += 1) {
+        await new Promise((resolve) => { setTimeout(resolve, 1500); });
+        if (!alive) return;
+        job = await get("/api/prices/refresh", { noQueue: true });
+        if (!job.running) break;
+        say(`Relevé en cours : ${job.done || 0}/${job.total || 0} tomes…`);
+      }
+      if (!alive) return;
+      if (job.running) { say("Relevé toujours en cours en arrière-plan : revenez plus tard."); return; }
+      say(job.error ? `Relevé interrompu : ${job.error}` : `Relevé terminé : ${plural(job.ok || 0, "tome avec un prix", "tomes avec un prix")}, ${plural(job.errors || 0, "échec")}.`, job.error ? "warn" : "ok");
+      await loadWorth();
+    });
+  }
+
   /** Dépenses de la série (D6) : payé = registre (sheet.spending : achats + port − remboursements) ;
    *  tomes possédés sans achat enregistré valorisés à part, au prix public ou estimé (jamais ajoutés au payé). */
   function drawSpend() {
     const paid = info?.spending;
-    if (!paid) { spend.hidden = true; return; }
+    if (!paid && !worth) { spend.hidden = true; return; }
     const boxed = new Set(); // tomes d'un coffret possédé : payés avec le coffret
-    for (const e of info.editions || []) for (const box of e.boxes || []) if (box.owned) for (const n of box.numbers || []) boxed.add(`${e.id}:${n}`);
+    for (const e of info?.editions || []) for (const box of e.boxes || []) if (box.owned) for (const n of box.numbers || []) boxed.add(`${e.id}:${n}`);
     const unpaid = s.editions.flatMap((e) => store.volumesOf(e.id))
       .filter((v) => store.volumeState(v).owned && typeof v.paid !== "number" && !boxed.has(`${v.edition_id}:${v.number}`));
     let pub = 0; let est = 0; let pubN = 0; let estN = 0; let unknown = 0;
@@ -174,13 +215,15 @@ export function render(root, params, ctx) {
     }
     const item = (label, value, note, tone) => h("div", { class: "serie-spend-item", dataset: { tone } },
       h("dt", { text: label }), h("dd", {}, h("span", { class: "num", text: value }), note ? h("small", { class: "serie-spend-note", text: note }) : null));
+    const observed = worth ? worth.count - (worth.by_source?.bareme?.count || 0) : 0;
     spend.replaceChildren(...[
-      item("Payé", eur(paid.paid || 0), paid.lines ? plural(paid.lines, "ligne au registre", "lignes au registre") : "aucun achat enregistré", "paid"),
+      paid ? item("Payé", eur(paid.paid || 0), paid.lines ? plural(paid.lines, "ligne au registre", "lignes au registre") : "aucun achat enregistré", "paid") : null,
+      worth?.count ? item("Valeur estimée", eur(worth.value || 0), `estimation · ${coverageText(worth.count ? (100 * observed) / worth.count : 0)}`, "value") : null,
       pubN ? item("Prix public", eur(pub), `${plural(pubN, "tome")} sans achat`, "public") : null,
       estN ? item("Estimé", eur(est), `${plural(estN, "tome")} sans achat`, "estimated") : null,
       unknown ? item("Prix inconnu", plural(unknown, "tome"), null, "unknown") : null,
     ].filter(Boolean));
-    spend.hidden = !(paid.lines || pubN || estN);
+    spend.hidden = !(paid?.lines || pubN || estN || worth?.count);
   }
 
   function drawStatus() {
@@ -276,7 +319,7 @@ export function render(root, params, ctx) {
       h("div", { class: "serie-hero-main" },
         h("h1", { class: "serie-title", text: s.title, tabindex: "-1" }),
         subtitle ? h("p", { class: "serie-sub", text: subtitle }) : null,
-        gauge, tags, spend),
+        gauge, tags, spend, priceTools),
       h("div", { class: "serie-actions" }, missingSlot, favButton, priority, moreBtn)),
     status,
     Tabs({ label: "Rubriques de la série", current: tab, items: TABS.map((t) => ({ ...t, href: t.id === "tomes" ? href("/serie", s.id) : href("/serie", s.id, t.id) })) }),
@@ -284,6 +327,8 @@ export function render(root, params, ctx) {
   smartBack(root.querySelector(".back-link"), owning ? "collection" : "achats");
   draw();
   loadSheet();
+  usePrixCss();
+  loadWorth();
   loadLists().then(() => { if (alive && !info?.personal) { favorite = isFavorite(s.id); favButton.setAttribute("aria-pressed", String(favorite)); } }).catch(() => {});
   update(params);
   const unsubscribe = store.subscribe(draw);

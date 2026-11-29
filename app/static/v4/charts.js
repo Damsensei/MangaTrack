@@ -70,10 +70,10 @@ function tooltip(host) {
   host.append(tip);
   return {
     show({ value, label, sub, color }, x, y) {
-      tip.replaceChildren(
+      tip.replaceChildren(...[
         h("span", { class: "chart-tip-value" }, color ? h("span", { class: "chart-tip-key", dataset: { c: colorAttr(color) }, "aria-hidden": "true" }) : null, h("b", { text: value })),
         h("span", { class: "chart-tip-label", text: label }),
-        sub ? h("span", { class: "chart-tip-sub", text: sub }) : null);
+        sub ? h("span", { class: "chart-tip-sub", text: sub }) : null].filter(Boolean)); // replaceChildren(null) écrirait « null »
       tip.hidden = false;
       const w = tip.offsetWidth;
       const max = host.clientWidth;

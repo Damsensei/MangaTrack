@@ -53,7 +53,8 @@ export const BLOCKS = [
   { id: "lectures", label: "Tomes lus par mois", hint: "Barres sur 24 mois (vert = lu)", size: "half", section: "lecture",
     render: (s, ctx) => [BarChart({ title: "Tomes lus par mois", hideTitle: true, data: monthly(s.timeline, "read", ctx), valueLabel: "Tomes lus", color: "read" })] },
   { id: "genres", label: "Répartition par genre", hint: "Anneau des tomes possédés", size: "half", section: "genres",
-    render: (s) => [Donut({ parts: entityParts(s.by_kind, "kinds", "genre"), centerLabel: "tomes (genres cumulés)", emptyText: "Aucun genre renseigné." })] },
+    render: (s) => [Donut({ parts: entityParts(s.by_kind, "kinds", "genre"), centerLabel: "tomes", emptyText: "Aucun genre renseigné." }),
+      h("p", { class: "stats-legend-note", text: "Un tome compte dans chacun des genres de sa série." })] },
   { id: "editeurs", label: "Répartition par éditeur", hint: "Anneau des tomes possédés", size: "half", section: "editeurs",
     render: (s) => [Donut({ parts: entityParts(s.by_publisher, "publishers", "editeur"), centerLabel: "tomes", emptyText: "Aucun éditeur renseigné." })] },
   { id: "etagere", label: "Longueur d'étagère", hint: "Longueur estimée, règle graduée par éditeur", size: "half", section: "collection",
@@ -64,8 +65,9 @@ export const BLOCKS = [
       const goal = Number(ctx.extras.goal) || 0;
       const done = ctx.extras.year?.reading?.read_in_period ?? 0;
       if (!goal) {
-        return [h("p", { class: "small muted", text: `${plural(done, "tome lu", "tomes lus")} en ${year}. Fixez un objectif annuel pour suivre votre progression.` }),
-          Button({ label: "Fixer un objectif", icon: "edit", size: "small", href: link("/stats/lecture", ctx.scopeQuery) })];
+        return [h("p", { class: "shelf-figure" }, h("span", { class: "stat-value", text: num(done) }), h("span", { class: "muted", text: ` ${done > 1 ? "tomes lus" : "tome lu"} en ${year}` })),
+          h("p", { class: "small muted", text: "Aucun objectif annuel : fixez un nombre de tomes à lire pour suivre votre progression (sans rappel ni pénalité)." }),
+          h("div", {}, Button({ label: "Fixer un objectif", icon: "edit", size: "small", href: link("/stats/lecture", ctx.scopeQuery) }))];
       }
       const left = Math.max(0, goal - done);
       const monthsLeft = 12 - Number(currentMonth().slice(5, 7)) + 1;

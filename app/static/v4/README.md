@@ -164,7 +164,7 @@ Toutes les pages sont livrées (lots L3–L5 + parité). Une page volumineuse es
 frères : `collection-library.js` / `collection-tabs.js`, `serie.js` (fiche) + `serie-tome.js`
 (panneau tome) + `serie-editions.js` (éditions, coffrets, tomes locaux) + `serie-infos.js`
 (descriptif) + `serie-actions.js` (suivi / achats d'une série non possédée), `achats-*.js`,
-`stats-sections.js`, `accueil-widgets.js`. Feuilles propres à une page : `css/pages/<nom>.css`.
+`stats-sections.js` (+ `stats-blocks.js` : blocs de la vue d'ensemble personnalisable, préférence `stats_blocks` ; `stats-common.js` : outils et blocs partagés), `accueil-widgets.js`. Feuilles propres à une page : `css/pages/<nom>.css`.
 
 ## Collection = possession
 

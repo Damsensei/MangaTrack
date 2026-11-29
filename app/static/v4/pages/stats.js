@@ -5,6 +5,7 @@ import { href } from "../core/router.js";
 import { loadPrefs, pick, setPref } from "./accueil-prefs.js";
 import { useCss } from "./collection-shared.js";
 import * as sections from "./stats-sections.js";
+import { BLOCKS, PREF_KEY, customize, normalize, saveLayout, visibleIds } from "./stats-blocks.js";
 
 /** Squelette aux dimensions finales : rangée de chiffres clés + bloc graphique de 200 px. */
 function StatsSkeleton() {
@@ -39,6 +40,7 @@ export function render(root, params, ctx) {
   const baseYear = (store.data()?.today || new Date().toISOString()).slice(0, 4);
   const goalPath = "reading.goals." + baseYear;
   let request = null;
+  let refocus = false;
 
   async function draw() {
     request?.abort();
@@ -53,6 +55,17 @@ export function render(root, params, ctx) {
     try {
       const stats = await get("/api/stats?" + query({ from, to, publisher: editeur, kind: genre }), options);
       const extras = {};
+      let layout = null;
+      if (section === "apercu") {
+        // Vue d'ensemble : blocs choisis (préférence `stats_blocks`) ; l'objectif annuel n'est
+        // chargé (statistiques de l'année + objectif) que si son bloc est affiché.
+        const prefs = await loadPrefs();
+        layout = normalize(pick(prefs.prefs, PREF_KEY));
+        if (visibleIds(layout).includes("objectif")) {
+          extras.year = await get("/api/stats?" + query({ from: baseYear + "-01-01", to: baseYear + "-12-31" }), options);
+          extras.goal = pick(prefs.prefs, goalPath);
+        }
+      }
       if (section === "lecture") {
         const [reading, year, prefs] = await Promise.all([
           get("/api/reading", options), get("/api/stats?" + query({ from: baseYear + "-01-01", to: baseYear + "-12-31" }), options),
@@ -66,15 +79,26 @@ export function render(root, params, ctx) {
         ]);
       }
       if (controller.signal.aborted) return;
-      body.replaceChildren(...sections[section](stats, {
-        filters, scopeQuery: filters, extras,
+      const nodes = sections[section](stats, {
+        filters, scopeQuery: filters, extras, layout,
+        customize: () => customize(layout, {
+          availableFor: (id) => BLOCKS.find((blk) => blk.id === id)?.available?.(stats) !== false,
+          async onSave(next) {
+            const source = await saveLayout(next);
+            refocus = true; // le bouton « Personnaliser » redessiné reprend le focus
+            if (!controller.signal.aborted) draw();
+            return source;
+          },
+        }),
         async saveGoal(value, button) {
           if (!Number.isInteger(value) || value < 0 || value > 5000) return;
           button.disabled = true;
           await setPref(goalPath, value);
           if (!controller.signal.aborted) draw();
         },
-      }));
+      });
+      body.replaceChildren(...nodes.filter(Boolean)); // un nœud null deviendrait le texte « null »
+      if (refocus) { refocus = false; body.querySelector(".stats-customize")?.focus(); }
     } catch (error) {
       if (!controller.signal.aborted) body.replaceChildren(ErrorState({ message: error.message, onRetry: draw }));
     }
