@@ -275,26 +275,29 @@ def delete_local_series(series_id):
 
 
 def remove_from_collection(series_id):
-    """Retire une série (toutes éditions) de la collection, quelle que soit la source :
-    suivis marqués « retiré » (-1) et possessions marquées « non possédé »."""
-    now = timeutil.now_iso()
+    """Masque toutes les éditions d'une série sans modifier ses données personnelles."""
     with db.session() as connection:
-        editions = [r[0] for r in connection.execute("SELECT id FROM editions WHERE series_id=?", (series_id,))]
-        for edition_id in editions:
-            connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,-1,?)", (edition_id, now))
-            connection.execute(
-                """INSERT OR REPLACE INTO local_possessions SELECT v.id, 0, ? FROM volumes v
-                   WHERE v.edition_id=? AND (v.id IN (SELECT volume_id FROM possessions)
-                                             OR v.id IN (SELECT volume_id FROM local_possessions WHERE owned=1))""",
-                (now, edition_id))
-    record("retrait", series_id)
-    return {"editions": len(editions)}
+        if not connection.execute("SELECT 1 FROM series WHERE id=?", (series_id,)).fetchone():
+            raise ValueError("Série inconnue.")
+        editions = connection.execute("SELECT COUNT(*) FROM editions WHERE series_id=?", (series_id,)).fetchone()[0]
+        change = connection.execute("INSERT OR IGNORE INTO dismissed VALUES(?,?)",
+                                    (catalog_module.COLLECTION_REMOVED, series_id))
+    if change.rowcount:
+        record("retrait", series_id)
+    return {"editions": editions}
 
 
 def restore_to_collection(series_id):
-    """Annule le retrait : supprime les saisies locales de la série (retour à la source)."""
+    """Lève le masquage et conserve la compatibilité avec les retraits antérieurs."""
     with db.session() as connection:
-        for (edition_id,) in connection.execute("SELECT id FROM editions WHERE series_id=?", (series_id,)).fetchall():
+        if not connection.execute("SELECT 1 FROM series WHERE id=?", (series_id,)).fetchone():
+            raise ValueError("Série inconnue.")
+        connection.execute("DELETE FROM dismissed WHERE kind=? AND ref_id=?",
+                           (catalog_module.COLLECTION_REMOVED, series_id))
+        editions = connection.execute(
+            """SELECT e.id FROM editions e JOIN local_follows f ON f.edition_id=e.id
+               WHERE e.series_id=? AND f.following=-1""", (series_id,)).fetchall()
+        for (edition_id,) in editions:
             connection.execute("DELETE FROM local_follows WHERE edition_id=? AND following=-1", (edition_id,))
             connection.execute("DELETE FROM local_possessions WHERE owned=0 AND volume_id IN (SELECT id FROM volumes WHERE edition_id=?)",
                                (edition_id,))
@@ -334,6 +337,8 @@ def follow_known_series(series_id):
         if not row:
             raise ValueError("Aucune édition connue pour cette série.")
         connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (row["id"], timeutil.now_iso()))
+        connection.execute("DELETE FROM dismissed WHERE kind=? AND ref_id=?",
+                           (catalog_module.COLLECTION_REMOVED, series_id))
         known = connection.execute("SELECT COUNT(*) FROM volumes WHERE edition_id=?", (row["id"],)).fetchone()[0]
     record("ajout", series_id)
     return {"edition_id": row["id"], "known_volumes": known}

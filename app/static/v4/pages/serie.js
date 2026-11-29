@@ -5,7 +5,7 @@ import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href, navigate } from "../core/router.js";
-import { Button, Cover, ErrorState, Field, Gauge, Legend, PageHead, Segmented, Sheet, Tag, VolumeTile, guard, h, select, volumeLabel } from "../core/ui.js";
+import { Button, Cover, ErrorState, Field, Gauge, Legend, PageHead, Segmented, Sheet, Tag, VolumeTile, confirmDialog, guard, h, select, volumeLabel } from "../core/ui.js";
 import { date, eur, ranges } from "../core/format.js";
 import { cameFrom, smartBack } from "./collection-shared.js";
 
@@ -15,12 +15,14 @@ function renderCatalog(root, params, ctx) {
   const host = h("div", { class: "page", "aria-live": "polite" }, h("p", { text: "Chargement de la fiche…" }));
   root.append(host);
   const controller = new AbortController();
-  get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { signal: controller.signal }).then(({ series, editions }) => {
+  get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { signal: controller.signal }).then(({ series, editions, removed }) => {
     if (controller.signal.aborted) return;
     const back = { href: "#/collection", label: "Collection" };
-    const follow = Button({ label: "Suivre cette série", icon: "plus", variant: "primary", onClick: (event) =>
+    const follow = Button({ label: removed ? "Réintégrer à la collection" : "Suivre cette série", icon: "plus", variant: "primary", onClick: (event) =>
       guard(event.currentTarget, async () => {
-        await send(`/api/catalog/series/${encodeURIComponent(series.id)}/follow`, "POST", {});
+        const id = encodeURIComponent(series.id);
+        const path = removed ? `/api/series/${id}/restore` : `/api/catalog/series/${id}/follow`;
+        await send(path, "POST", {}, { noQueue: true });
         await store.load({ force: true });
         if (!controller.signal.aborted) ctx.navigate(href("/serie", series.id), { replace: true });
       }, { success: "Série ajoutée à votre collection." }),
@@ -75,8 +77,23 @@ export function render(root, params, ctx) {
     legend.replaceChildren(Legend({ mode: view.mode }));
   }
   const legend = h("div");
+  const remove = Button({ label: "Retirer cette série", variant: "ghost", onClick: async (event) => {
+    const button = event.currentTarget;
+    const confirmed = await confirmDialog({
+      title: "Retirer cette série de la collection ?",
+      text: `« ${s.title} » et ses éditions disparaîtront de la collection. Vous pourrez réintégrer la série depuis sa fiche. Votre historique est conservé.`,
+      confirmLabel: "Retirer la série",
+      danger: true,
+    });
+    if (!confirmed || !button.isConnected) return;
+    await guard(button, async () => {
+      await send(`/api/series/${encodeURIComponent(params.id)}/remove`, "POST", {}, { noQueue: true });
+      await store.load({ force: true });
+      if (button.isConnected) ctx.navigate(href("/serie", params.id), { replace: true });
+    }, { success: "Série retirée de la collection." });
+  } });
   root.append(h("div", { class: "page" },
-    PageHead({ title: s.title, subtitle: [s.authors.join(", "), s.publishers.join(", ")].filter(Boolean).join(" · "), back: { href: "#/collection", label: "Collection" } }),
+    PageHead({ title: s.title, subtitle: [s.authors.join(", "), s.publishers.join(", ")].filter(Boolean).join(" · "), actions: [remove], back: { href: "#/collection", label: "Collection" } }),
     h("div", { class: "row" }, h("div", { class: "thumb thumb--l" }, Cover({ src: s.cover, title: s.title })),
       h("div", { class: "grow stack-s" }, gauge,
         h("div", { class: "row" }, s.statusLabel ? Tag(s.statusLabel, { icon: "info" }) : null, s.missing ? Tag(`Manque ${s.missing}`, { tone: "missing", icon: "plus" }) : null))),

@@ -28,7 +28,7 @@
 1. Porter les onze E2E v3 en conservant leur couverture de la réception, du panier, du hors-ligne, de l’import, des coffrets, des éditions, du thème et des connecteurs. Vérifier la parité des actions de fiche série et de gestion des données. Mesurer le défilement au retour, les tris, la densité et la recherche avec le profil grand.
 2. Vérifier les parcours achats, précommandes, budget et calendrier avec des actions de bout en bout et la cohérence des montants. Compléter les interactions des panneaux de série (éditions, coffrets, informations personnelles et registre de la série).
 3. Construire l’image avec Python 3.13, valider la configuration Compose et vérifier la santé et les données après redémarrage. Vérifier la syntaxe Ansible et tester le déploiement sur un hôte isolé.
-4. Confirmer la révision consommée par la tâche Semaphore. Le plan de livraison indique main, la branche de travail reste feature/standalone-v3. Vérifier le volume et un instantané SQLite cohérent sur une copie isolée. Valider la restauration avec l’ancienne image et la copie d’avant migration avant diffusion.
+4. Confirmer la révision consommée par la tâche Semaphore. Le plan de livraison et la branche de travail utilisent `main`. Vérifier le volume et un instantané SQLite cohérent sur une copie isolée. Valider la restauration avec l’ancienne image et la copie d’avant migration avant diffusion.
 5. Relire le diff depuis origin/main et les fichiers explicitement sélectionnés. Laisser les bases, captures, journaux, environnements virtuels et sauvegardes hors de Git.
 
 ## Retour arrière à vérifier sur une copie isolée
@@ -41,7 +41,7 @@ Les changements de reprise concernent uniquement ce projet. Inclure .gitignore, 
 
 Verdict de livraison et de déploiement **NO GO** tant que la parité navigateur et la chaîne de déploiement restent incomplètes.
 
-Commandes depuis le dossier MangaTrack, après validation et accord pour le commit et le push :
+Archive des commandes préparées avant la consolidation des branches. Pour les changements actuels, reprendre le diff et sélectionner les fichiers concernés depuis `main`.
 
 ```powershell
 git diff --check
@@ -50,12 +50,18 @@ git add -- .gitignore AGENTS.md docs/HANDOVER-CODEX.md docs/PROGRESS.md app/stat
 git diff --cached --check
 git diff --cached --stat
 git commit -m "Stabilise les parcours MangaTrack v4"
-git push origin feature/standalone-v3
+git push origin main
 ```
 
-La mise en production est prévue depuis main d’après MISSION-REFONTE.md. Vérifier la révision dans Semaphore et intégrer la branche par revue avant toute exécution de la tâche.
+La consolidation a publié `50d04cf` sur `main` et supprimé `feature/standalone-v3`. Vérifier la révision consommée par Semaphore avant toute exécution de la tâche.
 
 ## Suivi des demandes utilisateur après publication de main
 
 Voir les deux demandes et leurs critères dans [BACKLOG.md](BACKLOG.md). Le parcours v4 test_v4_shops_and_previous_missing_volumes vérifie la recherche globale de Naruto Two Blue Vortex, le rendu d’une réponse boutique simulée, l’écriture réelle en liste d’achats et le marquage groupé de deux tomes avec lecture inchangée. Aucun site marchand réel n’a été interrogé par ce test.
 - Recherche universelle demandée ensuite. La recherche globale interroge le catalogue local en parallèle du store de collection. La fiche hors collection réutilise GET /api/series/{id}/sheet et ouvre les actions d’achat sans suivi préalable. Le résultat AniList à la demande s’appuie sur le panneau Découverte existant. Le test test_v4_universal_search_opens_an_unfollowed_profile vérifie les deux types de résultats, le choix du tome et le maintien hors collection.
+
+## Retrait de série et réintégration
+
+- Depuis la fiche, utiliser **Retirer cette série**, puis **Retirer la série** dans la confirmation. La fiche passe à **Hors collection** avec **Réintégrer à la collection**.
+- Les routes existantes `POST /api/series/{id}/remove` et `POST /api/series/{id}/restore` gèrent l’action. La fiche agrégée expose `removed`. Le marqueur de retrait dans `dismissed` permet de masquer la série de `/api/data` en conservant les données métier. Les retraits historiques gardent leur compatibilité. Ce marqueur utilise le mécanisme de sauvegarde personnelle existant.
+- Examiner à la reprise le parcours complet et les cas de synchronisation et de restauration. Conserver les scénarios de recherche universelle, d’achat hors collection et de possessions groupées lors de tout changement de fiche.

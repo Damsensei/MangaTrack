@@ -1,6 +1,6 @@
 # Avancement — mission autonome v3
 
-Branche : `feature/standalone-v3` (dépôt DMS-PROD). **Aucun commit, push ni déploiement** (sur demande uniquement).
+Branche de travail et de livraison `main` (dépôt DMS-PROD). La consolidation de la v4 sur `main` est réalisée. Consulter le handover pour les étapes de validation et l’état de déploiement.
 
 ## Lots
 
@@ -77,3 +77,9 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 
 - Recherche hors collection vers la liste d’achats et le comparateur, et proposition de possession groupée dans la fiche tome. Demandes et prolongements consignés dans BACKLOG.md et HANDOVER-CODEX.md. Un scénario Playwright ciblé valide ces deux parcours sur base isolée.
 - Recherche globale unifiée avec le catalogue et accès à la fiche hors collection. Voir les critères et les prolongements dans BACKLOG.md et HANDOVER-CODEX.md.
+
+## Retrait de série — 29 novembre 2026
+
+- Le retrait confirmé depuis la fiche masque la série dans la collection. Sa fiche reste accessible par la recherche et permet de la réintégrer avec les données conservées.
+- 5 scénarios Chromium v4 réussis, dont `test_v4_remove_and_restore_a_collected_series`. Le test couvre l’annulation, le retrait de la vue, la fiche retrouvée par recherche et les deux possessions visibles après réintégration.
+- Le handover décrit le parcours et le contrat. Les cas de synchronisation et de restauration de sauvegarde restent à suivre dans le backlog.

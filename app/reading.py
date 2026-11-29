@@ -117,7 +117,7 @@ def overview():
         reads = {r["volume_id"]: r["read_at"] for r in connection.execute("SELECT volume_id, read_at FROM reads")}
         queue = [r["edition_id"] for r in connection.execute("SELECT edition_id FROM reading_queue ORDER BY position")]
     today = date.fromisoformat(timeutil.today())
-    owned = [v for vid, v in cat.volumes.items() if vid in cat.possessions and v["edition_id"] in cat.editions]
+    owned = [v for vid, v in cat.volumes.items() if vid in cat.possessions and v["edition_id"] in cat.collection_editions]
     owned_ids = {v["id"] for v in owned}
     by_edition = defaultdict(list)
     for v in owned:

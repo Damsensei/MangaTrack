@@ -1,7 +1,7 @@
 # Flux de développement
 
 1. Reprise : skill `reprise` (`.claude/skills/reprise/SKILL.md`) — lire `CLAUDE.md`, `docs/MISSION-AUTONOME.md`, `docs/PROGRESS.md`.
-2. Branche `feature/standalone-v3` ; jamais de commit/push/déploiement sans demande.
+2. Branche `main`. Obtenir l’accord de l’utilisateur pour un commit ou un push. Le déploiement Semaphore fait l’objet d’une décision distincte.
 3. Environnement : `python -m venv .venv` puis `pip install -r requirements-dev.txt` et
    `python -m playwright install chromium` (Chromium headless dans le profil utilisateur, sans droits admin).
 4. Modifier le schéma : skill `migration` (nouvelle `_vN`, jamais renuméroter, test sur base historique).

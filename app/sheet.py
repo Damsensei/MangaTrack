@@ -74,6 +74,7 @@ def build(series_id):
             "enriched_at": info["anilist_at"] if info else None,
         },
         "in_collection": bool(collected),
+        "removed": cat.is_removed_from_collection(series_id),
         "progress": {"owned": owned, "released": released, "read": read,
                      "missing": sum(e["missing"] for e in collected), "upcoming": sum(e["upcoming"] for e in collected),
                      "completion": round(100 * owned / released) if released else 0,

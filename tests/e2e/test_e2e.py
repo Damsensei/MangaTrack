@@ -317,6 +317,45 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
 
+    def test_v4_remove_and_restore_a_collected_series(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            headers = {"X-Requested-With": "fetch"}
+            title = "Série à retirer"
+            created = context.request.post("/api/local/series/create", headers=headers, data={
+                "title": title, "publisher": "Éditions Fictives", "released": 3, "owned": "1-2",
+            })
+            self.assertTrue(created.ok)
+            sid = created.json()["series_id"]
+            page.goto(f"/#/serie/{sid}")
+            page.reload()
+            page.set_default_timeout(7000)
+            remove = page.get_by_role("button", name="Retirer cette série", exact=True)
+            remove.click()
+            dialog = page.get_by_role("dialog", name="Retirer cette série de la collection ?")
+            dialog.get_by_role("button", name="Annuler").click()
+            self.assertTrue(context.request.get(f"/api/series/{sid}/sheet").json()["in_collection"])
+            remove.click()
+            dialog.get_by_role("button", name="Retirer la série", exact=True).click()
+            page.get_by_role("button", name="Réintégrer à la collection").wait_for()
+            self.assertFalse(context.request.get(f"/api/series/{sid}/sheet").json()["in_collection"])
+            page.goto("/#/collection")
+            page.get_by_role("searchbox", name="Rechercher dans la collection").fill(title)
+            page.wait_for_url("**/#/collection?q=*")
+            self.assertEqual(page.locator(f'.lib-results a[href="#/serie/{sid}"]').count(), 0)
+            page.locator("#global-search").fill(title)
+            page.get_by_role("option", name=title).click()
+            page.get_by_role("button", name="Réintégrer à la collection").click()
+            remove.wait_for()
+            restored = context.request.get(f"/api/series/{sid}/sheet").json()
+            self.assertTrue(restored["in_collection"])
+            self.assertEqual(restored["progress"]["owned"], 2)
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+
     def test_desktop_tour(self):
         self.tour(1280, 900, "desktop")
 

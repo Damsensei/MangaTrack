@@ -11,6 +11,7 @@ from . import connectors, db, ledger, overrides, timeutil
 UNKNOWN_PUBLISHER = "Éditeur inconnu"
 # Date sentinelle interne d'un tome paru dont la date réelle est inconnue (jamais affichée).
 PAST = "0001-01-01"
+COLLECTION_REMOVED = "collection_removed"
 
 STATUS_LABELS = {
     "terminee": "Terminée",
@@ -123,8 +124,16 @@ class Catalog:
             self.author_series[r["author_id"]].add(r["series_id"])
             self.task_jobs[(r["author_id"], r["series_id"])] = job
         owned_editions = {v["edition_id"] for vid, v in self.volumes.items() if vid in self.possessions}
-        self.collection_editions = set(self.follows) | owned_editions
-        self.collection_series = {self.editions[e]["series_id"] for e in self.collection_editions if e in self.editions}
+        self.removed_series = {ref for kind, ref in self.dismissed if kind == COLLECTION_REMOVED}
+        self.collection_editions = {
+            eid for eid in set(self.follows) | owned_editions
+            if eid in self.editions and self.editions[eid]["series_id"] not in self.removed_series
+        }
+        self.collection_series = {self.editions[e]["series_id"] for e in self.collection_editions}
+        self.collection_boxes = {
+            box_id for box_id in self.box_possessions
+            if self.editions.get(self.boxes.get(box_id, {}).get("edition_id"), {}).get("series_id") not in self.removed_series
+        }
         self.owned_by_series = Counter()
         for volume_id in self.possessions:
             volume = self.volumes.get(volume_id)
@@ -141,6 +150,12 @@ class Catalog:
         # Mots-clés « édition spéciale » normalisés une fois (et non à chaque tome).
         self._special = [k for k in (normalize(k) for k in self.settings["special_keywords"]) if k]
         self._unit = {}
+
+    def is_removed_from_collection(self, series_id):
+        editions = self.editions_by_series.get(series_id, [])
+        return series_id in self.removed_series or (
+            bool(editions) and all(e["id"] in self.removed_editions for e in editions)
+        )
 
     # ---- prix ----------------------------------------------------------
     def unit_price(self, edition):
@@ -401,7 +416,7 @@ class Catalog:
         found = {}
 
         def add(key, category, card, reason, weight):
-            if card is None or ("suggestion", key) in self.dismissed:
+            if card is None or key in self.removed_series or ("suggestion", key) in self.dismissed:
                 return
             entry = found.setdefault(key, {"id": key, "category": category, **card, "reasons": [], "score": 0})
             if reason not in entry["reasons"]:
@@ -512,7 +527,7 @@ def statistics(catalog, editions, volumes):
             "volumes": len(owned),
             "editions": len(followed),
             "series": len({e["series_id"] for e in editions.values() if e["owned"]}),
-            "boxes": len(catalog.box_possessions),
+            "boxes": len(catalog.collection_boxes),
             "publishers": len(by_pub),
             "authors": len(by_author),
             "value_new": round(value_new, 2),

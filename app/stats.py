@@ -201,7 +201,7 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         },
         "collection": {
             "owned": owned_count, "editions": len(followed), "complete_editions": len(complete),
-            "boxes": len([b for b in cat.box_possessions if not scoped or b in kept_boxes]),
+            "boxes": len([b for b in cat.collection_boxes if not scoped or b in kept_boxes]),
             "missing": missing, "missing_cost": round(missing_cost, 2), "upcoming": upcoming, "upcoming_cost": round(upcoming_cost, 2),
             "value_new": round(value_new, 2), "value_used": round(value_used, 2),
             "average_price": round(value_new / owned_count, 2) if owned_count else 0,

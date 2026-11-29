@@ -39,6 +39,58 @@ class LocalLibraryTests(Base):
         self.client.post("/api/series/s-naruto/restore", headers=H)
         self.assertEqual(self.series_states()["Naruto"]["owned"], 3)
 
+
+    def test_remove_and_restore_locally_owned_series_keeps_history(self):
+        created = self.client.post("/api/local/series/create", headers=H, json={
+            "title": "Manga local à retirer", "publisher": "Éditeur", "released": 3, "owned": "1",
+        }).json()
+        path = f"/api/series/{created['series_id']}"
+        before = self.client.get(f"{path}/sheet").json()
+        volumes = before["editions"][0]["volumes"]
+        volume_id = volumes[0]["id"]
+        purchase = self.client.post(f"/api/volumes/{volumes[1]['id']}/buy", headers=H, json={"price": 8})
+        self.assertEqual(purchase.status_code, 200, purchase.text)
+        self.client.post(f"/api/volumes/{volume_id}/read", headers=H, json={"read": True})
+        self.client.post("/api/reading/queue/" + created["edition_id"], headers=H, json={})
+        box = self.client.post("/api/boxes", headers=H, json={
+            "edition_id": created["edition_id"], "title": "Coffret de test", "numbers": "1-2",
+        }).json()
+        self.assertEqual(self.client.put(f"/api/boxes/{box['id']}/owned", headers=H, json={"owned": True}).status_code, 200)
+        boxes_before = self.client.get("/api/stats").json()["collection"]["boxes"]
+        active_before = self.client.get("/api/reading").json()
+        owned_before = self.client.get("/api/stats").json()["collection"]["owned"]
+        for _ in range(2):
+            response = self.client.post(f"{path}/remove", headers=H)
+            self.assertEqual((response.status_code, response.json()), (200, {"editions": 1}))
+        self.assertNotIn("Manga local à retirer", self.series_states())
+        archive = self.client.get(f"{path}/sheet").json()
+        self.assertTrue(archive["removed"])
+        self.assertFalse(archive["in_collection"])
+        self.assertEqual(archive["editions"][0]["volumes"][0]["state"], "possede")
+        self.assertTrue(archive["editions"][0]["volumes"][0]["read"])
+        self.assertEqual(archive["spending"]["paid"], 8)
+        self.assertTrue(archive["editions"][0]["boxes"][0]["owned"])
+        self.assertEqual(self.client.get("/api/stats").json()["collection"]["boxes"], boxes_before - 1)
+        self.assertEqual(self.client.get("/api/stats").json()["finance"]["paid"], 8)
+        self.assertEqual(self.client.get("/api/stats").json()["collection"]["owned"], owned_before - 2)
+        reading = self.client.get("/api/reading").json()
+        self.assertEqual(reading["stats"]["owned_volumes"], active_before["stats"]["owned_volumes"] - 2)
+        self.assertEqual(reading["stats"]["read_volumes"], active_before["stats"]["read_volumes"])
+        for _ in range(2):
+            self.assertEqual(self.client.post(f"{path}/restore", headers=H).status_code, 200)
+        restored = self.client.get(f"{path}/sheet").json()
+        self.assertTrue(restored["in_collection"])
+        self.assertFalse(restored["removed"])
+        self.assertEqual(restored["progress"]["owned"], 2)
+        self.assertEqual(self.client.get("/api/stats").json()["collection"]["boxes"], boxes_before)
+        self.assertEqual(restored["progress"]["read"], 1)
+        self.assertEqual(restored["spending"]["paid"], 8)
+
+    def test_restore_keeps_unrelated_explicit_non_possession(self):
+        self.client.put("/api/volumes/v-n2/owned", headers=H, json={"owned": False})
+        self.assertEqual(self.client.post("/api/series/s-naruto/restore", headers=H).status_code, 200)
+        self.assertEqual(self.series_states()["Naruto"]["owned"], 2)
+
     def test_adopt_then_disable_mangacollec_keeps_everything(self):
         before = self.client.get("/api/data").json()["stats"]["totals"]["volumes"]
         r = self.client.post("/api/sources/mangacollec/adopt", headers=H).json()

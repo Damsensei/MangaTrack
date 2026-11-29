@@ -457,12 +457,12 @@ def delete_local_series(series_id: str):
 
 @router.post("/api/series/{series_id}/remove", dependencies=Auth)
 def remove_series(series_id: str):
-    return library.remove_from_collection(series_id)
+    return _guard(library.remove_from_collection, series_id)
 
 
 @router.post("/api/series/{series_id}/restore", dependencies=Auth)
 def restore_series(series_id: str):
-    library.restore_to_collection(series_id)
+    _guard(library.restore_to_collection, series_id)
     return {"status": "ok"}
 
 
