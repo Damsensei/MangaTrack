@@ -36,14 +36,15 @@ export function render(body, params) {
       return;
     }
     if (mine !== token) return;
-    host.replaceChildren(
+    // replaceChildren convertirait un null en texte « null » : on filtre les blocs absents.
+    host.replaceChildren(...[
       monthNav(),
       hero(ov),
       cards(ov),
       ov.month === thisMonth() ? null : Notice({ text: "Mois passé ou à venir : l'« engagé » ne compte que les précommandes imputées à ce mois ; les commandes en cours comptent dans le mois courant." }),
       h("div", { class: "card-grid" }, annualCard(ov), seriesCard(ov, budgets), historyCard(ov)),
       ledgerCard(ledger),
-      settingsCard(budgets));
+      settingsCard(budgets)].filter(Boolean));
   }
 
   function go(m) { month = m; setQuery({ mois: m === thisMonth() ? null : m }); draw(); }
@@ -87,10 +88,10 @@ export function render(body, params) {
     const unknown = ov.unknown_prices || {};
     return h("div", { class: "budget-stats" },
       stat("Budget", ov.budget ? eur(ov.budget) : "—", budgetSub || null, "budget-budget"),
-      stat("Payé (registre)", eur(ov.paid), [ov.refunds ? `dont remboursements −${eur(ov.refunds)}` : null, ov.shipping ? `dont port ${eur(ov.shipping)}` : null, unknown.paid_without_price ? `${unknown.paid_without_price} achat(s) sans prix` : null].filter(Boolean).join(" · ") || "achats, port et remboursements", "budget-paye"),
+      stat("Payé (registre)", eur(ov.paid), [ov.refunds ? `dont remboursements −${eur(ov.refunds)}` : null, ov.shipping ? `dont port ${eur(ov.shipping)}` : null, unknown.paid_without_price ? `${plural(unknown.paid_without_price, "achat")} sans prix` : null].filter(Boolean).join(" · ") || "achats, port et remboursements", "budget-paye"),
       stat("Engagé", eur(ov.committed), `${plural(ov.orders?.count || 0, "commande")} en cours${ov.month === thisMonth() ? "" : " (mois courant)"} · non payé`, "budget-engage"),
       stat("Précommandes du mois", num(ov.preorders?.this_month || 0), `${plural(ov.preorders?.count || 0, "précommande")} au total · ${eur(ov.preorders?.amount || 0)}`, "budget-precommandes"),
-      stat("Sorties prévues", eur(ov.estimated), unknown.undated_releases ? `${unknown.undated_releases} sortie(s) sans date non comptée(s)` : "prix publics ou estimés", "budget-sorties"),
+      stat("Sorties prévues", eur(ov.estimated), unknown.undated_releases ? plural(unknown.undated_releases, "sortie sans date non comptée", "sorties sans date non comptées") : "prix publics ou estimés", "budget-sorties"),
       stat("Reste", eur(ov.remaining), "budget − payé − engagé − sorties", "budget-reste", ov.remaining < 0 ? "over" : null));
   }
 
@@ -102,7 +103,7 @@ export function render(body, params) {
         h("dt", { text: "Payé depuis janvier" }), h("dd", { class: "num", dataset: { testid: "budget-annuel-paye" }, text: eur(a.paid) }),
         a.remaining != null ? [h("dt", { text: "Reste" }), h("dd", { class: ["num", a.remaining < 0 && "is-negative"], text: eur(a.remaining) })] : null),
       a.budget ? Meter({ value: Math.min(a.paid, a.budget), max: a.budget, tone: a.paid > a.budget ? "danger" : "brand", label: "Budget annuel utilisé" }) : null,
-      h("p", { class: "muted xs", text: `Coût pour compléter vos séries : ${eur(ov.completion_cost)} (${plural(ov.missing_count || 0, "tome manquant")}, prix publics ou estimés).` }));
+      h("p", { class: "muted xs", text: `Coût pour compléter vos séries : ${eur(ov.completion_cost)} (${plural(ov.missing_count || 0, "tome manquant", "tomes manquants")}, prix publics ou estimés).` }));
   }
 
   function seriesCard(ov, budgets) {

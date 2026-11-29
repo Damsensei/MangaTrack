@@ -9,7 +9,7 @@ import * as offline from "../core/offline.js";
 import { download, get, request, send } from "../core/api.js";
 import { href } from "../core/router.js";
 import {
-  Button, Check, EmptyState, ErrorState, Field, Modal, Notice, PageHead, Segmented, Skeleton, Switch, Tag,
+  Button, Check, EmptyState, ErrorState, Field, Menu, Modal, Notice, PageHead, Segmented, Skeleton, Switch, Tag,
   confirmDialog, guard, h, icon, input, select, textarea, toast,
 } from "../core/ui.js";
 import { date, dateTime, num, plural } from "../core/format.js";
@@ -111,10 +111,10 @@ async function renderData(redraw) {
     const r = await run({ preview: true });
     let unown = false;
     const lines = [
-      h("li", {}, h("strong", { text: num(r.added) }), ` tome(s) deviendront possédés · ${num(r.already)} déjà possédé(s)`),
-      r.to_create?.length ? h("li", {}, h("strong", { text: num(r.to_create.length) }), ` série(s) créée(s) : ${r.to_create.slice(0, 6).map((x) => x.title).join(", ")}${r.to_create.length > 6 ? "…" : ""}`) : null,
-      r.unmatched_count ? h("li", {}, `${num(r.unmatched_count)} ligne(s) non reconnue(s) : ${r.unmatched.slice(0, 8).join(" · ")}`) : null,
-      r.conflicts_count ? h("li", {}, `${num(r.conflicts_count)} conflit(s) : ${r.conflicts.slice(0, 8).join(" · ")}`) : null,
+      h("li", {}, `${plural(r.added, "tome deviendra possédé", "tomes deviendront possédés")} · ${plural(r.already, "déjà possédé", "déjà possédés")}`),
+      r.to_create?.length ? h("li", {}, `${plural(r.to_create.length, "série créée", "séries créées")} : ${r.to_create.slice(0, 6).map((x) => x.title).join(", ")}${r.to_create.length > 6 ? "…" : ""}`) : null,
+      r.unmatched_count ? h("li", {}, `${plural(r.unmatched_count, "ligne non reconnue", "lignes non reconnues")} : ${r.unmatched.slice(0, 8).join(" · ")}`) : null,
+      r.conflicts_count ? h("li", {}, `${plural(r.conflicts_count, "conflit")} : ${r.conflicts.slice(0, 8).join(" · ")}`) : null,
     ];
     const modal = Modal({
       title: `Aperçu de l'import — ${label}`,
@@ -305,7 +305,8 @@ async function renderPrices(redraw) {
       const ok = await saveSettings({ price_by_publisher: values }, button, "Prix par éditeur enregistrés.");
       if (ok) store.load({ force: true }).catch(() => {});
     }, pubList,
-    h("div", { class: "form-actions" }, Button({ label: "Ajouter un éditeur", icon: "plus", onClick: () => pubList.append(pubRow()) }), submit())));
+    h("div", { class: "form-actions" }, Button({ label: "Ajouter un éditeur", icon: "plus", onClick: () => pubList.append(pubRow()) }),
+      Button({ label: "Proposer depuis mes prix payés", icon: "euro", variant: "ghost", onClick: (e) => learnPrices(e.currentTarget, redraw) }), submit())));
 
   const shops = (st.shops || []).map((s) => ({ ...s }));
   const shopList = h("ul", { class: "list" });
@@ -444,13 +445,55 @@ async function renderConnectors(redraw) {
       h("div", { class: "btn-row" },
         Button({ label: "Adopter en local", icon: "download", variant: "primary", title: "Copie suivis et possessions dans votre collection : vous pourrez ensuite désactiver MangaCollec sans rien perdre.",
           onClick: (e) => guard(e.currentTarget, async () => { const r = await send("/api/sources/mangacollec/adopt", "POST", {}); toast(`Adopté : ${r.summary}.`, { tone: "success" }); await store.load({ force: true }); redraw(); }) }),
-        mc.enabled ? Button({ label: "Synchroniser", icon: "sync", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/sync", "POST", { mode: "complet" }); toast("Synchronisation lancée."); }) }) : null,
+        mc.enabled ? Button({ label: "Synchroniser…", icon: "sync", attrs: { "aria-haspopup": "menu" }, onClick: (e) => syncMenu(e.currentTarget) }) : null,
         Button({ label: mc.enabled ? "Désactiver la source" : "Réactiver la source", variant: mc.enabled ? "danger" : "secondary", onClick: async (e) => {
           if (mc.enabled && !await confirmDialog({ title: "Désactiver MangaCollec ?", text: "Sans « Adopter en local » au préalable, ses tomes disparaissent de la collection (réversible en réactivant).", confirmLabel: "Désactiver", danger: true })) return;
           await guard(e.currentTarget, async () => { await send("/api/sources/mangacollec", "PUT", { enabled: !mc.enabled }); await store.load({ force: true }); redraw(); });
         } }))));
   }
   return parts;
+}
+
+/** Choix du mode de synchronisation ; la fin est signalée par main.js (événement mt4:sync). */
+export function syncMenu(anchor) {
+  const run = (mode, label) => guard(anchor, async () => {
+    await send("/api/sync", "POST", { mode });
+    window.dispatchEvent(new CustomEvent("mt4:sync"));
+    toast(`Synchronisation ${label} lancée : un message s'affichera à la fin.`);
+  });
+  Menu(anchor, [
+    { label: "Rapide", hint: "Possessions et nouveautés seulement", icon: "sync", onClick: () => run("rapide", "rapide") },
+    { label: "Complète", hint: "Possessions, éditions et tomes", icon: "refresh", onClick: () => run("complet", "complète") },
+    { label: "Tout relire", hint: "Ignore le cache : plus long", icon: "download", onClick: () => run("force", "intégrale") },
+  ]);
+}
+
+/** Prix moyens proposés depuis les prix payés et relevés (GET /api/prices/learn) ; rien n'est écrit sans validation. */
+async function learnPrices(button, redraw) {
+  const r = await guard(button, () => get("/api/prices/learn"));
+  if (!r) return;
+  const rows = [...r.publishers.map((x) => ({ ...x, kind: "publisher" })), ...r.types.map((x) => ({ ...x, kind: "type" }))];
+  if (!rows.length) {
+    toast(`Pas assez de prix connus : il faut au moins ${r.min_samples} prix payés ou relevés par éditeur ou par type (${plural(r.samples, "prix connu", "prix connus")}).`);
+    return;
+  }
+  const checks = rows.map((x) => ({ x, box: h("input", { type: "checkbox", checked: x.current == null || Math.abs(x.current - x.median) >= 0.01 }) }));
+  Modal({
+    title: "Prix proposés depuis vos achats",
+    content: h("div", { class: "stack" },
+      h("p", { class: "muted small", text: `Médiane de ${plural(r.samples, "prix payé ou relevé", "prix payés ou relevés")} (neuf, hors éditions spéciales). Cochez les prix à appliquer.` }),
+      h("ul", { class: "list" }, checks.map(({ x, box }) => h("li", { class: "list-row" },
+        h("label", { class: "check" }, box, h("span", { text: `${x.kind === "type" ? "Type" : "Éditeur"} ${x.name} : ${x.median.toFixed(2).replace(".", ",")} €` })),
+        h("small", { class: "muted", text: `${plural(x.samples, "prix")}${x.current != null ? ` · actuel ${Number(x.current).toFixed(2).replace(".", ",")} €` : ""}` }))))),
+    actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: "Appliquer", variant: "primary", onClick: async (e, modal) => {
+      const st = store.settings();
+      const byPub = { ...(st.price_by_publisher || {}) };
+      const byType = { ...(st.price_by_type || {}) };
+      for (const { x, box } of checks) if (box.checked) (x.kind === "type" ? byType : byPub)[x.name] = x.median;
+      const ok = await saveSettings({ price_by_publisher: byPub, price_by_type: byType }, e.currentTarget, "Prix appliqués : valeurs recalculées.");
+      if (ok) { modal.close(true); store.load({ force: true }).catch(() => {}); redraw(); }
+    } }],
+  });
 }
 
 // ------------------------------------------------------------------ Apparence
@@ -545,7 +588,7 @@ async function renderAdvanced(redraw) {
     h("div", { class: "grow tool-url" }, input({ name: "url", value: t.url, maxlength: "500", "aria-label": "Adresse ({query} = titre)" })),
     h("input", { type: "hidden", name: "id", value: t.id }));
   tools.forEach((t) => toolList.append(toolRow(t)));
-  const report = card("Report vers d'autres outils (⇄)", `Après une modification, MangaTrack propose de la reporter dans ces outils. {query} = titre de la série, {mangacollec} = page MangaCollec. ${plural(outbox.length, "élément", "éléments")} en attente de report.`,
+  const report = card("Report vers d'autres outils (⇄)", "Après une modification, MangaTrack propose de la reporter dans ces outils. {query} = titre de la série, {mangacollec} = page MangaCollec.",
     form(async (_data, button, el) => {
       const list = [...el.querySelectorAll(".tool-row")].map((row) => ({
         id: row.querySelector("[name=id]").value, name: row.querySelector("[name=name]").value.trim(),
@@ -555,6 +598,8 @@ async function renderAdvanced(redraw) {
     }, toolList, h("div", { class: "form-actions" },
       Button({ label: "Ajouter un outil", icon: "plus", onClick: () => toolList.append(toolRow({ id: `outil${toolList.children.length + 1}`, name: "Nouvel outil", url: "https://", active: true })) }),
       submit())));
+
+  const pending = outboxCard(outbox, redraw);
 
   const acc = status.account || {};
   const integrations = card("Clés d'intégration", "Clé Brave Search : repli quand une boutique bloque la recherche automatique.",
@@ -574,6 +619,35 @@ async function renderAdvanced(redraw) {
       Button({ label: "Réafficher les idées écartées", icon: "star", onClick: (e) => guard(e.currentTarget, async () => { const r = await send("/api/suggestions/restore", "POST", {}); toast(`${plural(r.restored ?? 0, "idée réaffichée", "idées réaffichées")}.`, { tone: "success" }); store.revalidate({ delay: 0 }); }) }),
       Button({ label: "Recharger les données", icon: "sync", onClick: (e) => guard(e.currentTarget, () => store.load({ force: true }), { success: "Données rechargées." }) })));
 
-  return [toggle, system, journal, details, report, integrations, maintenance];
+  return [toggle, system, journal, details, pending, report, integrations, maintenance];
+}
+
+/** Changements à reporter (GET /api/outbox) : liens vers chaque outil, « Fait » par outil ou pour tout l'élément. */
+function outboxCard(items, redraw) {
+  const done = (id, tool, button) => guard(button, async () => {
+    await send(`/api/outbox/${encodeURIComponent(id)}/done`, "POST", { tool: tool || null });
+    window.dispatchEvent(new CustomEvent("mt4:outbox"));
+    redraw();
+  });
+  const allDone = items.length ? Button({ label: "Tout marquer fait", icon: "check", size: "small", onClick: async (e) => {
+    if (!await confirmDialog({ title: "Tout marquer fait ?", text: `${plural(items.length, "changement")} disparaîtront de la liste, pour tous les outils.`, confirmLabel: "Tout marquer fait" })) return;
+    await guard(e.currentTarget, async () => {
+      for (const it of items) await send(`/api/outbox/${encodeURIComponent(it.id)}/done`, "POST", { tool: null });
+      window.dispatchEvent(new CustomEvent("mt4:outbox"));
+      redraw();
+    }, { success: "Liste de report vidée." });
+  } }) : null;
+  return h("section", { class: "card stack", id: "report" },
+    h("div", { class: "row-between" }, h("div", { class: "stack-s" }, h("h3", { text: `À reporter (${num(items.length)})` }),
+      h("p", { class: "muted small", text: "Changements faits ici à recopier dans vos autres outils (activés ci-dessous)." })), allDone),
+    items.length ? h("ul", { class: "list" }, items.map((it) => h("li", { class: "list-row outbox-row" },
+      h("div", { class: "list-row-main" },
+        h("span", {}, h("strong", { text: it.label }), ` · ${it.action_label}`),
+        h("small", { text: [it.detail, dateTime(it.created_at), it.done.length ? `déjà fait : ${it.done.join(", ")}` : null].filter(Boolean).join(" · ") }),
+        h("div", { class: "btn-row" }, it.links.map((l) => h("span", { class: "row" },
+          h("a", { class: "btn btn--ghost btn--small", href: l.url, target: "_blank", rel: "noopener noreferrer" }, icon("external"), ` ${l.name}`),
+          Button({ label: `Fait sur ${l.name}`, icon: "check", size: "small", variant: "ghost", onClick: (e) => done(it.id, l.tool, e.currentTarget) }))))),
+      Button({ label: "Fait", icon: "check", size: "small", title: "Marquer fait pour tous les outils", onClick: (e) => done(it.id, null, e.currentTarget) }))))
+      : EmptyState({ icon: "sync", title: "Rien à reporter", text: "Les ajouts, possessions et retraits apparaîtront ici tant qu'un outil de report est activé." }));
 }
 

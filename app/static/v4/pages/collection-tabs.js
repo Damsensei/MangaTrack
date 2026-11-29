@@ -4,11 +4,13 @@ import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { href, navigate } from "../core/router.js";
 import {
-  Button, Cover, EmptyState, ErrorState, Meter, Modal, SectionHead, Skeleton, Tag,
-  guard, h, icon, input, toast,
+  Button, Cover, EmptyState, ErrorState, Field, Meter, Modal, SectionHead, Skeleton, Tag,
+  guard, h, icon, input, select, toast,
 } from "../core/ui.js";
 import { date, eur, num, plural, relative } from "../core/format.js";
 import { runPool } from "./collection-shared.js";
+import { activeConnectors } from "./serie-actions.js";
+import { getView, setView } from "../core/state.js";
 
 /** Affiche un squelette, charge, puis dessine ; « Réessayer » en cas d'erreur. */
 async function loading(host, load, draw) {
@@ -25,6 +27,68 @@ const tomeHref = (vid) => {
   const v = store.volume(vid);
   const sid = store.seriesOfVolume(v)?.id;
   return sid ? href("/serie", sid, "tome", vid) : null;
+};
+
+/** « 1-3, 5 » → [1, 2, 3, 5] (bornes incluses, au plus 500 numéros) ; null si illisible. */
+function parseNumbers(text) {
+  const out = new Set();
+  for (const part of String(text || "").split(/[,;\s]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) return null;
+    const [a, b] = [Number(m[1]), Number(m[2] ?? m[1])];
+    for (let n = Math.min(a, b); n <= Math.max(a, b) && out.size < 500; n += 1) out.add(n);
+  }
+  return [...out];
+}
+
+/**
+ * Choix de tomes possédés (série → édition → numéros) dans une modale.
+ * onSubmit(volumes, champs) écrit et renvoie le message de succès ; une erreur laisse la modale ouverte.
+ */
+function pickOwnedVolumes({ title, intro, numbersLabel, numbersHelp, single = false, fields = [], confirmLabel, onSubmit }) {
+  const owned = store.seriesList().filter((s) => s.owned > 0).sort((a, b) => a.title.localeCompare(b.title, "fr"));
+  if (!owned.length) { toast("Aucun tome possédé : ajoutez d'abord des tomes à votre collection.", { tone: "error" }); return; }
+  const seriesSel = select({ name: "serie" }, owned.map((s) => [s.id, s.title]));
+  const editionSel = select({ name: "edition" }, []);
+  const numbers = input({ name: "tomes", inputmode: single ? "numeric" : "text", autocomplete: "off", placeholder: single ? "3" : "1-3, 5" });
+  const error = h("p", { class: "field-error", role: "alert", hidden: true });
+  const editionField = Field({ label: "Édition", control: editionSel });
+  const fillEditions = () => {
+    const eds = (store.series(seriesSel.value)?.editions || []).filter((e) => (e.owned || 0) > 0);
+    editionSel.replaceChildren(...eds.map((e) => h("option", { value: e.id, text: `${e.edition || "Édition"} (${num(e.owned)} possédés)` })));
+    editionField.hidden = eds.length < 2;
+  };
+  seriesSel.addEventListener("change", fillEditions);
+  Modal({
+    title,
+    content: h("div", { class: "stack" }, intro ? h("p", { class: "muted small", text: intro }) : null,
+      h("div", { class: "form-grid" }, Field({ label: "Série", control: seriesSel }), editionField,
+        Field({ label: numbersLabel, control: numbers, help: numbersHelp }), ...fields.map((f) => f.field)), error),
+    actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: confirmLabel, variant: "primary", onClick: (e, modal) => {
+      const wanted = parseNumbers(numbers.value);
+      const vols = store.volumesOf(editionSel.value).filter((v) => store.volumeState(v).owned);
+      const picked = wanted ? vols.filter((v) => wanted.includes(Number(v.number))) : [];
+      const fail = (text) => { error.replaceChildren(icon("alert", "ico-s"), text); error.hidden = false; };
+      if (!wanted?.length) return fail("Numéros illisibles : saisissez par exemple « 3 » ou « 1-3, 5 ».");
+      if (single && wanted.length !== 1) return fail("Un seul numéro de tome.");
+      if (!picked.length) return fail("Aucun de ces tomes n'est possédé dans cette édition.");
+      const values = Object.fromEntries(fields.map((f) => [f.name, String(f.control.value || "").trim()]));
+      const missing = fields.find((f) => f.required && !values[f.name]);
+      if (missing) return fail(`Champ requis : ${missing.label}.`);
+      error.hidden = true;
+      return guard(e.currentTarget, async () => {
+        const message = await onSubmit(picked, values);
+        modal.close(true);
+        toast(message, { tone: "success" });
+      });
+    } }],
+  });
+  fillEditions();
+  numbers.focus();
+}
+const textField = (name, label, attrs = {}, required = false) => {
+  const control = input({ name, ...attrs });
+  return { name, label, control, required, field: Field({ label, control }) };
 };
 
 // ------------------------------------------------------------------ Lecture
@@ -97,11 +161,22 @@ const stat = (value, label) => h("div", { class: "stat card" }, h("span", { clas
 // ------------------------------------------------------------------ Prêts
 export function renderLoans(host) {
   const reload = () => loading(host, () => get("/api/loans"), draw);
+  const lend = () => pickOwnedVolumes({
+    title: "Prêter des tomes", numbersLabel: "Tomes prêtés", numbersHelp: "Un numéro, une plage ou une liste : 3 · 1-5 · 1-3, 7.",
+    fields: [textField("borrower", "Prêtés à", { maxlength: "100", autocomplete: "off" }, true)], confirmLabel: "Prêter",
+    onSubmit: async (vols, { borrower }) => {
+      const r = await send("/api/loans", "POST", { borrower, volume_ids: vols.map((v) => v.id) });
+      for (const v of vols) if (!v.loaned_to) store.patchVolume(v.id, { loaned_to: borrower });
+      store.revalidate({ delay: 0 });
+      reload();
+      return `${plural(r.added, "tome prêté", "tomes prêtés")} à ${borrower}${r.already_lent ? ` (${plural(r.already_lent, "tome déjà prêté", "tomes déjà prêtés")})` : ""}.`;
+    },
+  });
   function draw(rows) {
     const active = rows.filter((r) => !r.returned_at);
     const done = rows.filter((r) => r.returned_at);
     if (!rows.length) {
-      host.replaceChildren(EmptyState({ icon: "arrow-out", title: "Aucun prêt en cours", text: "Pour prêter un tome, ouvrez-le depuis la fiche de sa série : « Prêter » se trouve dans son panneau.", action: { label: "Voir ma collection", href: "#/collection" } }));
+      host.replaceChildren(EmptyState({ icon: "arrow-out", title: "Aucun prêt en cours", text: "Notez ici les tomes que vous prêtez : à qui et depuis quand, puis « Rendu » à leur retour.", action: { label: "Prêter des tomes", icon: "arrow-out", onClick: lend } }));
       return;
     }
     const byBorrower = new Map();
@@ -118,7 +193,9 @@ export function renderLoans(host) {
           }, { success: `${r.label} : rendu.` }) }));
     };
     host.replaceChildren(h("div", { class: "stack" },
-      active.length ? h("p", { class: "muted", text: `${plural(active.length, "tome prêté", "tomes prêtés")} à ${plural(byBorrower.size, "personne")}.` }) : null,
+      h("div", { class: "row-between lib-wrap" },
+        h("p", { class: "muted", text: active.length ? `${plural(active.length, "tome prêté", "tomes prêtés")} à ${plural(byBorrower.size, "personne")}.` : "Aucun prêt en cours." }),
+        Button({ label: "Prêter des tomes", icon: "arrow-out", onClick: lend })),
       ...[...byBorrower].map(([who, list]) => h("section", { class: "card stack-s" }, h("h2", { class: "lib-h3" }, icon("user"), ` ${who} (${list.length})`), h("ul", { class: "list" }, list.map(row)))),
       done.length ? h("details", { class: "disclosure" }, h("summary", { text: `Historique (${num(done.length)})` }), h("ul", { class: "list" }, done.map(row))) : null));
   }
@@ -127,12 +204,16 @@ export function renderLoans(host) {
 
 // ------------------------------------------------------------------ Doublons / à vendre
 const COPY_STATUS = { possede: ["En double", "owned", "copy"], a_vendre: ["À vendre", "loan", "euro"], vendu: ["Vendu", "unreleased", "check"] };
+const COPIES_VIEW = "collection-doublons";
 export function renderDuplicates(host) {
   async function load() {
     // Les exemplaires supplémentaires avec un prix payé ou une revente laissent une ligne « copie »
-    // dans le registre ; on lit ensuite le détail des exemplaires de ces tomes.
+    // dans le registre ; on lit ensuite le détail des exemplaires de ces tomes. Ceux ajoutés ici sans
+    // prix sont retenus dans l'état de la vue (aucune route ne liste tous les exemplaires).
     const ledger = await get("/api/ledger");
-    const ids = [...new Set((ledger.lines || []).filter((l) => l.source === "copie" && l.volume_id).map((l) => l.volume_id))];
+    const added = getView(COPIES_VIEW, { volumes: [] }).volumes;
+    const ids = [...new Set([...(ledger.lines || []).filter((l) => l.source === "copie" && l.volume_id).map((l) => l.volume_id), ...added])]
+      .filter((id) => store.volume(id));
     const details = [];
     await runPool(ids.map((id) => async () => { details.push(await get(`/api/volumes/${encodeURIComponent(id)}/copies`)); }), 6);
     // Éditions multiples d'une même série (collector + simple) : doublons d'œuvre possibles.
@@ -140,10 +221,29 @@ export function renderDuplicates(host) {
     return { details: details.filter((d) => d.extra?.length), multi };
   }
   const reload = () => loading(host, load, draw);
+  const addCopy = () => {
+    const condition = select({ name: "condition" }, [["", "Non précisé"], ["neuf", "Neuf"], ["très bon", "Très bon"], ["bon", "Bon"], ["moyen", "Moyen"], ["abîmé", "Abîmé"]]);
+    pickOwnedVolumes({
+      title: "Ajouter un exemplaire", intro: "Pour un tome déjà possédé : le doublon est compté à part, la possession ne change pas.",
+      numbersLabel: "Tome", single: true, confirmLabel: "Ajouter l'exemplaire",
+      fields: [{ name: "condition", label: "État", control: condition, field: Field({ label: "État", control: condition }) },
+        textField("paid_price", "Prix payé (€, facultatif)", { type: "number", min: "0", step: "0.01", inputmode: "decimal" }),
+        textField("location", "Emplacement (facultatif)", { maxlength: "120" })],
+      onSubmit: async ([v], f) => {
+        await send("/api/copies", "POST", { volume_id: v.id, condition: f.condition || null, location: f.location || null,
+          paid_price: f.paid_price === "" ? null : Number(f.paid_price.replace(",", ".")), status: "possede" });
+        const known = getView(COPIES_VIEW, { volumes: [] }).volumes;
+        setView(COPIES_VIEW, { volumes: [...new Set([...known, v.id])].slice(-200) });
+        store.revalidate({ delay: 0 });
+        reload();
+        return `Exemplaire supplémentaire ajouté : ${v.series} t.${v.number}.`;
+      },
+    });
+  };
   function draw({ details, multi }) {
     const copies = details.flatMap((d) => d.extra.map((c) => ({ ...c, volume: store.volume(d.volume_id) })));
     if (!copies.length && !multi.length) {
-      host.replaceChildren(h("div", { class: "stack" }, EmptyState({ icon: "copy", title: "Aucun doublon", text: "Un exemplaire supplémentaire s'ajoute depuis le panneau d'un tome possédé (« Exemplaires »). Il apparaîtra ici, pour le garder ou le mettre en vente." })));
+      host.replaceChildren(h("div", { class: "stack" }, EmptyState({ icon: "copy", title: "Aucun doublon", text: "Ajoutez ici un exemplaire supplémentaire d'un tome déjà possédé, pour le garder ou le mettre en vente.", action: { label: "Ajouter un exemplaire", icon: "plus", onClick: addCopy } })));
       return;
     }
     const sale = copies.filter((c) => c.status === "a_vendre");
@@ -161,6 +261,7 @@ export function renderDuplicates(host) {
         Tag(label, { tone, icon: ico }), ...actions);
     };
     host.replaceChildren(h("div", { class: "stack" },
+      h("div", { class: "btn-row" }, Button({ label: "Ajouter un exemplaire", icon: "plus", onClick: addCopy })),
       copies.length ? h("section", { class: "stack-s" }, SectionHead({ title: `Exemplaires en double (${num(copies.length)})` }),
         h("p", { class: "muted small", text: sale.length ? `${plural(sale.length, "exemplaire")} à vendre.` : "Mettez un exemplaire en vente pour le retrouver ici." }),
         h("ul", { class: "list card" }, copies.map(row))) : null,
@@ -168,7 +269,7 @@ export function renderDuplicates(host) {
         h("ul", { class: "list card" }, multi.map((s) => h("li", { class: "list-row" },
           h("div", { class: "list-row-main" }, h("a", { href: seriesHref(s.id), text: s.title }),
             h("small", { text: s.editions.filter((e) => e.owned > 0).map((e) => `${e.edition} (${e.owned})`).join(" · ") })))))) : null,
-      h("p", { class: "muted xs", text: "Seuls les exemplaires supplémentaires saisis avec un prix payé ou une revente sont listés ici." })));
+      h("p", { class: "muted xs", text: "Sont listés les exemplaires supplémentaires saisis avec un prix payé ou une revente, et ceux ajoutés depuis cet appareil." })));
   }
   function sold(c, title) {
     const price = input({ type: "number", min: "0", step: "0.01", inputmode: "decimal", id: "lib-sold-price", placeholder: "0,00" });
@@ -190,11 +291,11 @@ export function renderDuplicates(host) {
 // ------------------------------------------------------------------ Idées
 export function renderIdeas(host) {
   async function load() {
-    const [reco, enrichState] = await Promise.all([get("/api/recommendations"), get("/api/enrich").catch(() => null)]);
-    return { reco, enrichState, suggestions: store.data()?.suggestions || [] };
+    const [reco, enrichState, connectors] = await Promise.all([get("/api/recommendations"), get("/api/enrich").catch(() => null), activeConnectors({ force: true })]);
+    return { reco, enrichState, anilist: connectors.anilist, suggestions: store.data()?.suggestions || [] };
   }
   const reload = () => loading(host, load, draw);
-  function draw({ reco, enrichState, suggestions }) {
+  function draw({ reco, enrichState, anilist, suggestions }) {
     const items = reco.items || [];
     const taste = reco.taste || {};
     const parts = [];
@@ -208,7 +309,7 @@ export function renderIdeas(host) {
           h("button", { class: "lib-idea", type: "button", on: { click: () => openDiscover(it) }, "aria-label": `${it.title} — voir la fiche` },
             h("span", { class: "lib-thumb lib-thumb--l" }, Cover({ src: it.cover, title: it.title })),
             h("span", { class: "lib-row-main" }, h("span", { class: "lib-row-title", text: it.title }),
-              h("span", { class: "muted xs", text: `Car vous lisez ${it.because.slice(0, 2).join(", ")}${it.because.length > 2 ? ` et ${it.because.length - 2} autre(s)` : ""}` }),
+              h("span", { class: "muted xs", text: `Car vous lisez ${it.because.slice(0, 2).join(", ")}${it.because.length > 2 ? ` et ${plural(it.because.length - 2, "autre")}` : ""}` }),
               it.series_id ? Tag("Dans le catalogue", { tone: "read", icon: "check" }) : null)))))));
     }
     if (suggestions.length) {
@@ -219,10 +320,15 @@ export function renderIdeas(host) {
     }
     if (!parts.length || (!items.length && !suggestions.length)) {
       const running = enrichState?.running;
-      parts.push(EmptyState({
+      // AniList coupé : l'analyse ne ferait aucune requête, elle n'est donc ni proposée ni annoncée.
+      parts.push(!anilist && !running ? EmptyState({
+        icon: "star", title: "Pas encore d'idées",
+        text: "Les idées viennent des lecteurs de vos séries (source AniList), désactivée sur cette installation. Activez AniList dans Paramètres › Connecteurs pour lancer l'analyse. Rien n'est envoyé sans votre accord.",
+        action: { label: "Activer AniList", icon: "plug", href: "#/parametres/connecteurs" },
+      }) : EmptyState({
         icon: "star", title: running ? "Analyse en cours…" : "Pas encore d'idées",
         text: running ? "Les recommandations apparaîtront dès que l'analyse de vos séries sera terminée."
-          : "Les idées viennent des lecteurs de vos séries (source AniList). Activez la source dans Paramètres › Connecteurs, puis lancez l'analyse. Rien n'est envoyé sans votre accord.",
+          : "Les idées viennent des lecteurs de vos séries (source AniList). Lancez l'analyse : les titres de vos séries sont envoyés à AniList.",
         action: running ? { label: "Actualiser", icon: "refresh", onClick: reload } : { label: "Lancer l'analyse", icon: "refresh", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/enrich", "POST", {}); toast("Analyse lancée : revenez dans quelques minutes.", { tone: "success" }); setTimeout(reload, 1500); }) },
       }));
       parts.push(h("p", { class: "muted small lib-center" }, h("a", { href: "#/parametres/connecteurs", text: "Gérer les sources (Paramètres › Connecteurs)" })));

@@ -102,14 +102,14 @@ export function render(body) {
     try { info = await get("/api/calendar"); } catch { /* affiché sans adresse */ }
     const paint = (token) => {
       const url = token ? `${location.origin}/calendar/${token}.ics` : null;
-      icsEl.replaceChildren(
+      icsEl.replaceChildren(...[ // filtre : replaceChildren écrirait « null »
         h("h2", { text: "Abonnement agenda (.ics)" }),
         h("p", { class: "muted small", text: "Vos sorties à venir dans Google Agenda, Apple Calendrier ou Thunderbird. L'adresse est secrète : quiconque la connaît voit vos sorties." }),
         url ? Field({ label: "Adresse d'abonnement", control: input({ value: url, readonly: true, on: { focus: (e) => e.target.select() } }) }) : null,
         h("div", { class: "btn-row" },
           url ? Button({ label: "Copier", icon: "copy", onClick: () => navigator.clipboard?.writeText(url).then(() => toast("Adresse copiée", { tone: "success" }), () => toast("Copie impossible : sélectionnez l'adresse", { tone: "error" })) }) : null,
           Button({ label: url ? "Nouvelle adresse" : "Créer l'adresse", icon: "calendar", variant: url ? "secondary" : "primary", onClick: (e) => guard(e.currentTarget, async () => paint((await send("/api/calendar", "POST", {})).token)) }),
-          url ? Button({ label: "Désactiver", icon: "x", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => paint((await send("/api/calendar", "POST", { action: "disable" })).token)) }) : null));
+          url ? Button({ label: "Désactiver", icon: "x", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => paint((await send("/api/calendar", "POST", { action: "disable" })).token)) }) : null)].filter(Boolean));
     };
     paint(info.token);
   }
@@ -117,7 +117,12 @@ export function render(body) {
   function draw() {
     host.replaceChildren(
       h("div", { class: "row-between" },
-        Segmented({ label: "Regrouper", value: view.by, options: [{ value: "semaine", label: "Par semaine" }, { value: "mois", label: "Par mois" }], onChange: (v) => { view.by = v; setView("achats-calendrier", { by: v }); draw(); } })),
+        Segmented({ label: "Regrouper", value: view.by, options: [{ value: "semaine", label: "Par semaine" }, { value: "mois", label: "Par mois" }], onChange: (v) => { view.by = v; setView("achats-calendrier", { by: v }); draw(); } }),
+        // Planning des sorties envoyé sur Discord (webhook de Paramètres › Notifications).
+        Button({ label: "Envoyer sur Discord", icon: "bell", variant: "ghost", size: "small", onClick: (e) => guard(e.currentTarget, async () => {
+          const r = await send("/api/notify/digest", "POST", {}, { noQueue: true });
+          toast(r.sent ? "Planning des sorties envoyé sur Discord." : "Aucune sortie à annoncer pour l'instant.", { tone: "success" });
+        }) })),
       drawList(),
       forecastEl,
       icsEl);

@@ -243,6 +243,46 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !e.target.closest("input, textarea, select, [contenteditable]")) { e.preventDefault(); input.focus(); }
 });
 
+// ------------------------------------------------------------------ report ⇄ (options avancées seulement)
+// Compteur discret en en-tête des changements à reporter vers d'autres outils (GET /api/outbox) ;
+// la liste et « Fait » vivent dans Paramètres › Avancé. Masqué hors mode avancé (REFONTE-PLAN §1).
+const expertMode = () => { try { return localStorage.getItem("mt4:expert") === "1"; } catch { return false; } };
+const outboxLink = h("a", { class: "btn btn--ghost btn--small", id: "outbox-link", href: "#/parametres/avance", hidden: true });
+document.querySelector(".header-actions")?.prepend(outboxLink);
+let outboxTimer = null;
+async function refreshOutbox() {
+  if (!expertMode() || store.isOffline()) { outboxLink.hidden = true; return; }
+  const items = await get("/api/outbox", { noQueue: true }).catch(() => null);
+  if (!items) return;
+  const n = items.length;
+  outboxLink.hidden = n === 0;
+  outboxLink.replaceChildren(h("span", { "aria-hidden": "true", text: `⇄ ${num(n)}` }), h("span", { class: "sr-only", text: `${n} changement${n > 1 ? "s" : ""} à reporter` }));
+  outboxLink.title = `${n} changement${n > 1 ? "s" : ""} à reporter dans vos autres outils`;
+}
+const scheduleOutbox = (delay = 1500) => { clearTimeout(outboxTimer); outboxTimer = setTimeout(refreshOutbox, delay); };
+window.addEventListener("mt4:outbox", () => scheduleOutbox(0));
+onRoute(() => scheduleOutbox(300)); // l'interrupteur « Avancé » change d'une page à l'autre
+
+// ------------------------------------------------------------------ synchronisation en direct
+// Lancée depuis Paramètres (événement mt4:sync) : suivi de /api/status jusqu'à la fin, puis toast et rechargement.
+let syncWatch = null;
+async function watchSync() {
+  if (syncWatch) return;
+  syncWatch = setInterval(async () => {
+    const status = await store.loadStatus({ force: true }).catch(() => null);
+    const sync = status?.sync;
+    if (!sync || sync.running) return;
+    clearInterval(syncWatch);
+    syncWatch = null;
+    if (sync.error) toast(`Synchronisation interrompue : ${sync.error}`, { tone: "error" });
+    else {
+      toast("Synchronisation terminée.", { tone: "success" });
+      store.load({ force: true }).catch(() => {});
+    }
+  }, 3000);
+}
+window.addEventListener("mt4:sync", watchSync);
+
 // ------------------------------------------------------------------ démarrage
 const view = document.getElementById("view");
 
@@ -254,7 +294,8 @@ async function boot() {
     view.replaceChildren(ErrorState({ title: "Impossible de charger votre collection", message: error.message, onRetry: boot }));
     return;
   }
-  store.loadStatus().catch(() => {});
+  store.loadStatus().then((s) => { if (s?.sync?.running) watchSync(); }).catch(() => {});
   start(view);
+  store.subscribe(() => scheduleOutbox(), "data");
 }
 boot();

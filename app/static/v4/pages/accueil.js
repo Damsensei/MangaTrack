@@ -9,6 +9,7 @@ import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { Button, ErrorState, Notice, PageHead, Skeleton, h, icon, toast } from "../core/ui.js";
 import { WIDGETS, addDays, today } from "./accueil-widgets.js";
+import { plural, relative } from "../core/format.js";
 import { getPref, setPref } from "./accueil-prefs.js";
 
 const PREF = "home.widgets";
@@ -33,6 +34,15 @@ export function normalizeLayout(raw) {
   for (const id of ids) if (!order.includes(id)) order.push(id);
   const hidden = [...new Set((Array.isArray(raw?.hidden) ? raw.hidden : []).filter((id) => ids.includes(id)))];
   return { order, hidden };
+}
+
+/** « Bonjour » + compteurs de possession + dernière synchronisation (repère de la v3). */
+function greeting() {
+  const hour = new Date().getHours();
+  const t = store.data()?.stats?.totals || {};
+  const sync = store.status()?.sync?.finished_at;
+  return [`${hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour"} !`, `${plural(t.series || 0, "série")} · ${plural(t.volumes || 0, "tome possédé", "tomes possédés")}`,
+    sync ? `synchronisé ${relative(sync)}` : null].filter(Boolean).join(" · ");
 }
 
 function isEmptyCollection() {
@@ -95,7 +105,7 @@ export async function render(root, params, ctx) {
   const status = h("p", { class: "sr-only", "aria-live": "polite" });
   customize.addEventListener("click", () => { editing = !editing; drawLayout(); });
 
-  page.append(PageHead({ title: "Accueil", subtitle: "Ce qu'il faut lire, acheter et surveiller.", actions: [customize] }), status, grid, hiddenBox);
+  page.append(PageHead({ title: "Accueil", subtitle: greeting(), actions: [customize] }), status, grid, hiddenBox);
 
   const cards = new Map(); // id → { el, body, foot, count }
 

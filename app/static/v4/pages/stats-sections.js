@@ -77,7 +77,7 @@ export function collection(s) {
   const c = s.collection;
   return [
     tiles([
-      StatTile({ label: "Tomes possédés", value: num(c.owned), hint: `${plural(c.editions, "édition")} dont ${num(c.complete_editions)} complètes`, href: "#/collection" }),
+      StatTile({ label: "Tomes possédés", value: num(c.owned), hint: `${plural(c.editions, "édition")} dont ${num(c.complete_editions)} ${c.complete_editions > 1 ? "complètes" : "complète"}`, href: "#/collection" }),
       StatTile({ label: "Coffrets", value: num(c.boxes), href: href("/collection", { q: "coffret:oui" }) }),
       StatTile({ label: "Manquants (parus)", value: num(c.missing), tag: tagEst(), hint: eur0(c.missing_cost), href: "#/achats/a-completer" }),
       StatTile({ label: "À paraître", value: num(c.upcoming), tag: tagEst(), hint: eur0(c.upcoming_cost), href: "#/achats/calendrier" }),
@@ -146,7 +146,7 @@ export function finances(s, ctx) {
     Notice({ text: "Payé = montants réellement débités (registre des dépenses). Estimé = prix moyen ou public d'un tome pas encore acheté. Prix public = valeur neuve. Ces trois montants ne s'additionnent jamais." }),
     tiles([
       StatTile({ label: ctx.filters.from ? "Payé sur la période" : "Payé (total)", value: eur(f.paid), tag: tagPaid(), hint: `${plural(f.lines, "ligne")} · achats ${eur0(f.purchases)} + port ${eur0(f.shipping)} − remb. ${eur0(f.refunds)}`, metric: "stats-paid" }),
-      StatTile({ label: "Engagé (commandes en cours)", value: eur(f.committed), hint: `${plural(f.preorders, "précommande")} comprise(s) · débité à réception`, href: "#/achats" }),
+      StatTile({ label: "Engagé (commandes en cours)", value: eur(f.committed), hint: `${plural(f.preorders, "précommande comprise", "précommandes comprises")} · débité à réception`, href: "#/achats" }),
       StatTile({ label: "Prévu (12 mois)", value: eur0(forecast), tag: tagEst(), hint: b ? `ce mois-ci ${eur0(b.estimated)}` : "sorties suivies", href: "#/achats/calendrier" }),
       StatTile({ label: "Remboursé", value: eur(f.refunds) }),
       StatTile({ label: "Revente", value: eur(f.resale), hint: "à part du payé" }),

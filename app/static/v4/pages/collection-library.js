@@ -5,7 +5,7 @@
    - sélection (Maj+clic, « tout ») limitée aux éléments filtrés, actions groupées ;
    - rendu progressif par tranches (IntersectionObserver, ajout seul) ; état conservé (state.js). */
 import * as store from "../core/store.js";
-import { send } from "../core/api.js";
+import { download, send } from "../core/api.js";
 import { filter as searchFilter, HELP } from "../core/search.js";
 import { getView, resetView, savedScroll, setView } from "../core/state.js";
 import { href } from "../core/router.js";
@@ -216,7 +216,7 @@ export function renderLibrary(container, params, ctx) {
       Object.entries(common).forEach(([k, v]) => card.setAttribute(k, v));
       if (selecting) card.setAttribute("aria-pressed", String(isSel));
       if (isSel) card.classList.add("is-selected");
-      if (ex.loaned) card.append(h("span", { class: "lib-loan-pin", title: `${ex.loaned} tome(s) prêté(s)` }, icon("arrow-out"), h("span", { class: "sr-only", text: "Prêté" })));
+      if (ex.loaned) card.append(h("span", { class: "lib-loan-pin", title: plural(ex.loaned, "tome prêté", "tomes prêtés") }, icon("arrow-out"), h("span", { class: "sr-only", text: "Prêté" })));
       if (isFavorite(s.id)) card.append(h("span", { class: "lib-fav-pin", title: "Favori" }, icon("star"), h("span", { class: "sr-only", text: "Favori" })));
       return card;
     }
@@ -386,7 +386,12 @@ export function renderLibrary(container, params, ctx) {
     const total = view.unit === "tomes" ? scope.tomes.length : scope.series.length;
     const noun = view.unit === "tomes" ? "tome" : "série";
     const filtered = view.q || activeCount(view.filters);
-    count.textContent = filtered ? `${plural(rows.length, noun)} sur ${num(total)}` : plural(rows.length, noun);
+    // Résumé de la v3 : possédés et valeur neuve des éléments affichés (filtrés).
+    const ownedTomes = view.unit === "tomes" ? rows.filter((v) => store.volumeState(v).owned).length : rows.reduce((n, s) => n + (s.owned || 0), 0);
+    const value = view.unit === "tomes" ? 0 : rows.reduce((n, s) => n + (Number(s.valueNew) || 0), 0);
+    count.textContent = [filtered ? `${plural(rows.length, noun)} sur ${num(total)}` : plural(rows.length, noun),
+      view.unit === "tomes" ? `${num(ownedTomes)} possédés` : plural(ownedTomes, "tome possédé", "tomes possédés"),
+      value > 0 ? `valeur ${eur(value, { round: true })}` : null].filter(Boolean).join(" · ");
     legendBox.replaceChildren(view.unit === "tomes" ? Legend({ mode: "collection" }) : h("span", { class: "lib-gauge-key muted xs" }, h("span", { class: "lib-key lib-key--owned" }), "possédés", h("span", { class: "lib-key lib-key--read" }), "lus"));
   }
 
@@ -532,7 +537,7 @@ export function renderLibrary(container, params, ctx) {
   }
 
   function report(res, success) {
-    if (res.failed) toast(`${success} ; ${res.failed} lot(s) refusé(s) : ${res.errors[0]?.message || "erreur"}`, { tone: "error" });
+    if (res.failed) toast(`${success} ; ${plural(res.failed, "lot refusé", "lots refusés")} : ${res.errors[0]?.message || "erreur"}`, { tone: "error" });
     else toast(`${success}.`, { tone: "success" });
   }
 
@@ -691,8 +696,36 @@ export function renderLibrary(container, params, ctx) {
   function openViewMenu(anchor) {
     Menu(anchor, [
       ...MODES.map((m) => ({ label: m.label, icon: m.icon, hint: m.value === view.mode ? "Affichage actuel" : null, onClick: () => { save({ mode: m.value, limit: 0 }); drawToolbar(); draw({ keepLimit: false }); } })),
-      ...(view.mode === "tableau" ? ["sep", { label: "Choisir les colonnes…", icon: "sliders", onClick: chooseColumns }] : []),
+      ...(view.mode === "tableau" ? ["sep", { label: "Choisir les colonnes…", icon: "sliders", onClick: chooseColumns },
+        { label: "Exporter ce tableau (Excel)", hint: "Lignes filtrées, colonnes affichées", icon: "download", onClick: () => exportTable() },
+        { label: "Envoyer ce tableau par e-mail", hint: "Classeur Excel en pièce jointe", icon: "mail", onClick: () => mailTable() }] : []),
     ]);
+  }
+  /** Feuille de la vue Tableau (POST /api/export ou /api/mail) : lignes filtrées, colonnes choisies. */
+  function sheet() {
+    const tomes = view.unit === "tomes";
+    const defs = tomes ? TOME_COLUMNS : SERIES_COLUMNS;
+    const cols = columnsFor();
+    const cell = (item, c) => (c === "title" ? (tomes ? item.series : item.title) : c === "state" ? store.STATE_LABELS[store.volumeState(item).state] : String(defs[c].value(item)));
+    return { title: tomes ? "Tomes" : "Séries", columns: cols.map((c) => ({ key: c, label: defs[c].label })), rows: rows.slice(0, 20000).map((item) => cols.map((c) => cell(item, c))) };
+  }
+  async function exportTable() {
+    try {
+      await download("/api/export", "collection.xlsx", { method: "POST", body: sheet(), noQueue: true });
+      toast(`${plural(Math.min(rows.length, 20000), "ligne exportée", "lignes exportées")}.`, { tone: "success" });
+    } catch (error) { toast(error.message, { tone: "error" }); }
+  }
+  function mailTable() {
+    const to = input({ type: "email", name: "to", required: true, autocomplete: "email", id: "lib-mail-to" });
+    Modal({
+      title: "Envoyer ce tableau par e-mail",
+      content: h("div", { class: "field" }, h("label", { class: "field-label", for: "lib-mail-to", text: "Destinataire" }), to,
+        h("p", { class: "field-help", text: "Nécessite un serveur d'envoi configuré (SMTP) et le connecteur e-mail actif." })),
+      actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: "Envoyer", variant: "primary", icon: "mail", onClick: (e, modal) => guard(e.currentTarget, async () => {
+        await send("/api/mail", "POST", { to: [to.value.trim()], subject: `MangaTrack — ${sheet().title}`, sheet: sheet() }, { noQueue: true });
+        modal.close(true);
+      }, { success: "Tableau envoyé." }) }],
+    });
   }
   function chooseColumns() {
     const defs = view.unit === "tomes" ? TOME_COLUMNS : SERIES_COLUMNS;
@@ -719,8 +752,8 @@ export function renderLibrary(container, params, ctx) {
     dirBtn.setAttribute("title", view.dir === "asc" ? "Ordre croissant (inverser)" : "Ordre décroissant (inverser)");
     unitSeg.replaceChildren(Segmented({ label: "Unité", value: view.unit, options: [{ value: "series", label: "Séries" }, { value: "tomes", label: "Tomes" }],
       onChange: (unit) => { save({ unit, limit: 0, filters: { ...view.filters, own: [], read: [] } }); selected.clear(); drawToolbar(); drawSaved(); refresh({ resetLimit: true }); } }));
-    density.replaceChildren(view.mode === "tableau" ? null : Segmented({ label: "Densité", value: view.density, options: [{ value: "s", label: "S", title: "Dense" }, { value: "m", label: "M", title: "Normale" }, { value: "l", label: "L", title: "Aérée" }],
-      onChange: (d) => { save({ density: d }); results.className = `lib-results lib-density-${d}`; } }));
+    density.replaceChildren(...(view.mode === "tableau" ? [] : [Segmented({ label: "Densité", value: view.density, options: [{ value: "s", label: "S", title: "Dense" }, { value: "m", label: "M", title: "Normale" }, { value: "l", label: "L", title: "Aérée" }],
+      onChange: (d) => { save({ density: d }); results.className = `lib-results lib-density-${d}`; } })]));
   }
 
   // ---- recherche

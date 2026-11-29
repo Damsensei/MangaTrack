@@ -1,19 +1,21 @@
-/* Page série — #/serie/<id>[/infos] : en-tête, double jauge, onglets Tomes · Infos.
-   Tomes : grille aux 7 états (bascule Collection/Lecture) et panneau tome (Sheet) piloté par
-   l'URL #/serie/<id>/tome/<vid>. Infos : descriptif AniList/Wikipédia, note et avis (serie-infos.js).
+/* Page série — #/serie/<id>[/infos] : en-tête (Favori, Priorité, Manquants → liste), double jauge,
+   onglets Tomes · Infos. Tomes : grille aux 7 états ; mode Collection = toucher ouvre le panneau
+   tome (Sheet, serie-tome.js) piloté par l'URL #/serie/<id>/tome/<vid> ; mode Lecture = toucher N
+   marque lus 1→N (read-until). Outils d'édition et autres éditions : serie-editions.js. Infos : descriptif AniList/Wikipédia, note et avis (serie-infos.js).
    Règle : collection = possession. Une série suivie sans tome possédé est signalée comme telle
    (Achats › Suivies) avec ses actions explicites ; une série hors /api/data a une fiche catalogue. */
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href, navigate } from "../core/router.js";
-import { Button, Cover, ErrorState, Field, Gauge, Legend, Notice, PageHead, Segmented, Sheet, Tabs, Tag, VolumeTile, confirmDialog, guard, h, select, volumeLabel } from "../core/ui.js";
-import { date, eur, ranges } from "../core/format.js";
-import { cameFrom, smartBack } from "./collection-shared.js";
+import { Button, Cover, ErrorState, Field, Gauge, Legend, Notice, PageHead, Segmented, Sheet, Tabs, Tag, VolumeTile, confirmDialog, guard, h, select, toast } from "../core/ui.js";
+import { addTodos, cameFrom, isFavorite, loadLists, setFavorite, smartBack, useCss } from "./collection-shared.js";
 
 import { ShoppingSearch, ensureCss } from "./achats-common.js";
 import { SeriesInfo, Synopsis } from "./serie-infos.js";
 import { followKnown, ownedDialog, purchaseDialog } from "./serie-actions.js";
+import { EditionTools, SeriesEditions } from "./serie-editions.js";
+import { VolumePanel } from "./serie-tome.js";
 
 const TABS = [{ id: "tomes", label: "Tomes", icon: "books" }, { id: "infos", label: "Infos et résumé", icon: "info" }];
 
@@ -76,10 +78,33 @@ let sheet = null;
 let currentId = null;
 let currentTab = "tomes";
 
+/** Recharge le store en attendant d'abord un chargement déjà en vol (lancé avant l'écriture). */
+async function fresh() {
+  await store.load();
+  await store.load({ force: true });
+}
+
+/** Mode Lecture : toucher N = lus 1→N ; toucher un tome lu = non lus N→fin (POST read-until). */
+function toggleRead(vol, button) {
+  const read = !vol.read;
+  const affected = store.volumesOf(vol.edition_id).filter((x) => Number.isInteger(x.number) && (read ? x.number <= vol.number : x.number >= vol.number));
+  const label = read ? `Lus : tomes 1 à ${vol.number}.` : `Non lus : tome ${vol.number} et suivants.`;
+  return guard(button, () => store.mutate({
+    apply: () => {
+      const before = affected.map((x) => [x, x.read]);
+      affected.forEach((x) => { x.read = read; });
+      store.patchVolume(vol.id, { read });
+      return () => { before.forEach(([x, r]) => { x.read = r; }); store.patchVolume(vol.id, { read: before.find(([x]) => x === vol)?.[1] ?? !read }); };
+    },
+    run: () => send(`/api/volumes/${encodeURIComponent(vol.id)}/read-until`, "POST", { read }),
+  }), { success: label });
+}
+
 export function render(root, params, ctx) {
   let s = store.series(params.id);
   currentId = s ? params.id : null;
   if (!s) return renderCatalog(root, params, ctx);
+  useCss("serie");
   ctx.setTitle(s.title);
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab : "tomes";
   currentTab = tab;
@@ -87,8 +112,49 @@ export function render(root, params, ctx) {
   const grids = h("div", { class: "stack" });
   const gauge = h("div");
   const status = h("div", { class: "stack-s" });
-  const legend = h("div");
+  const legend = h("div", { class: "serie-legend" });
+  const tags = h("div", { class: "row serie-tags" });
+  const hint = h("p", { class: "muted small serie-hint", "aria-live": "polite" });
   const ownedNow = () => (store.series(params.id) || s).owned > 0;
+  let info = null; // GET /api/series/{id}/sheet : coffrets, éditions non suivies, favori/priorité
+  let alive = true;
+  const tools = new Map(); // édition → outils (conservés entre deux dessins : saisies et dépliage)
+  const reload = async () => { await fresh(); await loadSheet(); };
+  const editionsBlock = SeriesEditions({
+    seriesId: s.id, title: s.title, publisher: s.publishers[0] || "", sheet: () => info, reload,
+    onDeleted: async () => { await fresh(); ctx.navigate("#/collection", { replace: true }); },
+  });
+
+  // Favori et priorité (PUT /api/series/{id}/personal ; favori = liste « Favoris » + note personnelle).
+  let favorite = isFavorite(s.id);
+  const favButton = Button({ label: "Favori", icon: "star", variant: "ghost", attrs: { "aria-pressed": String(favorite), class: "btn btn--ghost serie-fav" },
+    onClick: (event) => {
+      const next = !favorite;
+      guard(event.currentTarget, async () => {
+        await setFavorite(s.id, next);
+        favorite = next;
+        favButton.setAttribute("aria-pressed", String(favorite));
+      }, { success: next ? "Ajoutée aux favoris." : "Retirée des favoris." });
+    } });
+  const priority = select({ name: "priority", value: "", "aria-label": "Priorité de la série", class: "select serie-priority" },
+    [["", "Priorité : —"], ["1", "Priorité haute"], ["2", "Priorité normale"], ["3", "Priorité basse"]]);
+  priority.addEventListener("change", () => guard(priority, () => send(`/api/series/${encodeURIComponent(s.id)}/personal`, "PUT",
+    { priority: priority.value ? Number(priority.value) : null }, { noQueue: true }), { success: "Priorité enregistrée." }));
+
+  async function loadSheet() {
+    try {
+      info = await get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { noQueue: true });
+    } catch { /* fiche agrégée indisponible (hors ligne) : outils limités au store */ }
+    if (!alive) return;
+    if (info?.personal) {
+      favorite = Boolean(info.personal.favorite) || isFavorite(s.id);
+      favButton.setAttribute("aria-pressed", String(favorite));
+      priority.value = info.personal.priority ? String(info.personal.priority) : "";
+    }
+    editionsBlock.refresh();
+    tools.forEach((el) => el.refresh());
+  }
+
   function drawStatus() {
     const main = s.main || s.editions[0];
     status.replaceChildren(...(s.owned > 0 ? [] : [Notice({
@@ -98,14 +164,38 @@ export function render(root, params, ctx) {
       main ? Button({ label: "Je possède déjà des tomes", variant: "ghost", onClick: () => ownedDialog(main.id, s.title) }) : null,
       Button({ label: "Voir mes séries suivies", variant: "ghost", href: href("/achats", "suivies") })))]));
   }
+  function drawTags() {
+    const missing = s.editions.flatMap((e) => store.volumesOf(e.id)).filter((v) => store.volumeState(v).state === "manquant" && !v.in_todo && !store.todoFor(v.id));
+    tags.replaceChildren(...[
+      s.statusLabel ? Tag(s.statusLabel, { icon: "info" }) : null,
+      s.missing ? Tag(`Manque ${s.missing}`, { tone: "missing", icon: "plus" }) : null,
+      missing.length ? Button({ label: `Manquants → liste d'achats (${missing.length})`, icon: "cart", size: "small", onClick: (event) => guard(event.currentTarget, async () => {
+        const result = await addTodos(missing);
+        toast(`${result.added} tome(s) ajouté(s) à la liste d'achats.`, { tone: "success", action: { label: "Voir mes achats", onClick: () => navigate("#/achats") } });
+      }) }) : null,
+    ].filter(Boolean));
+  }
   function draw() {
     s = store.series(params.id) || s;
     gauge.replaceChildren(Gauge({ owned: s.owned, read: s.read, total: s.total }));
     drawStatus();
+    drawTags();
     if (tab !== "tomes") return;
-    grids.replaceChildren(...s.editions.map((e) => h("section", { class: "card stack-s" },
-      h("div", { class: "row-between" }, h("h3", { text: e.edition }), h("span", { class: "muted small", text: e.publisher })),
-      h("div", { class: "vol-grid" }, store.volumesOf(e.id).map((v) => VolumeTile(v, { mode: view.mode, href: href("/serie", s.id, "tome", v.id) }))))));
+    const reading = view.mode === "lecture";
+    hint.textContent = reading
+      ? "Mode Lecture : touchez un tome pour marquer lus les tomes 1 à N ; touchez un tome lu pour le marquer non lu, avec les suivants."
+      : "Touchez un tome pour ouvrir son panneau (possession, exemplaire, prêt, achat).";
+    grids.replaceChildren(...s.editions.map((e) => {
+      if (!tools.has(e.id)) tools.set(e.id, EditionTools(e, { sheet: () => info, reload }));
+      const el = tools.get(e.id);
+      el.refresh();
+      return h("section", { class: "card stack-s", dataset: { editionId: e.id } },
+        h("div", { class: "row-between" }, h("h3", { text: e.edition }), h("span", { class: "muted small", text: e.publisher })),
+        h("div", { class: "vol-grid" }, store.volumesOf(e.id).map((v) => (reading
+          ? VolumeTile(v, { mode: "lecture", state: v.read && !store.volumeState(v).owned ? "lu" : undefined, onClick: (vol, event) => toggleRead(vol, event.currentTarget) })
+          : VolumeTile(v, { mode: "collection", href: href("/serie", s.id, "tome", v.id) })))),
+        el);
+    }), editionsBlock);
     legend.replaceChildren(Legend({ mode: view.mode }));
   }
   const owning = ownedNow();
@@ -133,27 +223,29 @@ export function render(root, params, ctx) {
   const body = tab === "infos"
     ? SeriesInfo(s.id, { title: s.title })
     : h("div", { class: "stack" },
-      h("div", { class: "row-between" },
+      h("div", { class: "serie-toolbar" },
         Segmented({ label: "Affichage des tomes", value: view.mode, options: [{ value: "collection", label: "Collection", icon: "books" }, { value: "lecture", label: "Lecture", icon: "book-open" }],
           onChange: (mode) => { view.mode = mode; setView("serie", { mode }); draw(); } }),
-        legend),
+        h("details", { class: "disclosure serie-legend-box", open: true }, h("summary", { text: "Légende des tomes" }), legend)),
+      hint,
       grids);
-  root.append(h("div", { class: "page" },
-    PageHead({ title: s.title, subtitle: [s.authors.join(", "), s.publishers.join(", ")].filter(Boolean).join(" · "), actions: [remove], back }),
-    h("div", { class: "row" }, h("div", { class: "thumb thumb--l" }, Cover({ src: s.cover, title: s.title })),
-      h("div", { class: "grow stack-s" }, gauge,
-        h("div", { class: "row" }, s.statusLabel ? Tag(s.statusLabel, { icon: "info" }) : null, s.missing ? Tag(`Manque ${s.missing}`, { tone: "missing", icon: "plus" }) : null))),
+  root.append(h("div", { class: "page serie-page" },
+    PageHead({ title: s.title, subtitle: [s.authors.join(", "), s.publishers.join(", ")].filter(Boolean).join(" · "), actions: [favButton, remove], back }),
+    h("div", { class: "row serie-head" }, h("div", { class: "thumb thumb--l" }, Cover({ src: s.cover, title: s.title })),
+      h("div", { class: "grow stack-s" }, gauge, tags, priority)),
     status,
     Tabs({ label: "Rubriques de la série", current: tab, items: TABS.map((t) => ({ ...t, href: t.id === "tomes" ? href("/serie", s.id) : href("/serie", s.id, t.id) })) }),
     body));
   smartBack(root.querySelector(".back-link"), owning ? "collection" : "achats");
   draw();
+  loadSheet();
+  loadLists().then(() => { if (alive && !info?.personal) { favorite = isFavorite(s.id); favButton.setAttribute("aria-pressed", String(favorite)); } }).catch(() => {});
   update(params);
   const unsubscribe = store.subscribe(draw);
-  return () => { unsubscribe(); sheet?.close("route"); sheet = null; };
+  return () => { alive = false; unsubscribe(); sheet?.close("route"); sheet = null; };
 }
 
-/** Ouverture/fermeture du panneau tome sans redessiner la page. */
+/** Ouverture/fermeture du panneau tome sans redessiner la page (contenu : serie-tome.js). */
 export function update(params) {
   if (params.id !== currentId || !store.series(currentId)) return false;
   if ((TABS.some((t) => t.id === params.tab) ? params.tab : "tomes") !== currentTab) return false;
@@ -165,46 +257,27 @@ export function update(params) {
     return true;
   }
   sheet?.close("route");
-  const st = store.volumeState(v);
-  const id = encodeURIComponent(v.id);
-  const action = (label, path, method, payload) => Button({
-    label,
-    onClick: (event) => guard(event.currentTarget, async () => {
-      const origin = sheet;
-      await send(path, method, payload, { noQueue: true });
-      await store.load({ force: true });
-      if (sheet === origin) update(params);
-    }),
-  });
-  const released = (volume) => volume.state === "manquant" || (volume.release_date && volume.release_date <= store.data()?.today);
-  const earlier = store.volumesOf(v.edition_id).filter((volume) => Number.isInteger(volume.number) && volume.number > 0
-    && volume.number < v.number && released(volume) && !["lu", "possede", "commande", "precommande"].includes(store.volumeState(volume).state) && !store.todoFor(volume.id));
-  const covered = ranges([...earlier.map((volume) => volume.number), v.number]);
-  const canOwn = st.owned || released(v);
-  const actions = h("div", { class: "btn-row" },
-    canOwn
-      ? action(st.owned ? "Retirer de la collection" : "Marquer possédé", `/api/volumes/${id}/owned`, "PUT", { owned: !st.owned })
-      : null,
-    st.owned ? action(st.read ? "Marquer non lu" : "Marquer lu", `/api/volumes/${id}/read`, "POST", { read: !st.read }) : null);
-  const fill = canOwn && !st.owned && Number.isInteger(v.number) && earlier.length && covered.length <= 500
-    ? h("div", { class: "stack-s" },
-      h("p", { text: `Marquer aussi les tomes précédents comme possédés ? ${ranges(earlier.map((volume) => volume.number))}` }),
-      action("Marquer ce tome et les précédents", `/api/editions/${encodeURIComponent(v.edition_id)}/owned-range`, "POST", { numbers: covered, owned: true }))
-    : null;
+  const vid = v.id;
   const back = cameFrom();
-  sheet = Sheet({
+  let panel = null;
+  const refresh = async (open = null) => {
+    const origin = panel;
+    await fresh();
+    if (sheet !== origin || !origin) return;
+    const now = store.volume(vid);
+    if (now) origin.body.replaceChildren(VolumePanel(now, { open, refresh }));
+    else origin.close("route");
+  };
+  panel = Sheet({
     title: `${v.series} — tome ${v.number}`,
-    content: h("div", { class: "stack" },
-      h("div", { class: "row" }, h("div", { class: "thumb thumb--m" }, Cover({ src: v.image, title: v.series, number: v.number })),
-        h("div", { class: "stack-s" }, h("p", { text: volumeLabel(v, st) }), h("p", { class: "muted small", text: `${v.edition} · ${v.publisher}` }))),
-      h("dl", { class: "kv" }, h("dt", { text: "Sortie" }), h("dd", { text: date(v.release_date) }), h("dt", { text: "ISBN" }), h("dd", { text: v.isbn || "—" }),
-        h("dt", { text: "Prix neuf" }), h("dd", { text: eur(v.price_new) })), actions, fill),
+    content: VolumePanel(v, { refresh }),
     onClose: (reason) => {
-      sheet = null;
+      if (sheet === panel) sheet = null;
       if (reason === "route") return;
       if (back?.params.id === currentId && !back.params.volumeId) history.back();
       else navigate(href("/serie", currentId), { fresh: false, replace: true });
     },
   });
+  sheet = panel;
   return true;
 }

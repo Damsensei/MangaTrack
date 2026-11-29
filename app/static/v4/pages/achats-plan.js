@@ -83,7 +83,7 @@ export function render(body) {
           h("td", { class: "num", text: num(a.count) }), h("td", { class: "num", text: eur(a.total) }), h("td", { class: "num", text: eur(a.left) })))))));
 
     const skipped = plan.skipped || [];
-    host.replaceChildren(
+    host.replaceChildren(...[ // filtre : replaceChildren écrirait « null »
       controls(),
       h("section", { class: "card plan-head" },
         h("p", { class: "plan-strategy", text: plan.label }),
@@ -97,7 +97,7 @@ export function render(body) {
       items.length ? h("section", { class: "stack-s" }, list, h("div", { class: "btn-row plan-actions" }, addBtn)) : EmptyState({ icon: "star", title: "Rien à proposer", text: "Aucun tome manquant ou à paraître ce mois ne rentre dans le budget disponible." }),
       skipped.length ? h("details", { class: "card" }, h("summary", { text: `Écartés (${skipped.length})` }),
         h("ul", { class: "list" }, skipped.map((s) => h("li", { class: "list-row" }, h("span", { class: "list-row-main" }, h("span", { text: s.label }), h("small", { text: s.why })))))) : null,
-      compare);
+      compare].filter(Boolean));
   }
 
   const stat = (label, value, sub) => h("div", { class: "budget-stat" }, h("span", { class: "stat-label", text: label }), h("span", { class: "stat-value", text: value }), sub ? h("span", { class: "muted xs", text: sub }) : null);

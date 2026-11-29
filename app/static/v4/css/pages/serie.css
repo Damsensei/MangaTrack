@@ -1,0 +1,37 @@
+/* Fiche série, outils d'édition et panneau tome (pages/serie*.js). Jetons uniquement (docs/DESIGN-SYSTEM.md). */
+
+/* ---- en-tête */
+.serie-head { align-items: flex-start; flex-wrap: nowrap; min-width: 0; }
+.serie-head > .grow { min-width: 0; }
+.serie-tags { flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.serie-priority { width: auto; max-width: 100%; align-self: flex-start; }
+.serie-fav[aria-pressed="true"] { color: var(--st-gold); border-color: var(--st-gold); background: var(--st-gold-soft); }
+.serie-fav[aria-pressed="true"] .ico { fill: currentColor; }
+
+/* ---- barre de la grille : mode + légende (toujours visible, repliable) */
+.serie-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-start; justify-content: space-between; min-width: 0; }
+.serie-legend-box { flex: 1 1 260px; min-width: 0; }
+.serie-legend-box > summary { min-height: 32px; color: var(--muted); }
+.serie-hint { margin: 0; }
+
+/* ---- outils d'édition */
+.edition-tools { border-top: 1px solid var(--border); padding-top: var(--sp-2); min-width: 0; }
+.serie-tools-body { padding: var(--sp-2) 0; }
+.serie-tool { min-width: 0; }
+.serie-tool + .serie-tool { border-top: 1px dashed var(--border); padding-top: var(--sp-3); }
+.serie-tool-title { margin: 0; font-weight: var(--fw-semi); }
+.serie-tool-row { flex-wrap: wrap; gap: var(--sp-2); }
+.serie-inline { flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); min-width: 0; }
+.serie-inline > .field { flex: 1 1 160px; min-width: 0; max-width: 320px; }
+.serie-box { flex-wrap: wrap; gap: var(--sp-2); }
+.serie-editions .list-row, .tome-panel .list-row { flex-wrap: wrap; gap: var(--sp-2); }
+
+/* ---- panneau tome */
+.tome-head { align-items: flex-start; flex-wrap: nowrap; }
+.tome-head > .grow { min-width: 0; }
+.tome-tools { border-top: 1px solid var(--border); padding-top: var(--sp-3); }
+.tome-tools .btn[aria-expanded="true"] { background: var(--brand-soft); color: var(--text); }
+.tome-pane { min-width: 0; }
+.tome-pane > .h3 { margin: 0; }
+.tome-copy .select { width: auto; }
+.tome-panel .form-grid--compact { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }

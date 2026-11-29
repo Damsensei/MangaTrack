@@ -5,7 +5,7 @@
    jamais par une liste déroulante. Le comparateur de prix est replié dans le panneau d'un article. */
 
 import * as store from "../core/store.js";
-import { get, send } from "../core/api.js";
+import { download, get, send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href } from "../core/router.js";
 import {
@@ -104,7 +104,36 @@ function renderList(body, params, ctx) {
       h("div", { class: "btn-row" },
         Button({ label: selecting ? "Terminer la sélection" : "Sélectionner", icon: selecting ? "x" : "check", variant: "ghost", attrs: { "aria-pressed": String(selecting) }, onClick: () => { selecting = !selecting; selected.clear(); drawToolbar(); drawGroups(); } }),
         Button({ label: "Liste cadeaux", icon: "share", variant: "ghost", onClick: giftDialog }),
+        Button({ label: "Exporter ou envoyer la liste", icon: "download", variant: "ghost", iconOnly: true, attrs: { "aria-haspopup": "menu" }, onClick: (e) => Menu(e.currentTarget, [
+          { label: "Exporter (Excel)", hint: "Toute la liste, tous statuts", icon: "download", onClick: exportList },
+          { label: "Envoyer par e-mail", hint: "Classeur Excel en pièce jointe", icon: "mail", onClick: mailList },
+        ]) }),
         Button({ label: "Article libre", icon: "plus", onClick: () => freeItemDialog() })));
+  }
+
+  /** Feuille Excel de la liste (POST /api/export, /api/mail) : mêmes colonnes que l'onglet « À faire » du classeur. */
+  const STATUS = { a_acheter: "À acheter", commande: "Commandé", precommande: "Précommandé", achete: "Reçu", annule: "Annulé", rembourse: "Remboursé" };
+  const listSheet = () => ({
+    title: "Liste d'achats",
+    columns: [{ key: "label", label: "Libellé" }, { key: "status", label: "Statut" }, { key: "priority", label: "Priorité" },
+      { key: "price", label: "Prix", type: "money" }, { key: "shop", label: "Boutique" }, { key: "date", label: "Date" }, { key: "note", label: "Note" }],
+    rows: [...store.todos()].sort(cmp).map((t) => [t.label, STATUS[t.status] || t.status, PRIORITY[t.priority ?? 2] || "", t.price ?? null, t.shop || "",
+      t.purchased_at || t.ordered_at || t.expected_at || "", t.note || ""]),
+  });
+  async function exportList() {
+    try { await download("/api/export", "liste-achats.xlsx", { method: "POST", body: listSheet(), noQueue: true }); toast("Liste exportée.", { tone: "success" }); }
+    catch (error) { toast(error.message, { tone: "error" }); }
+  }
+  function mailList() {
+    const to = input({ type: "email", name: "to", required: true, autocomplete: "email" });
+    Modal({
+      title: "Envoyer la liste par e-mail",
+      content: Field({ label: "Destinataire", control: to, help: "Nécessite un serveur d'envoi configuré (SMTP) et le connecteur e-mail actif." }),
+      actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: "Envoyer", variant: "primary", icon: "mail", onClick: (e, modal) => guard(e.currentTarget, async () => {
+        await send("/api/mail", "POST", { to: [to.value.trim()], subject: "MangaTrack — liste d'achats", sheet: listSheet() }, { noQueue: true });
+        modal.close(true);
+      }, { success: "Liste envoyée." }) }],
+    });
   }
 
   const sortKey = (t) => {
@@ -282,14 +311,14 @@ function renderList(body, params, ctx) {
     if (bulkBar.hidden) { bulkBar.replaceChildren(); return; }
     const toOrder = items.filter((t) => t.status === "a_acheter");
     const toReceive = items.filter((t) => t.status === "commande" || t.status === "precommande");
-    bulkBar.replaceChildren(
+    bulkBar.replaceChildren(...[ // filtre : replaceChildren écrirait « null »
       h("span", { class: "bulk-count", text: `${plural(items.length, "sélectionné")}` }),
       toOrder.length ? Button({ label: `Commander (${toOrder.length})`, icon: "package", variant: "primary", size: "small", onClick: () => orderDialog(toOrder, { onDone: () => selected.clear() }) }) : null,
       toReceive.length ? Button({ label: `Reçu (${toReceive.length})`, icon: "check", size: "small", onClick: () => receiveDialog(toReceive, { onDone: () => selected.clear() }) }) : null,
       Button({ label: "Supprimer", icon: "trash", variant: "danger", size: "small", onClick: async (e) => {
         if (!await confirmDialog({ title: `Supprimer ${plural(items.length, "article")} ?`, text: "Les dépenses déjà reçues restent dans le registre.", confirmLabel: "Supprimer", danger: true })) return;
         await guard(e.currentTarget, async () => { for (const t of items) await send(`/api/todos/${t.id}`, "DELETE"); selected.clear(); await refreshAll(); }, { success: "Articles supprimés" });
-      } }));
+      } })].filter(Boolean));
   }
 
   drawToolbar();
