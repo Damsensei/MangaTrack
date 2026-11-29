@@ -24,6 +24,11 @@ STATIC = Path(__file__).parent / "static"
 PUBLIC_ASSETS = {"style.css", "login.js", "setup.js", "theme.js", "icon.svg", "manifest.webmanifest",
                  "icon-192.png", "icon-512.png", "icon-maskable-512.png"}
 PRIVATE_ASSETS = {"app.js", "charts.js", "features.js", "library.js", "v3.js", "offline.js", "reading.js", "store.js", "series.js", "settings.js", "discover.js", "stats.js"}
+# Front 4.0 (modules ES natifs, sans build) : liste blanche par motif, jamais de chemin libre.
+# Feuilles de style publiques (utilisables avant connexion) ; scripts réservés à une session.
+V4_STATIC = STATIC / "v4"
+V4_PUBLIC = re.compile(r"css/[a-z0-9-]{1,40}\.css")
+V4_PRIVATE = re.compile(r"(main|(core|pages)/[a-z0-9-]{1,40})\.js")
 TODO_STATUSES = ("a_acheter", "commande", "achete", "abandonne")
 
 
@@ -34,12 +39,16 @@ def _asset_version():
     for path in sorted(STATIC.iterdir()):
         if path.is_file():
             digest.update(path.name.encode() + path.read_bytes())
+    if V4_STATIC.is_dir():  # modules importés par main.js : une modification change aussi la version
+        for path in sorted(V4_STATIC.rglob("*")):
+            if path.is_file():
+                digest.update(path.relative_to(V4_STATIC).as_posix().encode() + path.read_bytes())
     return digest.hexdigest()[:10]
 
 
 ASSET_VERSION = _asset_version()
 APP_VERSION = "3.3"  # affichée (connexion, Réglages) : permet de vérifier ce qui tourne réellement
-_ASSET_URL = re.compile(r"(/assets/[\w.-]+)(?=[\"'])")
+_ASSET_URL = re.compile(r"(/assets/[\w./-]+)(?=[\"'])")
 
 
 def page(name):
@@ -216,6 +225,22 @@ def asset(filename: str, request: Request):
     # « no-cache » = revalidation à chaque chargement (ETag / Last-Modified) : une nouvelle
     # version (couleurs, scripts) s'affiche dès le déploiement, sans vider le cache.
     return FileResponse(STATIC / filename, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/assets/v4/{path:path}")
+def asset_v4(path: str, request: Request):
+    """Front 4.0. Le motif exclut « .. », les barres obliques inverses et tout fichier hors liste."""
+    public = V4_PUBLIC.fullmatch(path)
+    if not public and not V4_PRIVATE.fullmatch(path):
+        raise HTTPException(status_code=404)
+    if not public:
+        current_user(request)
+    target = V4_STATIC / path
+    if not target.is_file():
+        raise HTTPException(status_code=404)
+    # Type MIME imposé : un module ES servi en text/plain est refusé par le navigateur.
+    media_type = "text/css" if public else "text/javascript"
+    return FileResponse(target, media_type=media_type, headers={"Cache-Control": "no-cache"})
 
 
 # ---- données ------------------------------------------------------------------

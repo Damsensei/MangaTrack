@@ -1,0 +1,172 @@
+/* MangaTrack 4.0 — jetons du design system (docs/DESIGN-SYSTEM.md).
+   Toute valeur de couleur, d'espace, de rayon ou d'ombre utilisée ailleurs passe par ces jetons.
+   Thème : <html data-theme="light|dark"> (theme.js) ; sans attribut = préférence du système. */
+
+:root {
+  color-scheme: light;
+
+  /* Papier & encre */
+  --bg: #f7f5f1;
+  --surface: #ffffff;
+  --surface-2: #efebe4;
+  --surface-3: #e6e1d8;
+  --border: #e4dfd6;
+  --border-strong: #8a8478;
+  --text: #1c1b20;
+  --muted: #5c5866;
+  --overlay: rgb(28 27 32 / .45);
+
+  /* Action — rien d'autre que l'action, la sélection et le focus */
+  --brand: #3f3cbb;
+  --brand-hover: #34319f;
+  --brand-ink: #ffffff;
+  --brand-soft: #ebeafb;
+  --focus: rgb(63 60 187 / .35);
+
+  /* États de tome (et sémantique : erreur = missing, avertissement = loan) */
+  --st-read: #1e7a4c;
+  --st-owned: #3e4a5c;
+  --st-missing: #b9321f;
+  --st-ordered: #1d5fbf;
+  --st-unreleased: #6a6774;
+  --st-loan: #9a5800;
+  --st-gold: #8a6500;
+  --on-state: #ffffff;           /* texte posé sur un aplat d'état */
+  --soft-mix: 12%;
+
+  /* Pastilles posées sur une couverture (identiques dans les deux thèmes : la couverture ne change pas) */
+  --on-cover-bg: rgb(0 0 0 / .72);
+  --on-cover: #ffffff;
+  --on-cover-read: #7fe0ae;
+  --on-cover-missing: #ff9d8c;
+  --on-cover-ordered: #9cc4ff;
+  --on-cover-loan: #f6c27a;
+  --on-cover-gold: #f1cf6b;
+
+  /* Typographie */
+  --font: system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-title: system-ui, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fs-xs: .75rem;
+  --fs-s: .875rem;
+  --fs-m: 1rem;
+  --fs-l: 1.2rem;
+  --fs-xl: 1.44rem;
+  --fs-2xl: 1.73rem;
+  --fs-3xl: 2.07rem;
+  --lh: 1.5;
+  --lh-title: 1.2;
+  --fw-regular: 400;
+  --fw-semi: 600;
+  --fw-bold: 700;
+
+  /* Espacements (base 4 px) */
+  --sp-1: .25rem;
+  --sp-2: .5rem;
+  --sp-3: .75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+
+  /* Rayons : 3 valeurs (+ pilule réservée aux Chip) */
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 16px;
+  --r-pill: 999px;
+
+  /* Ombres : 2 valeurs */
+  --sh-1: 0 1px 2px rgb(20 18 30 / .06);
+  --sh-2: 0 8px 24px -8px rgb(20 18 30 / .18);
+
+  /* Gabarits */
+  --tap: 44px;                   /* cible tactile minimale */
+  --control-h: 44px;             /* boutons et champs (mobile) */
+  --control-h-s: 36px;           /* variante dense (desktop uniquement) */
+  --header-h: 60px;
+  --bottombar-h: 64px;
+  --rail-w: 88px;
+  --sidebar-w: 232px;
+  --content-max: 1680px;
+  --tile: 44px;                  /* case de tome */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur: 160ms;
+}
+
+/* États dérivés : fond teinté et teinte de fond des couvertures de remplacement */
+:root {
+  --st-read-soft: color-mix(in srgb, var(--st-read) var(--soft-mix), var(--surface));
+  --st-owned-soft: color-mix(in srgb, var(--st-owned) var(--soft-mix), var(--surface));
+  --st-missing-soft: color-mix(in srgb, var(--st-missing) var(--soft-mix), var(--surface));
+  --st-ordered-soft: color-mix(in srgb, var(--st-ordered) var(--soft-mix), var(--surface));
+  --st-unreleased-soft: color-mix(in srgb, var(--st-unreleased) var(--soft-mix), var(--surface));
+  --st-loan-soft: color-mix(in srgb, var(--st-loan) var(--soft-mix), var(--surface));
+  --st-gold-soft: color-mix(in srgb, var(--st-gold) var(--soft-mix), var(--surface));
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111014;
+  --surface: #1a191f;
+  --surface-2: #24222a;
+  --surface-3: #2c2a33;
+  --border: #2e2c35;
+  --border-strong: #6f6b78;
+  --text: #ecebf0;
+  --muted: #a19dab;
+  --overlay: rgb(0 0 0 / .6);
+  --brand: #9d9bff;
+  --brand-hover: #b3b1ff;
+  --brand-ink: #111014;
+  --brand-soft: #26244a;
+  --focus: rgb(157 155 255 / .45);
+  --st-read: #5ccf95;
+  --st-owned: #b4bfd0;
+  --st-missing: #ff8b78;
+  --st-ordered: #80b4ff;
+  --st-unreleased: #9c99a6;
+  --st-loan: #f0b155;
+  --st-gold: #e9c158;
+  --on-state: #111014;
+  --soft-mix: 16%;
+  --sh-1: none;
+  --sh-2: 0 8px 24px -8px rgb(0 0 0 / .5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #111014;
+    --surface: #1a191f;
+    --surface-2: #24222a;
+    --surface-3: #2c2a33;
+    --border: #2e2c35;
+    --border-strong: #6f6b78;
+    --text: #ecebf0;
+    --muted: #a19dab;
+    --overlay: rgb(0 0 0 / .6);
+    --brand: #9d9bff;
+    --brand-hover: #b3b1ff;
+    --brand-ink: #111014;
+    --brand-soft: #26244a;
+    --focus: rgb(157 155 255 / .45);
+    --st-read: #5ccf95;
+    --st-owned: #b4bfd0;
+    --st-missing: #ff8b78;
+    --st-ordered: #80b4ff;
+    --st-unreleased: #9c99a6;
+    --st-loan: #f0b155;
+    --st-gold: #e9c158;
+    --on-state: #111014;
+    --soft-mix: 16%;
+    --sh-1: none;
+    --sh-2: 0 8px 24px -8px rgb(0 0 0 / .5);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root { --control-h: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

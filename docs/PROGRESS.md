@@ -56,9 +56,11 @@ la sauvegarde `backups/pre-migration-v0-*.db` créée par la migration de la bas
 | --- | --- | --- |
 | Outillage : jeux de données `tools/devdata.py` (vide 0 / petit 53 / moyen 794 / complexe 712 / grand 4 515 tomes), serveur isolé `tools/devserver.py` | ✅ | générés en ≤ 3 s |
 | Mesure initiale (grand) | ✅ | /api/data 6,9 Mo (256 Ko gzip) 0,7 s ; /api/stats 0,5 s ; /api/plan 0,85 s |
-| Audits parallèles (8 agents : ux-designer, graphiste, utilisateur-simple, utilisateur-avance, utilisateur-geek, product-owner, architecte-backend, devops-secops) | ⏳ | rapports attendus dans docs/audit-4.0/*.md ; captures avant dans tests/e2e/screenshots/avant/ |
-| Confrontation + plan (docs/REFONTE-PLAN.md) | ⬜ | |
-| Implémentation | ⬜ | |
+| Audits parallèles (8 agents) | ✅ | 8 rapports docs/audit-4.0/*.md ; ~300 captures avant (tests/e2e/screenshots/avant/) ; coupure API la nuit, reprise le 29/11 matin |
+| Confrontation + plan | ✅ | docs/REFONTE-PLAN.md (arbitrages, états de tome, contrat d'API, lots, critères de sortie) |
+| L1 backend (ledger v6, précommande v7, listes v8, fiche agrégée, stats filtrables, sécurité, perf, CI build) | ⏳ | agent backend |
+| L2 socle front v4 + design system + Paramètres | ⏳ | agent web |
+| L3 Collection/fiche série · L4 Accueil/Stats · L5 Achats/Magasin | ⬜ | après L2 |
 | Validation QA + utilisateurs, cycles de correction | ⬜ | |
 | Livraison Git (main) | ⬜ | |
 

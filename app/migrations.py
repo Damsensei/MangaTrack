@@ -143,7 +143,54 @@ def _v5(connection):
            WHERE v.number IS NOT NULL AND v.number <= r.read_upto""")
 
 
-MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5)]
+def _v6(connection):
+    """Registre des dépenses (`ledger`), source unique de « payé ».
+
+    Reprise sans double comptage : achats reçus de la liste (prix, port, remboursement),
+    puis prix payés des premiers exemplaires **seulement** pour les tomes sans achat reçu
+    (la réception recopiait le même prix dans volume_notes), puis exemplaires
+    supplémentaires (achat, revente). Aucune donnée d'origine n'est modifiée."""
+    from . import ledger
+    _add(connection, "todos", "refunded_at", "TEXT")
+    for column in ("paid_price REAL", "purchase_date TEXT", "shop TEXT"):
+        name, ddl = column.split(" ")
+        _add(connection, "local_box_possessions", name, ddl)
+    _script(connection, ledger.SCHEMA)
+    ledger.rebuild(connection)
+
+
+def _v7(connection):
+    """Précommande : statut `precommande` (commande d'un tome non paru), engagée sans être
+    payée, débitée à la réception. Reprise : une commande passée avant la date de sortie
+    connue du tome devient une précommande. `expected_at` = sortie attendue (information)."""
+    _add(connection, "todos", "expected_at", "TEXT")
+    connection.execute(
+        """UPDATE todos SET status='precommande', expected_at=(SELECT release_date FROM volumes WHERE volumes.id=todos.ref_id)
+           WHERE status='commande' AND kind='volume' AND EXISTS (
+               SELECT 1 FROM volumes v WHERE v.id=todos.ref_id AND v.release_date IS NOT NULL
+               AND COALESCE(v.date_precision, '') <> 'paru'
+               AND v.release_date > COALESCE(todos.ordered_at, substr(todos.created_at, 1, 10)))""")
+
+
+def _v8(connection):
+    """Listes (favoris, collections personnalisées, filtres sauvegardés) et préférences
+    d'interface ; priorité et favori d'une série."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS lists (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, payload TEXT,
+        position INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS list_items (
+        list_id INTEGER NOT NULL, ref_kind TEXT NOT NULL, ref_id TEXT NOT NULL, added_at TEXT,
+        PRIMARY KEY (list_id, ref_kind, ref_id)
+    );
+    CREATE INDEX IF NOT EXISTS list_items_ref ON list_items(ref_kind, ref_id)
+    """)
+    _add(connection, "series_personal", "priority", "INTEGER")
+    _add(connection, "series_personal", "favorite", "INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8)]
 LATEST = MIGRATIONS[-1][0]
 
 
