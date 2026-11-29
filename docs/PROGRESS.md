@@ -49,3 +49,17 @@ B-03 objectifs (compléter N séries, budget annuel) puis B-05 alertes « prix c
 
 Avant déploiement (accord requis) : construire l'image en CI, déployer via Semaphore, vérifier
 la sauvegarde `backups/pre-migration-v0-*.db` créée par la migration de la base réelle (v0 → v5).
+
+## Mission Refonte 4.0 (démarrée le 2026-11-29) — voir docs/MISSION-REFONTE.md
+
+| Étape | Statut | Preuve |
+| --- | --- | --- |
+| Outillage : jeux de données `tools/devdata.py` (vide 0 / petit 53 / moyen 794 / complexe 712 / grand 4 515 tomes), serveur isolé `tools/devserver.py` | ✅ | générés en ≤ 3 s |
+| Mesure initiale (grand) | ✅ | /api/data 6,9 Mo (256 Ko gzip) 0,7 s ; /api/stats 0,5 s ; /api/plan 0,85 s |
+| Audits parallèles (8 agents : ux-designer, graphiste, utilisateur-simple, utilisateur-avance, utilisateur-geek, product-owner, architecte-backend, devops-secops) | ⏳ | rapports attendus dans docs/audit-4.0/*.md ; captures avant dans tests/e2e/screenshots/avant/ |
+| Confrontation + plan (docs/REFONTE-PLAN.md) | ⬜ | |
+| Implémentation | ⬜ | |
+| Validation QA + utilisateurs, cycles de correction | ⬜ | |
+| Livraison Git (main) | ⬜ | |
+
+Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/audit-4.0/.
