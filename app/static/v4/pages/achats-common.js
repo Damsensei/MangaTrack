@@ -88,6 +88,25 @@ export function isReleased(v) {
  * Comparateur multi-boutiques (POST /api/search), affiché dans un <details> : n'appelle le serveur
  * qu'à l'ouverture. Les boutiques sans aperçu (ou connecteur coupé) donnent un lien seulement.
  */
+export function ShoppingSearch({ query, volume } = {}) {
+  const label = volume ? `${volume.series} — tome ${volume.number}` : query.trim();
+  const item = volume ? { kind: "volume", ref_id: volume.id, label } : { kind: "libre", label };
+  const actions = h("div", { class: "btn-row" });
+  const showList = () => actions.replaceChildren(Button({ label: "Voir la liste d’achats", href: "#/achats" }));
+  const saved = store.todos().some((row) => ["a_acheter", "commande", "precommande"].includes(row.status)
+    && (volume ? row.kind === "volume" && row.ref_id === volume.id : row.kind === "libre" && row.label === label));
+  if (saved) showList();
+  else actions.append(Button({ label: "Ajouter à la liste d’achats", icon: "plus", onClick: (event) =>
+    guard(event.currentTarget, async () => {
+      await send("/api/todos", "POST", item, { noQueue: true });
+      showList();
+      await store.reloadTodos().catch(() => {});
+    }, { success: "Liste d’achats mise à jour." }),
+  }));
+  return h("section", { class: "card stack-s" }, h("h2", { text: label }), actions,
+    PriceCompare({ volume, query: volume ? undefined : query }));
+}
+
 export function PriceCompare({ volume, query } = {}) {
   const body = h("div", { class: "stack-s compare-body" });
   const details = h("details", { class: "compare" }, h("summary", {}, icon("euro"), "Comparer les prix en boutique"), body);

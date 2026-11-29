@@ -250,6 +250,47 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
 
+    def test_v4_shops_and_previous_missing_volumes(self):
+        context, page, external, errors = self.open(390, 844)
+        query = "Naruto Two Blue Vortex tome 1"
+        try:
+            page.route("**/api/search", lambda route: route.fulfill(json={
+                "results": [{"name": "Librairie Démo", "status": "ok", "url": self.base,
+                             "results": [{"price": 7.5, "match": True, "url": self.base}]}],
+            }))
+            search = page.locator("#global-search")
+            search.fill(query)
+            page.get_by_role("link", name="Rechercher hors de ma collection").click()
+            page.get_by_text("Comparer les prix en boutique", exact=True).click()
+            page.get_by_text("Librairie Démo", exact=True).wait_for(timeout=5000)
+            page.get_by_role("button", name="Ajouter à la liste d’achats").click()
+            page.get_by_role("link", name="Voir la liste d’achats").wait_for(timeout=5000)
+            self.assertTrue(any(t["label"] == query for t in context.request.get("/api/todos").json()))
+
+            data = context.request.get("/api/data").json()
+            vols = {v["number"]: v for v in data["volumes"] if v["series"] == "Brume Céleste"}
+            headers = {"X-Requested-With": "fetch"}
+            for number in (2, 4):
+                self.assertTrue(context.request.put(f"/api/volumes/{vols[number]['id']}/owned",
+                                                    data={"owned": False}, headers=headers).ok)
+            page.goto("/#/collection?q=Brume")
+            page.reload()
+            page.locator(".lib-results a[href^='#/serie']").first.click()
+            page.locator(f'.vol-grid a[data-volume-id="{vols[4]["id"]}"]').click()
+            page.get_by_text("Marquer aussi les tomes précédents comme possédés ? 2").wait_for(timeout=5000)
+            page.get_by_role("button", name="Marquer ce tome et les précédents").click()
+            page.get_by_role("button", name="Retirer de la collection").wait_for(timeout=5000)
+            data = context.request.get("/api/data").json()
+            updated = {v["id"]: v for v in data["volumes"]}
+            for number in (2, 4):
+                self.assertEqual(updated[vols[number]["id"]]["state"], "possede")
+                self.assertFalse(updated[vols[number]["id"]]["read"])
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+
     def test_desktop_tour(self):
         self.tour(1280, 900, "desktop")
 

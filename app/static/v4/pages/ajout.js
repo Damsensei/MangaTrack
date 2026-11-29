@@ -10,12 +10,12 @@ import { get, send } from "../core/api.js";
 import { href } from "../core/router.js";
 import { Button, EmptyState, Field, Notice, PageHead, Segmented, Tag, guard, h, icon, input, toast } from "../core/ui.js";
 import { plural } from "../core/format.js";
-import { ensureCss } from "./achats-common.js";
+import { ShoppingSearch, ensureCss } from "./achats-common.js";
 
 export function render(root, params, ctx) {
   ensureCss("achats");
   ctx.setTitle("Ajouter une série");
-  const field = input({ name: "q", type: "search", placeholder: "Titre de la série", autocomplete: "off", enterkeyhint: "search", "aria-label": "Titre de la série", value: params.query?.q || "" });
+  const field = input({ name: "q", type: "search", maxlength: 200, placeholder: "Titre de la série", autocomplete: "off", enterkeyhint: "search", "aria-label": "Titre de la série", value: params.query?.q || "" });
   const results = h("div", { class: "stack-s", "aria-live": "polite" });
   const formHost = h("div");
   let timer = null;
@@ -36,12 +36,12 @@ export function render(root, params, ctx) {
       h("p", { class: "muted xs", text: "Import : CSV, Excel ou liste d'ISBN, dans Paramètres › Ma collection et données." }))));
 
   async function search() {
-    const q = field.value.trim();
+    const q = field.value.trim().slice(0, 200);
     const mine = ++token;
     if (q.length < 2) { results.replaceChildren(); return; }
     let found = [];
     try { found = (await get(`/api/catalog/search?q=${encodeURIComponent(q)}`)).local || []; } catch (error) {
-      if (mine === token) results.replaceChildren(Notice({ tone: "warn", text: error.message }));
+      if (mine === token) results.replaceChildren(Notice({ tone: "warn", text: error.message }), ShoppingSearch({ query: q }));
       return;
     }
     if (mine !== token) return;
@@ -54,7 +54,8 @@ export function render(root, params, ctx) {
           ? h("span", { class: "row" }, Tag("Dans ma collection", { tone: "read", icon: "check" }), Button({ label: "Ouvrir", size: "small", variant: "ghost", href: href("/serie", r.series_id) }))
           : Button({ label: "Suivre", icon: "plus", size: "small", variant: "primary", onClick: (e) => follow(r, e.currentTarget) }))))
         : EmptyState({ icon: "search", title: "Série inconnue du catalogue", text: "Créez-la vous-même : titre et tomes possédés suffisent." }),
-      h("div", { class: "btn-row" }, createBtn));
+      h("div", { class: "btn-row" }, createBtn),
+      ...(!found.some((r) => r.in_collection) ? [ShoppingSearch({ query: q })] : []));
   }
 
   async function follow(r, btn) {

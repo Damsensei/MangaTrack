@@ -14,7 +14,7 @@ import {
   Button, Cover, EmptyState, Field, Modal, Notice, PageHead, Switch, Tag, VolumeTile, guard, h, icon, input, toast,
 } from "../core/ui.js";
 import { date, eur, plural, ranges } from "../core/format.js";
-import { PriceCompare, PriceTag, catalogPrice, ensureCss, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
+import { PriceCompare, PriceTag, ShoppingSearch, catalogPrice, ensureCss, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
 
 // ------------------------------------------------------------------ panier (IndexedDB)
 const DB_NAME = "manga-offline-panier";
@@ -71,7 +71,7 @@ export async function render(root, params, ctx) {
   let planRes = null;
   let planToken = 0;
 
-  const field = input({ name: "q", type: "search", placeholder: "ISBN ou titre", autocomplete: "off", enterkeyhint: "search", "aria-label": "ISBN ou titre", value: params.query?.isbn || params.query?.q || "" });
+  const field = input({ name: "q", type: "search", maxlength: 200, placeholder: "ISBN ou titre", autocomplete: "off", enterkeyhint: "search", "aria-label": "ISBN ou titre", value: params.query?.isbn || params.query?.q || "" });
   const canScan = "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia);
   const form = h("form", { class: "shop-search", role: "search" },
     icon("search", "shop-search-ico"), field,
@@ -106,7 +106,8 @@ export async function render(root, params, ctx) {
     }
     const res = globalSearch(q, { limit: 6 });
     if (!res.series.length) {
-      answer.replaceChildren(EmptyState({ icon: "search", title: "Pas dans votre collection", text: `Aucune série ne correspond à « ${q} ». Si vous l'achetez, ajoutez d'abord la série.`, action: { label: "Ajouter cette série", icon: "plus", href: href("/ajout", { q }) } }));
+      answer.replaceChildren(EmptyState({ icon: "search", title: "Pas dans votre collection", action: { label: "Ajouter cette série", icon: "plus", href: href("/ajout", { q }) } }),
+        ShoppingSearch({ query: q.slice(0, 200) }));
       return;
     }
     if (res.series.length === 1) { showSeries(res.series[0]); return; }
@@ -169,7 +170,7 @@ export async function render(root, params, ctx) {
         await store.load({ force: true });
         const mine = store.byIsbn(res.isbn);
         if (mine) showVolume(mine);
-      }, { success: "Série ajoutée à votre collection" }) }))));
+      }, { success: "Série ajoutée à votre collection" }) })), ShoppingSearch({ volume: v })));
   }
 
   function showUnknownIsbn(isbn) {

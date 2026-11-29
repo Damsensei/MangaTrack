@@ -54,3 +54,7 @@ git push origin feature/standalone-v3
 ```
 
 La mise en production est prévue depuis main d’après MISSION-REFONTE.md. Vérifier la révision dans Semaphore et intégrer la branche par revue avant toute exécution de la tâche.
+
+## Suivi des demandes utilisateur après publication de main
+
+Voir les deux demandes et leurs critères dans [BACKLOG.md](BACKLOG.md). Le parcours v4 test_v4_shops_and_previous_missing_volumes vérifie la recherche globale de Naruto Two Blue Vortex, le rendu d’une réponse boutique simulée, l’écriture réelle en liste d’achats et le marquage groupé de deux tomes avec lecture inchangée. Aucun site marchand réel n’a été interrogé par ce test.

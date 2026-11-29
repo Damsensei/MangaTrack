@@ -6,7 +6,7 @@ import { send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href, navigate } from "../core/router.js";
 import { Button, Cover, EmptyState, Gauge, Legend, PageHead, Segmented, Sheet, Tag, VolumeTile, guard, h, volumeLabel } from "../core/ui.js";
-import { date, eur } from "../core/format.js";
+import { date, eur, ranges } from "../core/format.js";
 import { cameFrom, smartBack } from "./collection-shared.js";
 
 let sheet = null;
@@ -66,16 +66,26 @@ export function update(params) {
     label,
     onClick: (event) => guard(event.currentTarget, async () => {
       const origin = sheet;
-      await send(`/api/volumes/${id}/${path}`, method, payload, { noQueue: true });
+      await send(path, method, payload, { noQueue: true });
       await store.load({ force: true });
       if (sheet === origin) update(params);
     }),
   });
+  const released = (volume) => volume.state === "manquant" || (volume.release_date && volume.release_date <= store.data()?.today);
+  const earlier = store.volumesOf(v.edition_id).filter((volume) => Number.isInteger(volume.number) && volume.number > 0
+    && volume.number < v.number && released(volume) && !["lu", "possede", "commande", "precommande"].includes(store.volumeState(volume).state) && !store.todoFor(volume.id));
+  const covered = ranges([...earlier.map((volume) => volume.number), v.number]);
+  const canOwn = st.owned || released(v);
   const actions = h("div", { class: "btn-row" },
-    st.owned || v.release_date && v.release_date <= store.data()?.today || v.state === "manquant"
-      ? action(st.owned ? "Retirer de la collection" : "Marquer possédé", "owned", "PUT", { owned: !st.owned })
+    canOwn
+      ? action(st.owned ? "Retirer de la collection" : "Marquer possédé", `/api/volumes/${id}/owned`, "PUT", { owned: !st.owned })
       : null,
-    st.owned ? action(st.read ? "Marquer non lu" : "Marquer lu", "read", "POST", { read: !st.read }) : null);
+    st.owned ? action(st.read ? "Marquer non lu" : "Marquer lu", `/api/volumes/${id}/read`, "POST", { read: !st.read }) : null);
+  const fill = canOwn && !st.owned && Number.isInteger(v.number) && earlier.length && covered.length <= 500
+    ? h("div", { class: "stack-s" },
+      h("p", { text: `Marquer aussi les tomes précédents comme possédés ? ${ranges(earlier.map((volume) => volume.number))}` }),
+      action("Marquer ce tome et les précédents", `/api/editions/${encodeURIComponent(v.edition_id)}/owned-range`, "POST", { numbers: covered, owned: true }))
+    : null;
   const back = cameFrom();
   sheet = Sheet({
     title: `${v.series} — tome ${v.number}`,
@@ -83,7 +93,7 @@ export function update(params) {
       h("div", { class: "row" }, h("div", { class: "thumb thumb--m" }, Cover({ src: v.image, title: v.series, number: v.number })),
         h("div", { class: "stack-s" }, h("p", { text: volumeLabel(v, st) }), h("p", { class: "muted small", text: `${v.edition} · ${v.publisher}` }))),
       h("dl", { class: "kv" }, h("dt", { text: "Sortie" }), h("dd", { text: date(v.release_date) }), h("dt", { text: "ISBN" }), h("dd", { text: v.isbn || "—" }),
-        h("dt", { text: "Prix neuf" }), h("dd", { text: eur(v.price_new) })), actions),
+        h("dt", { text: "Prix neuf" }), h("dd", { text: eur(v.price_new) })), actions, fill),
     onClose: (reason) => {
       sheet = null;
       if (reason === "route") return;

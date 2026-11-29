@@ -23,3 +23,8 @@ Légende : P0 bloquant · P1 important · P2 confort. Chaque élément a un crit
 | B-16 | P2 | Recommandations locales sans AniList (auteurs, genres, éditeurs de la collection) | idées affichées connecteurs coupés | algorithme existant dépend d'AniList pour « fans aiment aussi » |
 
 Réalisé dans ce lot : voir `CHANGELOG.md` 3.0.0 et `docs/PROGRESS.md`.
+
+## Demandes utilisateur après la reprise v4
+
+- Recherche hors collection (ex. Naruto Two Blue Vortex) : proposer un ajout à la liste d’achats et les offres des boutiques configurées. Première version disponible dans Ajouter et Mode magasin. Un titre libre peut être ajouté sans créer la série. Un tome connu par ISBN conserve sa référence. Pour la suite, proposer le choix du tome et de l’édition depuis les résultats catalogue par titre, et permettre de rattacher un article libre à un tome identifié.
+- Possession d’un tome supérieur (ex. tome 22) : proposer de cocher ensemble le tome choisi et les précédents manquants de la même édition, après action explicite. Première version dans le panneau du tome. Conserver la distinction possession/lecture et réserver toute écriture comptable au parcours d’achat. Étendre la proposition à l’achat et à la réception, avec validation des cas multiéditions et des commandes.

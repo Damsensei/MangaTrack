@@ -97,7 +97,8 @@ function renderResults() {
       }
     }
     if (!groups.length) groups.push(h("p", { class: "search-footer muted", text: "Aucun résultat dans votre collection." }));
-    groups.push(h("a", { class: "search-footer", href: href("/collection", { q: query }), on: { click: closeResults } }, "Voir tous les résultats dans la collection"));
+    groups.push(h("a", { class: "search-footer", href: href("/collection", { q: query }), on: { click: closeResults } }, "Voir tous les résultats dans la collection"),
+      h("a", { class: "search-footer", href: href("/ajout", { q: query.slice(0, 200) }), on: { click: closeResults } }, "Rechercher hors de ma collection"));
   }
   panel.replaceChildren(...groups);
   panel.hidden = false;
@@ -118,7 +119,7 @@ input.addEventListener("keydown", (e) => {
     const list = options();
     const target = list[activeIndex] || list[0];
     if (target) { navigate(target.getAttribute("href")); input.value = ""; closeResults(); input.blur(); }
-    else if (input.value.trim()) { navigate(href("/collection", { q: input.value.trim() })); closeResults(); }
+    else if (input.value.trim()) { navigate(href("/ajout", { q: input.value.trim().slice(0, 200) })); closeResults(); }
   }
 });
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".global-search")) closeResults(); });
