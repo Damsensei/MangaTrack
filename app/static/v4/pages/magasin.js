@@ -230,7 +230,7 @@ export async function render(root, params, ctx) {
 
   function drawOnline() {
     if (!onlineKey) { online.replaceChildren(); return; }
-    const { res, error, label } = onlineCtx;
+    const { res, error, label, volume } = onlineCtx;
     const head = h("div", { class: "row-between shopres-head" },
       h("h2", {}, icon("store"), " En boutique"), h("span", { class: "muted xs", text: label }));
     if (error) {

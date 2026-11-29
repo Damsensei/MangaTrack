@@ -1,0 +1,84 @@
+/* Prix et valeur (pages/prix-common.js) — panneau tome, fiche série, Achats › Budget, Paramètres.
+   Payé réel et valeur estimée : deux montants côte à côte, jamais fusionnés. La source « barème »
+   (estimation) est hachurée, comme un état non observé ; aucune couleur ne porte seule l'information
+   (libellé, Tag « estimation »). Jetons uniquement (docs/DESIGN-SYSTEM.md). */
+
+/* ------------------------------------------------------------------ lien externe */
+.ext-link { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
+.ext-link .ico-s { flex: none; }
+
+/* ------------------------------------------------------------------ panneau tome : « Prix et valeur » */
+.tome-value { min-width: 0; }
+.tome-value > .h3 { margin: 0; }
+.value-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.value-amount { font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: var(--lh-title); }
+.value-source { margin: 0; overflow-wrap: anywhere; }
+.value-sub { margin: var(--sp-2) 0 0; font-size: var(--fs-s); font-weight: var(--fw-semi); }
+.value-shops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.value-shop {
+  display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0;
+  padding-block: var(--sp-2); border-bottom: 1px solid var(--border);
+}
+.value-shop:last-child { border-bottom: 0; }
+.value-shop-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.value-shop-main > .value-sub { margin: 0; }
+.value-shop-name { font-weight: var(--fw-semi); overflow-wrap: anywhere; }
+.value-shop-link { align-self: flex-start; min-height: var(--tap); font-size: var(--fs-s); }
+.value-google {
+  display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0;
+  margin-top: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-m); background: var(--surface-2);
+}
+.value-google p { margin: 0; overflow-wrap: anywhere; }
+.value-google.is-empty { background: transparent; border: 1px dashed var(--border-strong); }
+.value-google-title { font-weight: var(--fw-semi); }
+.value-google-desc p { margin-top: var(--sp-1); white-space: pre-line; }
+
+/* ------------------------------------------------------------------ fiche série */
+.serie-spend-item[data-tone="value"] dd .num { font-style: italic; }
+.serie-price-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0; }
+.serie-price-msg { margin: 0; overflow-wrap: anywhere; }
+.serie-price-msg:empty { display: none; }
+.serie-price-msg[data-tone="warn"] { color: var(--st-loan); font-weight: var(--fw-semi); }
+.serie-price-msg[data-tone="ok"] { color: var(--text); }
+
+/* ------------------------------------------------------------------ Achats › Budget */
+.value-card { min-width: 0; }
+.value-card h3 { margin: 0; }
+.value-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--sp-3); }
+.value-stat {
+  display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0;
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-m); background: var(--surface-2);
+  border-left: 4px solid var(--st-owned);
+}
+.value-stat[data-kind="value"] { border-left-style: dashed; border-left-color: var(--st-unreleased); }
+.value-stat .stat-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.value-stat .stat-value { font-size: var(--fs-2xl); }
+.value-stat[data-kind="value"] .stat-value { font-style: italic; }
+
+/* Barre de répartition par source (largeur = part des tomes, via --p) */
+.value-split {
+  display: flex; width: 100%; height: 12px; overflow: hidden;
+  border-radius: var(--r-pill); background: var(--surface-3);
+}
+.value-split-part { flex: 0 0 calc(var(--p) * 1%); min-width: 2px; }
+.value-split-part + .value-split-part { border-left: 2px solid var(--surface); }
+.value-split-part[data-source="boutique"], .value-swatch[data-source="boutique"] { background: var(--st-owned); }
+.value-split-part[data-source="googlebooks"], .value-swatch[data-source="googlebooks"] { background: var(--st-ordered); }
+.value-split-part[data-source="bareme"], .value-swatch[data-source="bareme"] {
+  background: repeating-linear-gradient(45deg, var(--st-unreleased) 0 3px, var(--st-unreleased-soft) 3px 6px);
+}
+.value-sources { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.value-source-row {
+  display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); min-height: var(--tap);
+  border-bottom: 1px solid var(--border); font-size: var(--fs-s);
+}
+.value-source-row:last-child { border-bottom: 0; }
+.value-source-row .grow { min-width: 0; overflow-wrap: anywhere; }
+.value-swatch { flex: none; width: 14px; height: 14px; border-radius: var(--r-s); }
+.value-group-head { flex-wrap: wrap; gap: var(--sp-2); }
+.value-group-head .value-sub { margin: 0; }
+.value-table-label { font-weight: var(--fw-regular); text-align: left; overflow-wrap: anywhere; min-width: 140px; }
+.value-table td:nth-child(4) { font-style: italic; }
+/* En-têtes de ligne : pas le fond collant des en-têtes de colonne (survol de ligne continu) */
+.value-table tbody th { position: static; background: transparent; border-bottom: 1px solid var(--border); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-s); color: var(--text); white-space: normal; }
+.value-table tbody tr:last-child th { border-bottom: 0; }

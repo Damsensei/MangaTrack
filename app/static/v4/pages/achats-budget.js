@@ -2,7 +2,8 @@
    aucun recalcul côté client, donc un seul « payé » partout.
    - payé = registre des dépenses (achats + port − remboursements) ;
    - engagé = commandes en cours + précommandes imputées au mois (pas encore payées) ;
-   - sorties prévues = tomes suivis à paraître ce mois, au prix public ou estimé (pas engagés). */
+   - sorties prévues = tomes suivis à paraître ce mois, au prix public ou estimé (pas engagés) ;
+   - valeur actuelle estimée = carte à part (achats-valeur.js, /api/valuation), jamais additionnée au payé. */
 
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
@@ -12,6 +13,7 @@ import {
 } from "../core/ui.js";
 import { date, eur, month as fmtMonth, num, plural } from "../core/format.js";
 import { budgetSettings, fetchOverview, moneyInput, readMoney, thisMonth, today } from "./achats-common.js";
+import { ValueCard } from "./achats-valeur.js";
 
 const shift = (ym, delta) => {
   const [y, m] = ym.split("-").map(Number);
@@ -24,6 +26,7 @@ export function render(body, params) {
   let token = 0;
   const host = h("div", { class: "stack budget" });
   body.append(host);
+  let valueCard = ValueCard(); // indépendante du mois affiché : rechargée seulement après un achat
 
   async function draw() {
     const mine = ++token;
@@ -41,6 +44,7 @@ export function render(body, params) {
       monthNav(),
       hero(ov),
       cards(ov),
+      valueCard,
       ov.month === thisMonth() ? null : Notice({ text: "Mois passé ou à venir : l'« engagé » ne compte que les précommandes imputées à ce mois ; les commandes en cours comptent dans le mois courant." }),
       h("div", { class: "card-grid" }, annualCard(ov), seriesCard(ov, budgets), historyCard(ov)),
       ledgerCard(ledger),
@@ -237,7 +241,7 @@ export function render(body, params) {
   }
 
   draw();
-  const off = store.subscribe(() => draw(), "todos");
+  const off = store.subscribe(() => { valueCard = ValueCard(); draw(); }, "todos");
   return () => { off(); token += 1; };
 }
 

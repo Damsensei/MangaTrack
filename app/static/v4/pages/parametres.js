@@ -326,15 +326,64 @@ async function renderPrices(redraw) {
   const drawShops = () => shopList.replaceChildren(...shops.map((s, i) => h("li", { class: "list-row" },
     h("span", { class: "list-row-main" }, h("span", { text: s.name }),
       h("span", { class: "row" }, Tag(s.condition === "occasion" ? "Occasion" : "Neuf", { tone: s.condition === "occasion" ? "loan" : "owned", icon: s.condition === "occasion" ? "refresh" : "package" }),
-        s.auto ? Tag("Relevé de prix", { tone: "brand", icon: "euro" }) : null, s.preview ? Tag("Aperçu", { icon: "search" }) : null)),
+        s.auto ? Tag("Relevé de prix", { tone: "brand", icon: "euro" }) : null, s.preview ? Tag("Aperçu", { icon: "search" }) : null,
+        s.search_url ? Tag("Recherche directe", { icon: "store" }) : null)),
     Button({ label: `Modifier ${s.name}`, icon: "edit", variant: "ghost", iconOnly: true, onClick: () => editShop(shops, i, drawShops, expert) }))));
   drawShops();
-  const shopsCard = card("Boutiques", "Liens « Où l'acheter » des fiches et relevés de prix. {isbn}, {isbn10} et {query} (série + tome) sont remplacés dans l'adresse.",
+  const shopsCard = card("Boutiques", "Liens « Où l'acheter » des fiches, relevés de prix et recherche directe du mode magasin. {isbn}, {isbn10} et {query} (série + tome, ou saisie en magasin) sont remplacés dans l'adresse.",
     shopList,
     h("div", { class: "form-actions" },
       Button({ label: "Ajouter une boutique", icon: "plus", onClick: () => { shops.push({ id: `boutique${shops.length + 1}`, name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false, preview: "", browser_ua: false }); editShop(shops, shops.length - 1, drawShops, expert, true); } }),
       Button({ label: "Enregistrer les boutiques", variant: "primary", onClick: (e) => saveShops(shops, e.currentTarget, redraw) })));
-  return [budget, defaults, byPublisher, shopsCard];
+  return [budget, await referenceCard(st), defaults, byPublisher, shopsCard];
+}
+
+/** Barème de la valeur estimée (price_reference) : prix public neuf moyen d'un tome par catégorie.
+ *  Libellés et date : GET /api/valuation (reference_labels, reference_date) ; « Rétablir » = PUT {price_reference: {}}
+ *  (le serveur complète un barème partiel par les valeurs par défaut). */
+async function referenceCard(st) {
+  const info = await get("/api/valuation", { noQueue: true }).catch(() => null);
+  const current = { ...(info?.reference || {}), ...(st.price_reference || {}) };
+  const labels = info?.reference_labels || Object.fromEntries(Object.keys(current).map((k) => [k, k]));
+  const keys = Object.keys(labels);
+  const fields = keys.map((k) => Field({ label: `${labels[k]} (€)`, control: numberInput(`ref:${k}`, current[k], { min: "0.01", max: "1000", required: true }) }));
+  const status = h("p", { class: "muted xs", dataset: { testid: "bareme-date" }, text: info?.reference_date
+    ? `Valeurs par défaut du ${date(info.reference_date)}.` : info ? "Barème modifié par vous." : "" });
+  const reset = Button({ label: "Rétablir les valeurs par défaut", icon: "refresh", variant: "ghost", onClick: async (event) => {
+    const button = event.currentTarget;
+    if (!await confirmDialog({ title: "Rétablir le barème par défaut ?", text: "Vos prix de référence sont remplacés par les valeurs par défaut. Les prix observés (boutiques, Google Books) ne changent pas.", confirmLabel: "Rétablir" })) return;
+    const all = await saveSettings({ price_reference: {} }, button, "Barème par défaut rétabli.");
+    if (all) { const now = await get("/api/valuation", { noQueue: true }).catch(() => null); fill(all.price_reference || {}, now?.reference_date); }
+  } });
+  const el = form(async (data, button, formEl) => {
+    const values = {};
+    const bad = [];
+    for (const k of keys) {
+      const control = formEl.elements[`ref:${k}`];
+      const n = toNumber(data.get(`ref:${k}`));
+      const ok = n !== null && Number.isFinite(n) && n > 0 && n <= 1000;
+      control.setAttribute("aria-invalid", String(!ok));
+      if (ok) values[k] = Math.round(n * 100) / 100; else bad.push(labels[k]);
+    }
+    if (bad.length) { toast(`Prix de référence entre 0,01 et 1 000 € : ${bad.join(", ")}.`, { tone: "error" }); return; }
+    const all = await saveSettings({ price_reference: values }, button, "Barème enregistré : valeur estimée recalculée.");
+    if (all) { const now = await get("/api/valuation", { noQueue: true }).catch(() => null); fill(all.price_reference || values, now?.reference_date); }
+  },
+  h("div", { class: "form-grid form-grid--compact" }, fields), status,
+  h("div", { class: "form-actions" }, reset, submit()));
+  el.setAttribute("novalidate", "");
+  function fill(values, refDate) {
+    for (const k of keys) {
+      const control = el.elements[`ref:${k}`];
+      if (control && values[k] != null) { control.value = values[k]; control.removeAttribute("aria-invalid"); }
+    }
+    status.textContent = refDate ? `Valeurs par défaut du ${date(refDate)}.` : "Barème modifié par vous.";
+  }
+  return h("section", { class: "card stack", dataset: { testid: "bareme" } },
+    h("div", { class: "stack-s" }, h("h3", { text: "Barème de la valeur estimée" }),
+      h("p", { class: "muted small", text: "Une estimation, modifiable : le prix public neuf moyen d'un tome par catégorie. Il ne sert qu'à la « valeur actuelle estimée » des tomes sans prix observé (boutique configurée, puis Google Books) ; il n'entre jamais dans ce que vous avez payé." }),
+      h("p", { class: "muted xs", text: "Valeurs par défaut : ordre de grandeur des prix publics constatés en France, sans source officielle." })),
+    el);
 }
 
 function editShop(shops, index, redrawList, expert, isNew = false) {
@@ -346,6 +395,7 @@ function editShop(shops, index, redrawList, expert, isNew = false) {
     url: input({ name: "url", type: "url", value: s.url, required: true, maxlength: "500" }),
     buy: input({ name: "buy_url", type: "url", value: s.buy_url || "", maxlength: "500", placeholder: "facultatif" }),
     preview: select({ name: "preview", value: s.preview || "" }, [["", "Lien seul"], ["jsonld", "Aperçu : données produit"], ["vinted", "Aperçu : Vinted"]]),
+    search: input({ name: "search_url", type: "url", value: s.search_url || "", maxlength: "500", placeholder: "https://exemple.fr/recherche?q={query}" }),
   };
   const auto = h("input", { type: "checkbox", checked: Boolean(s.auto) });
   const ua = h("input", { type: "checkbox", checked: Boolean(s.browser_ua) });
@@ -355,6 +405,7 @@ function editShop(shops, index, redrawList, expert, isNew = false) {
       Field({ label: "Nom", control: f.name }),
       Field({ label: "Adresse de recherche", control: f.url, help: "Ex. https://exemple.fr/recherche?q={isbn}" }),
       Field({ label: "Fiche produit directe", control: f.buy, help: "Facultatif, avec {isbn} ou {isbn10}." }),
+      Field({ label: "Recherche directe (mode magasin)", control: f.search, help: "{query} = titre ou ISBN saisi en magasin. Laisser vide = pas de recherche directe (lien seulement). Un site qui refuse la lecture automatique reste un simple lien." }),
       h("div", { class: "form-grid" }, Field({ label: "État", control: f.condition }), Field({ label: "Aperçu des résultats", control: f.preview })),
       h("label", { class: "check" }, auto, h("span", { text: "Relevé de prix automatique" })),
       expert ? h("label", { class: "check" }, ua, h("span", { text: "Se présenter comme un navigateur (certains sites refusent sinon)" })) : null,
@@ -364,9 +415,11 @@ function editShop(shops, index, redrawList, expert, isNew = false) {
       { label: "Annuler", variant: "ghost", onClick: (_e, m) => { if (isNew) { shops.splice(index, 1); } m.close(); redrawList(); } },
       { label: "Valider", variant: "primary", onClick: (_e, m) => {
         if (!f.url.value.startsWith("https://") || f.url.value.length < 10) { toast("L'adresse doit commencer par https://", { tone: "error" }); return; }
+        const search = f.search.value.trim();
+        if (search && (!search.startsWith("https://") || !/\{(query|isbn)\}/.test(search))) { f.search.setAttribute("aria-invalid", "true"); toast("Recherche directe : adresse en https:// contenant {query}.", { tone: "error" }); return; }
         const id = (expert ? f.id.value : s.id).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40) || `boutique${index + 1}`;
         shops[index] = { ...s, id, name: f.name.value.trim() || s.name, condition: f.condition.value, url: f.url.value.trim(),
-          buy_url: f.buy.value.trim() || undefined, preview: f.preview.value, auto: auto.checked, browser_ua: expert ? ua.checked : Boolean(s.browser_ua) };
+          buy_url: f.buy.value.trim() || undefined, search_url: search, preview: f.preview.value, auto: auto.checked, browser_ua: expert ? ua.checked : Boolean(s.browser_ua) };
         m.close(); redrawList(); toast("Modifié : pensez à enregistrer les boutiques.");
       } },
     ].filter(Boolean),
@@ -374,8 +427,9 @@ function editShop(shops, index, redrawList, expert, isNew = false) {
 }
 
 async function saveShops(shops, button, redraw) {
-  const clean = shops.filter((s) => s.id && s.url?.length > 8).map(({ id, name, condition, url, auto, preview, browser_ua, buy_url }) =>
-    ({ id, name, condition, url, auto: Boolean(auto), preview: preview || "", browser_ua: Boolean(browser_ua), ...(buy_url ? { buy_url } : {}) }));
+  // search_url toujours envoyée ("" = pas de recherche directe) : sinon le serveur reprendrait la valeur par défaut.
+  const clean = shops.filter((s) => s.id && s.url?.length > 8).map(({ id, name, condition, url, auto, preview, browser_ua, buy_url, search_url }) =>
+    ({ id, name, condition, url, auto: Boolean(auto), preview: preview || "", browser_ua: Boolean(browser_ua), ...(buy_url ? { buy_url } : {}), search_url: search_url || "" }));
   const ok = await saveSettings({ shops: clean }, button, "Boutiques enregistrées.");
   if (ok) redraw();
 }
