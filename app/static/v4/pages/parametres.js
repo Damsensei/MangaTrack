@@ -274,7 +274,7 @@ async function renderPrices(redraw) {
       }, button, "Prix enregistrés : valeurs recalculées.");
       if (ok) store.load({ force: true }).catch(() => {});
     },
-    h("div", { class: "form-grid" },
+    h("div", { class: "form-grid form-grid--compact" },
       types.map(([k, v]) => Field({ label: `${k} (€)`, control: numberInput(`type:${k}`, v) })),
       Field({ label: "Autres types (€)", control: numberInput("default", st.price_default) }),
       Field({ label: "Éditions spéciales (€)", control: numberInput("special", st.price_special) }),

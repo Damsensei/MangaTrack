@@ -372,10 +372,6 @@ class Context:
         self.ledger = ledger.rows(connection)
 
 
-def _context(connection):
-    return Context(connection)
-
-
 def _cost(todo):
     return _money(todo["price"]) + _money(todo["shipping"])
 

@@ -1,0 +1,163 @@
+# Front 4.0 — conventions
+
+Modules ES natifs, **sans build**, sous CSP stricte (`script-src 'self'; style-src 'self'`).
+Design system : `docs/DESIGN-SYSTEM.md`. Plan : `docs/REFONTE-PLAN.md`.
+
+## Structure
+
+```
+v4/
+  main.js            démarrage : hors ligne, coquille (nav, recherche globale, menu ＋), store, routeur
+  core/
+    api.js           fetch unique (X-Requested-With, 401 → /login, erreurs lisibles, hors ligne)
+    store.js         données /api/data + /api/todos, index, états de tome, mutate optimiste, abonnements
+    router.js        routes #/…, anciennes ancres, cycle de vie des pages, défilement
+    search.js        recherche unifiée (une seule implémentation)
+    state.js         état de vue par route (sessionStorage) + défilement
+    ui.js            composants (renvoient des éléments DOM)
+    format.js        euros, dates, pluriels, intervalles
+    offline.js       service worker, instantané IndexedDB, file d'écritures, purge à la déconnexion
+  pages/<nom>.js     une page par module
+  css/tokens.css     jetons (couleurs clair/sombre, typo, espaces, rayons, ombres)
+  css/base.css       remise à zéro, typographie, coquille
+  css/components.css composants
+```
+
+Service des fichiers (`app/main.py`, route `/assets/v4/{path}`) : liste blanche par motif —
+`css/<nom>.css` (public), `main.js`, `core/<nom>.js`, `pages/<nom>.js` (session requise).
+Noms en `[a-z0-9-]` uniquement : **un nouveau dossier ou une autre extension ne sera pas servi**
+sans modifier ce motif. Les feuilles sont référencées dans `index.html` (versionnées `?v=`),
+les modules par `import` relatif (revalidés à chaque chargement, `Cache-Control: no-cache`).
+
+## Routes
+
+| Fragment | Page | Paramètres |
+| --- | --- | --- |
+| `#/` | accueil | |
+| `#/collection`, `#/collection/<onglet>` (`idees`) | collection | `tab` |
+| `#/serie/<id>`, `#/serie/<id>/<onglet>` | serie | `id`, `tab` |
+| `#/serie/<id>/tome/<vid>` | serie (panneau tome) | `id`, `volumeId` |
+| `#/achats`, `#/achats/<onglet>` | achats | `tab` |
+| `#/stats`, `#/stats/<section>` | stats | `section` |
+| `#/parametres`, `#/parametres/<rubrique>` | parametres | `section` |
+| `#/magasin` (`?scan=1`, `?isbn=`) | magasin | |
+| `#/ajout` | ajout | |
+
+`params.query` contient la requête (`#/collection?q=lu:non` → `{ q: "lu:non" }`).
+Anciennes ancres redirigées (`router.LEGACY`) : `#collection`, `#lecture`, `#stats`, `#manquants`
+→ `#/achats/a-completer`, `#sorties` → `#/achats/calendrier`, `#todo` → `#/achats`,
+`#boutiques`/`#magasin` → `#/magasin`, `#suggestions` → `#/collection/idees`, `#reglages` → `#/parametres`.
+Liens : `href("/serie", id, "tome", vid)` ou `href("/collection", { q })`.
+
+## Écrire une page
+
+```js
+import * as store from "../core/store.js";
+import { getView, setView } from "../core/state.js";
+import { PageHead, EmptyState, h } from "../core/ui.js";
+
+export function render(root, params, ctx) {
+  const view = getView("ma-page", { q: "", mode: "grille" });      // état restauré au retour
+  root.append(h("div", { class: "page" }, PageHead({ title: "Ma page" }), …));
+  ctx.setTitle("Titre de l'onglet");
+  const off = store.subscribe(() => redraw());                     // données modifiées ailleurs
+  return () => off();                                              // nettoyage en quittant
+}
+
+// Facultatif : changement de paramètres sur la même page sans tout redessiner
+// (ex. ouvrir/fermer le panneau d'un tome). Renvoyer false = render complet.
+export function update(params, ctx) { … return true; }
+```
+
+- `render` peut être `async` ; le routeur gère l'erreur (carte « Réessayer ») et l'annulation
+  si l'utilisateur change de page entre-temps.
+- Les données sont **déjà chargées** au premier rendu (`main.js` attend `store.load()`).
+- **Défilement** : restauré automatiquement au Retour navigateur (clic sur un lien = haut de page).
+  Une page qui affiche par tranches doit mémoriser sa limite (`setView`) pour que la hauteur
+  permette la restauration (`savedScroll(key)` donne la position visée).
+- **Écrire** : `store.mutate({ apply: () => store.patchVolume(id, {…}), run: () => send(…) })`
+  (mise à jour locale immédiate, retour arrière si refus, revalidation en arrière-plan).
+- Une page ne lit jamais `fetch` directement : `get`, `send`, `request`, `download` de `api.js`.
+
+## Store (`core/store.js`)
+
+`load({force})`, `revalidate()`, `loadStatus({force})`, `reloadTodos()` ·
+`data()`, `todos()`, `status()`, `settings()`, `editions()`, `volumes()` ·
+`edition(id)`, `volume(id)`, `volumesOf(editionId)` (triés), `series(id)`, `seriesList()`,
+`seriesOfVolume(v)`, `byIsbn(isbn)`, `todoFor(volumeId)` ·
+`volumeState(v)` → `{ state: "lu"|"possede"|"manquant"|"commande"|"precommande"|"non-paru", owned, read, loaned }`,
+`STATE_LABELS` · `patchVolume`, `patchEdition`, `patchSettings`, `mutate` ·
+`subscribe(fn, "data"|"todos"|"status")` → désabonnement · `isOffline()`, `snapshotAt()`.
+
+Série agrégée (`series(id)`) : `{ id, title, editions[], main, cover, authors[], kinds[], publishers[],
+owned, released, total, missing, upcoming, read, toRead, following, complete, missingCost, valueNew,
+rating, status, statusLabel, type, nextRelease, lastAcquired }`.
+Champs backend à venir (`order_status`, ledger, lists, preferences) lus s'ils existent, jamais exigés ;
+tant que `order_status` manque, « commandé » est déduit d'une ligne de liste d'achats `commande`.
+
+## Recherche (`core/search.js`)
+
+`parse(q)`, `matches(item, q, kind)`, `filter(items, q, kind)` avec `kind` = `volume | edition |
+series | suggestion | todo`, `globalSearch(q, {limit})`, `asIsbn(s)`, `normalize(s)`, `HELP`.
+Syntaxe : mots (tous requis), `"exact"`, `-exclu`, `champ:valeur`, `champ>n`, `champ<n` ; champs
+`editeur auteur genre type statut suivi serie edition etat lu lecture pret coffret note prix tome annee isbn categorie`.
+Un ISBN seul est reconnu. **Ne pas réimplémenter de filtre texte dans une page.**
+
+## Composants (`core/ui.js`) — tous renvoient un élément DOM
+
+| Composant | Signature |
+| --- | --- |
+| `h` | `h(tag, { class, text, on:{evt}, vars:{"--x":v}, dataset, aria-*, … }, ...enfants)` |
+| `icon` | `icon(nom, classe?)` — sprite `#i-<nom>` de `index.html` |
+| `Button` | `Button({ label, icon, variant: "primary"\|"secondary"\|"ghost"\|"danger", size: "small", href, onClick, type, iconOnly, block, attrs })` |
+| `guard` | `await guard(bouton, async () => …, { success })` — désactive, attente, toast d'erreur |
+| `Tag` | `Tag(libellé, { tone: "read"\|"owned"\|"missing"\|"ordered"\|"unreleased"\|"loan"\|"gold"\|"brand", icon })` |
+| `Chip` | `Chip(libellé, { pressed, count, icon, onClick })` |
+| `Cover` | `Cover({ src, title, number, alt })` — remplacement typographique si absente/en erreur |
+| `Meter` | `Meter({ value, max, tone, label })` |
+| `Gauge` | `Gauge({ owned, read, total, legend, compact })` — double jauge possession/lecture |
+| `VolumeTile` | `VolumeTile(volume, { mode: "collection"\|"lecture", size: "m"\|"s", href, onClick, selected })` |
+| `volumeLabel` | `volumeLabel(volume)` — libellé complet (info-bulle, aria) |
+| `Legend` | `Legend({ mode, active, onToggle })` — légende unique, filtre si `onToggle` |
+| `MangaCard` | `MangaCard(série\|édition, { href, onClick })` ; `seriesBadge(item)` |
+| `EmptyState` | `EmptyState({ icon, title, text, action: { label, href\|onClick, icon } })` |
+| `ErrorState` | `ErrorState({ title, message, onRetry })` |
+| `Skeleton` | `Skeleton({ kind: "cards"\|"lines"\|"tiles", count })` |
+| `toast` | `toast(message, { tone: "info"\|"success"\|"error", action: { label, onClick }, duration })` |
+| `Modal` | `Modal({ title, content, actions: [{ label, variant, icon, value, onClick(e, modal) }], onClose })` → `{ el, body, close(v), closed }` |
+| `Sheet` | même API que `Modal` : panneau latéral (≥ 768 px) / feuille du bas (mobile) |
+| `confirmDialog` | `await confirmDialog({ title, text, confirmLabel, danger })` → booléen |
+| `Tabs` | `Tabs({ items: [{ id, label, href?, count?, icon? }], current, onChange, label })` |
+| `Segmented` | `Segmented({ options: [{ value, label, icon, iconOnly }], value, onChange, label })` |
+| `Menu` | `Menu(ancre, [{ label, hint, icon, href, onClick, danger } \| "sep"])` |
+| `Field` | `Field({ label, control, help, error, full })` + `input()`, `select(attrs, [[v, l]])`, `textarea()` |
+| `Switch` / `Check` | `Switch({ label, checked, name, onChange })`, `Check({ label, checked, name, onChange })` |
+| `Notice` | `Notice({ tone: "info"\|"warn"\|"ok", text, children })` |
+| `PageHead` | `PageHead({ title, subtitle, actions: [nœuds], back: { href, label } })` |
+| `SectionHead` | `SectionHead({ title, action })` |
+
+Formats (`core/format.js`) : `num`, `eur(v, {round})`, `date(iso, {style, year})`, `dateNum`,
+`dateTime`, `month`, `relative`, `plural(n, sing, plur)`, `percent`, `ranges`, `bytes`.
+
+## Règles CSP
+
+- Aucun `<script>` inline, aucun `on*=` dans le HTML, aucun attribut `style=` (bloqué par la CSP).
+- Valeurs dynamiques (largeur de jauge, teinte) : `h(…, { vars: { "--p": 40 } })` ou
+  `el.style.setProperty()` (CSSOM, autorisé).
+- Préférer `h()` à `innerHTML`. Si un gabarit texte est inévitable : `esc()` sur toute donnée.
+- Images : `self`, `https:` et `data:` seulement. Aucune ressource tierce (polices, CDN).
+
+## Accessibilité
+
+- Cibles tactiles **≥ 44 px** (jetons `--tap`, `--control-h`) ; 36 px admis en desktop dense (`btn--small` ≥ 1024 px).
+- Focus visible partout (`:focus-visible`, jamais `outline: none` sans remplacement).
+- **Jamais d'information par la couleur seule** : un état = forme + icône + texte (Tag, VolumeTile, Legend).
+- Un `h1` par page (`PageHead`), titres hiérarchiques ; `aria-current="page"` sur la navigation.
+- Modales/panneaux : `<dialog>` modal (piège du focus, Échap, retour du focus natifs).
+- Icônes décoratives `aria-hidden` ; bouton icône seul = libellé `sr-only` (option `iconOnly`).
+- Contrastes AA vérifiés sur les jetons (voir `docs/DESIGN-SYSTEM.md`).
+
+## Pages provisoires
+
+`accueil`, `collection`, `serie`, `achats`, `stats`, `magasin`, `ajout` sont des pages minimales
+du socle, à réécrire par les lots L3–L5. `parametres` est complète.

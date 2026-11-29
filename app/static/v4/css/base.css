@@ -124,7 +124,11 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
 
 /* Rail (tablette, petit bureau) */
 @media (min-width: 768px) {
-  .app { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  /* Fond de la colonne de navigation prolongé sur toute la hauteur de la page */
+  .app {
+    display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto 1fr;
+    background: linear-gradient(90deg, var(--surface) 0 var(--rail-w), var(--border) var(--rail-w) calc(var(--rail-w) + 1px), transparent 0);
+  }
   .app-header { grid-column: 2; padding: 0 var(--sp-5); }
   .brand-name { display: inline; }
   .app-nav {
@@ -142,7 +146,10 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
 
 /* Barre latérale (grand écran) */
 @media (min-width: 1280px) {
-  .app { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+  .app {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+    background: linear-gradient(90deg, var(--surface) 0 var(--sidebar-w), var(--border) var(--sidebar-w) calc(var(--sidebar-w) + 1px), transparent 0);
+  }
   .app-nav { padding: var(--sp-4) var(--sp-3); }
   .nav-link { flex-direction: row; justify-content: flex-start; gap: var(--sp-3); min-height: var(--tap); padding: 0 var(--sp-3); font-size: var(--fs-m); }
   .nav-link .nav-ico-wrap { width: auto; height: auto; background: none !important; }

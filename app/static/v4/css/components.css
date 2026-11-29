@@ -50,6 +50,7 @@
 .input[readonly] { background: var(--surface-2); }
 .form-grid { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
 .form-grid .full { grid-column: 1 / -1; }
+.form-grid--compact { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
 .form-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 
 .check { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--tap); cursor: pointer; font-size: var(--fs-s); }
@@ -316,7 +317,7 @@ button.legend-item[aria-pressed="true"] { color: var(--text); background: var(--
 
 .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-m); background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; overflow-x: auto; }
 .segmented button {
-  min-height: calc(var(--control-h) - 8px); min-width: var(--tap); padding: 0 var(--sp-3);
+  min-height: var(--control-h); min-width: var(--tap); padding: 0 var(--sp-3);
   border: 0; border-radius: calc(var(--r-m) - 3px); background: transparent; color: var(--muted);
   font-size: var(--fs-s); font-weight: var(--fw-semi); white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-2);
 }

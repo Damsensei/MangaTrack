@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from fastapi.exceptions import RequestValidationError
 
-from . import (api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, purchases, reading,
+from . import (api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading,
                runtime, scheduler, shops, standalone, sync, timeutil)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
