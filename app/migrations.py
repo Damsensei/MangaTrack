@@ -201,7 +201,18 @@ def _v9(connection):
         log.info("Registre : %s ligne(s) sans date de débit datée(s)", filled)
 
 
-MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9)]
+def _v10(connection):
+    """Fiches Google Books mises en cache par ISBN (résumé, prix catalogue en euros) pour la
+    valeur estimée (app/valuation.py). Les prix des boutiques restent dans `prices`."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS book_info (
+        isbn TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT 'googlebooks', status TEXT NOT NULL,
+        price REAL, currency TEXT, payload TEXT, fetched_at TEXT NOT NULL
+    )
+    """)
+
+
+MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9), (10, _v10)]
 LATEST = MIGRATIONS[-1][0]
 
 

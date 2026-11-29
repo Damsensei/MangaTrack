@@ -16,7 +16,7 @@ import json
 import re
 from collections import defaultdict
 
-from . import catalog as catalog_module, db, ledger, library, timeutil
+from . import catalog as catalog_module, db, ledger, library, timeutil, valuation
 
 COPY_FIELDS = ("condition", "location", "paid_price", "purchase_date", "shop", "special", "note",
                "status", "sold_price", "sold_at")
@@ -469,6 +469,8 @@ def overview(month=None, context=None):
                          "committed": _money(sum(_cost(t) for t in booked))})
     value_new = _money(sum(e["value_new"] for e in editions.values()))
     paid_total = _money(sum(line["amount"] for line in paid_lines))
+    with db.session() as connection:
+        worth = valuation.summary(connection, cat, lines=context.ledger)
     missing = [v for v in volumes if v["state"] == "manquant"]
     return {
         "month": month, "budget": _money(budget), "budget_base": base, "carry_over": carry, "exceptional": exceptional,
@@ -487,7 +489,9 @@ def overview(month=None, context=None):
                    "remaining": _money(annual_budget - paid_year) if annual_budget is not None else None},
         "series_budgets": series_budgets, "forecast": forecast,
         "history": [{"month": _shift(month, -i), "paid": _money(paid_by_month.get(_shift(month, -i), 0))} for i in range(11, -1, -1)],
-        "collection": {"value_new": value_new, "paid_recorded": paid_total},
+        "collection": {"value_new": value_new, "paid_recorded": paid_total, "estimated_value": worth["estimated_value"]},
+        # Payé réel (registre, tout l'historique) et valeur actuelle estimée (fictive) : jamais additionnés.
+        "valuation": worth, "estimated_value": worth["estimated_value"],
         "completion_cost": _money(sum(v["price_new"] for v in missing)), "missing_count": len(missing),
     }
 

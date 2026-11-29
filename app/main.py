@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 from fastapi.exceptions import RequestValidationError
 
 from . import (api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading,
-               runtime, scheduler, shops, standalone, sync, timeutil)
+               runtime, scheduler, shops, standalone, sync, timeutil, valuation)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
@@ -692,6 +692,7 @@ class ShopInput(BaseModel):
     preview: Literal["", "jsonld", "vinted"] = ""
     browser_ua: bool = False
     buy_url: Optional[str] = Field(default=None, pattern=r"^(https://.*)?$", max_length=500)  # fiche produit ({isbn}, {isbn10})
+    search_url: Optional[str] = Field(default=None, pattern=r"^(https://.*)?$", max_length=500)  # mode magasin ({query})
 
 
 class ToolInput(BaseModel):
@@ -719,6 +720,13 @@ class SettingsInput(BaseModel):
     upcoming_days: Optional[int] = Field(default=None, ge=1, le=730)
     shops: Optional[list[ShopInput]] = Field(default=None, max_length=30)
     tools: Optional[list[ToolInput]] = Field(default=None, max_length=20)
+    # Barème de la valeur estimée {catégorie: prix} (partiel accepté ; app/valuation.py).
+    price_reference: Optional[dict[str, float]] = Field(default=None, max_length=20)
+
+    @field_validator("price_reference")
+    @classmethod
+    def reference(cls, values):
+        return valuation.check_reference(values)
 
     @field_validator("notify_days_before")
     @classmethod

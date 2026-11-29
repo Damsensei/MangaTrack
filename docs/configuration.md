@@ -38,6 +38,7 @@ présent **prime** sur l'assistant et les Réglages.
 | `session_secret` | clé HMAC des cookies de session |
 | `discord_webhook` | URL du webhook Discord (sinon celle saisie dans l'application) |
 | `brave_api_key` | clé de l'API Brave Search pour le repli des boutiques bloquées (sinon celle saisie dans Réglages) |
+| `google_books_api_key` | clé facultative de l'API Google Books (résumé et prix catalogue) ; sans clé, le quota anonyme peut être épuisé (429). **Non monté par `compose.yml`** : définir `GOOGLE_BOOKS_API_KEY` ou `GOOGLE_BOOKS_API_KEY_FILE` si besoin |
 | `smtp_password` | mot de passe SMTP |
 
 Propriétaire UID `10001` (utilisateur du conteneur), mode `600`. Chaque `*_FILE` a un

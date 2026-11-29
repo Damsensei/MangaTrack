@@ -18,3 +18,7 @@ def discord_webhook():
 
 def brave_key():
     return config.BRAVE_API_KEY or _meta("brave_api_key")
+
+
+def google_books_key():
+    return config.GOOGLE_BOOKS_API_KEY or _meta("google_books_api_key")

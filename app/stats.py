@@ -13,7 +13,7 @@ by_edition, timeline (par mois), progression — plus les clés historiques by_s
 by_year (compatibilité)."""
 from collections import defaultdict
 
-from . import catalog as catalog_module, db, ledger, purchases, timeutil
+from . import catalog as catalog_module, db, ledger, purchases, timeutil, valuation
 
 
 def _row():
@@ -62,6 +62,14 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         editions, volumes = cat.collection()
         lines = ledger.rows(connection)
         todos = [dict(r) for r in connection.execute("SELECT * FROM todos WHERE status IN ('commande','precommande')")]
+        # Valeur actuelle estimée des tomes possédés du périmètre (la période ne s'y applique pas).
+        scope_ids = None
+        if publisher or kind or series:
+            scope_ids = {v["id"] for v in volumes if v["edition_id"] in editions and (
+                (not publisher or editions[v["edition_id"]].get("publisher") == publisher)
+                and (not kind or kind in (editions[v["edition_id"]].get("kinds") or []))
+                and (not series or editions[v["edition_id"]].get("series_id") == series))}
+        worth = valuation.summary(connection, cat, volume_ids=scope_ids)
     today = timeutil.today()
 
     def keep_edition(edition):
@@ -223,6 +231,9 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
             "top_series": [{"series_id": s, "name": cat.series.get(s, {}).get("title"), "paid": round(amount, 2)}
                            for s, amount in sorted(series_spent.items(), key=lambda kv: -kv[1])[:15]],
             "source": "registre des dépenses (ledger)",
+            # Valeur actuelle estimée (fictive), à côté du payé de la période — jamais additionnés.
+            "estimated_value": worth["estimated_value"],
+            "valuation": {**worth, "paid": totals["paid"]},
         },
         "reading": {
             "read": read_count, "read_in_period": read_in_period, "pages_read": pages_read_period, "to_read": to_read,

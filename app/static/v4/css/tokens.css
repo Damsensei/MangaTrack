@@ -34,6 +34,19 @@
   --on-state: #ffffff;           /* texte posé sur un aplat d'état */
   --soft-mix: 12%;
 
+  /* Graphiques : palette catégorielle (identité d'une série, jamais un état ni une action).
+     Ordre fixe, validé (daltonismes protan/deutan, contrastes ≥ 3:1) : DESIGN-SYSTEM §2 bis. */
+  --viz-1: #2a72d4;              /* bleu */
+  --viz-2: #e0631c;              /* orange */
+  --viz-3: #0a8fa3;              /* sarcelle */
+  --viz-4: #b98000;              /* ambre */
+  --viz-5: #d14592;              /* magenta */
+  --viz-6: #7552e0;              /* violet */
+  --viz-7: #9c5a2a;              /* terre */
+  --viz-8: #e0679a;              /* rose */
+  --viz-other: #8a8478;          /* « Autres » (regroupement), neutre */
+  --viz-wash: 14%;               /* remplissage des aires (lavis de la teinte de série) */
+
   /* Pastilles posées sur une couverture (identiques dans les deux thèmes : la couverture ne change pas) */
   --on-cover-bg: rgb(0 0 0 / .72);
   --on-cover: #ffffff;
@@ -128,6 +141,16 @@
   --st-gold: #e9c158;
   --on-state: #111014;
   --soft-mix: 16%;
+  --viz-1: #468ce8;
+  --viz-2: #e8702e;
+  --viz-3: #14a3b4;
+  --viz-4: #c98f0c;
+  --viz-5: #e25aa6;
+  --viz-6: #9a82f2;
+  --viz-7: #ad6a3a;
+  --viz-8: #e3739f;
+  --viz-other: #7d7987;
+  --viz-wash: 20%;
   --sh-1: none;
   --sh-2: 0 8px 24px -8px rgb(0 0 0 / .5);
 }
@@ -158,6 +181,16 @@
     --st-gold: #e9c158;
     --on-state: #111014;
     --soft-mix: 16%;
+    --viz-1: #468ce8;
+    --viz-2: #e8702e;
+    --viz-3: #14a3b4;
+    --viz-4: #c98f0c;
+    --viz-5: #e25aa6;
+    --viz-6: #9a82f2;
+    --viz-7: #ad6a3a;
+    --viz-8: #e3739f;
+    --viz-other: #7d7987;
+    --viz-wash: 20%;
     --sh-1: none;
     --sh-2: 0 8px 24px -8px rgb(0 0 0 / .5);
   }

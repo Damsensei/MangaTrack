@@ -78,7 +78,7 @@ class LedgerDateTests(Base):
             undated = connection.execute("SELECT COUNT(*) FROM ledger WHERE booked_on IS NULL").fetchone()[0]
             self.assertEqual(undated, 3)
             report = migrations.apply(connection, config.DB_PATH)
-            self.assertEqual(report["applied"], [9])
+            self.assertEqual(report["applied"], list(range(9, migrations.LATEST + 1)))  # v9 puis les suivantes
             self.assertTrue(Path(report["backup"]).name.startswith("pre-migration-v8-"))
             after = [tuple(r) for r in connection.execute("SELECT id, kind, amount, source, source_id FROM ledger ORDER BY id")]
             self.assertEqual(after, before)  # mêmes lignes, mêmes montants

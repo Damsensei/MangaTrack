@@ -134,9 +134,10 @@ def parse_products(page, page_url):
                 continue
             seen.add(key)
             stock = _stock(offer.get("availability"))
+            isbn = re.sub(r"[^0-9Xx]", "", str(node.get("isbn") or node.get("gtin13") or node.get("gtin") or "")) or None
             results.append({"title": html_lib.unescape(str(node["name"])), "price": price, "total": None,
                             "condition": "neuf", "image": _image(node.get("image")), "url": url,
-                            "in_stock": None if stock is None else int(stock)})
+                            "in_stock": None if stock is None else int(stock), "isbn": isbn})
     return results[:MAX_RESULTS]
 
 
@@ -158,14 +159,15 @@ def parse_vinted(page):
     return results
 
 
-def _fetch(url, browser_ua=False, opener=None):
+def _fetch(url, browser_ua=False, opener=None, timeout=20):
     """(statut, page, url finale) ; statut ∈ ok, bloque, http_XXX, injoignable.
-    L'activation du connecteur « shops » est vérifiée par les routes appelantes (main.py)."""
+    L'activation du connecteur « shops » est vérifiée par les routes appelantes (main.py)
+    ou par app/pricing.py (qui ajoute robots.txt, délai par domaine et délai court)."""
     request = urllib.request.Request(url, headers={
         "User-Agent": BROWSER_UA if browser_ua else config.USER_AGENT,
         "Accept": "text/html,application/xhtml+xml", "Accept-Language": "fr-FR,fr;q=0.9"})
     try:
-        with (opener or urllib.request.urlopen)(request, timeout=20) as response:
+        with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
             page = response.read(6_000_000).decode("utf-8", errors="replace")
             final = response.geturl() if hasattr(response, "geturl") else url
             status = getattr(response, "status", 200)

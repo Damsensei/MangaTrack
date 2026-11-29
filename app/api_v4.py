@@ -8,7 +8,8 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
-from . import auth, catalog as catalog_module, db, ledger, purchases, sheet, timeutil
+from . import (auth, catalog as catalog_module, connectors, db, ledger, pricing, purchases, sheet, timeutil,
+               valuation)
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -299,3 +300,67 @@ def preferences_put(values: dict[str, Any]):
     with db.session() as connection:
         db.set_meta(connection, "preferences", text)
     return values
+
+
+# ---- valeur estimée et relevés de prix (app/valuation.py, app/pricing.py) ----------------------
+@router.get("/api/valuation", dependencies=Auth)
+def valuation_overview(group: Literal["categorie", "serie", "editeur"] = "categorie"):
+    """Payé réel (registre) et valeur actuelle estimée (fictive) de la collection, par groupe."""
+    with db.session() as connection:
+        return _guard(valuation.compute, connection, None, group)
+
+
+@router.get("/api/volumes/{volume_id}/prices", dependencies=Auth)
+def volume_prices(volume_id: str, refresh: int = Query(default=0, ge=0, le=1)):
+    """Relevés par boutique + Google Books + barème. refresh=0 : cache seul (aucun réseau) ;
+    refresh=1 : nouveau relevé (connecteurs « Boutiques » / « Google Books » actifs seulement)."""
+    return _guard(valuation.volume_prices, volume_id, bool(refresh))
+
+
+class PriceRefreshInput(BaseModel):
+    volume_ids: Optional[list[str]] = Field(default=None, min_length=1, max_length=pricing.MAX_REFRESH)
+    series_id: Optional[str] = Field(default=None, max_length=80)
+    force: bool = False  # ignorer le cache (relevés de moins de 7 jours)
+
+
+@router.post("/api/prices/refresh", dependencies=Auth, status_code=202)
+def prices_refresh(values: PriceRefreshInput):
+    """Relevé en tâche de fond, ≤ 50 tomes par appel (tomes possédés de la série d'abord)."""
+    if bool(values.volume_ids) == bool(values.series_id):
+        raise HTTPException(status_code=422, detail="Indiquer volume_ids ou series_id (un seul des deux).")
+    if not (connectors.is_enabled("shops") or connectors.is_enabled("googlebooks")):
+        raise HTTPException(status_code=409, detail="Connecteurs « Boutiques » et « Google Books » désactivés "
+                                                    "(Paramètres → Sources et connecteurs).")
+    with db.session() as connection:
+        cat = catalog_module.Catalog(connection)
+        if values.series_id:
+            if values.series_id not in cat.series:
+                raise HTTPException(status_code=404, detail="Série inconnue.")
+            ids = [v["id"] for e in cat.editions_by_series.get(values.series_id, [])
+                   for v in cat.volumes_by_edition.get(e["id"], [])]
+            ids.sort(key=lambda vid: vid not in cat.possessions)
+        else:
+            ids = [vid for vid in dict.fromkeys(values.volume_ids) if vid in cat.volumes]
+    if not ids:
+        raise HTTPException(status_code=404, detail="Aucun tome connu à relever.")
+    kept, skipped = ids[:pricing.MAX_REFRESH], max(0, len(ids) - pricing.MAX_REFRESH)
+    try:
+        job = pricing.start_refresh(kept, values.force)
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return {**job, "volume_ids": kept, "skipped": skipped}
+
+
+@router.get("/api/prices/refresh", dependencies=Auth)
+def prices_refresh_status():
+    """État de la tâche : running, total, done, ok, errors, started_at, finished_at, error."""
+    return pricing.job_status()
+
+
+@router.get("/api/shops/search", dependencies=Auth)
+def shops_search(q: str = Query(default="", max_length=200),
+                 isbn: Optional[str] = Query(default=None, pattern=r"^[0-9Xx-]{10,17}$"),
+                 shop_ids: Optional[str] = Query(default=None, alias="shops", max_length=400)):
+    """Mode magasin : recherche directe dans les boutiques configurées (aussi hors collection)."""
+    wanted = {s.strip() for s in shop_ids.split(",") if s.strip()} if shop_ids else None
+    return _guard(pricing.search, q, isbn, wanted)

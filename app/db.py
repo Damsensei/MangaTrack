@@ -130,14 +130,26 @@ DEFAULT_SETTINGS = {
     "notify_new_volumes": True,
     "notify_enabled": True,
     "upcoming_days": 90,
+    # Barème national de la « valeur estimée » (app/valuation.py) : prix public éditeur
+    # moyen d'un tome neuf par catégorie, en euros. ESTIMATION (ordres de grandeur des prix
+    # publics constatés en France, prix unique du livre), modifiable dans Réglages ;
+    # voir docs/DECISIONS.md. Clés = catégories de valuation.CATEGORIES.
+    "price_reference": {
+        "poche": 7.50, "grand_format": 12.50, "kanzenban": 15.00, "collector": 13.50, "coffret": 8.00,
+        "light_novel": 10.50, "artbook": 18.00, "manhwa": 10.95, "bd": 15.00,
+    },
     # preview : format de l'aperçu (« jsonld », « vinted », vide = lien seul).
+    # search_url : page de recherche publique lue par le mode magasin (GET /api/shops/search,
+    # app/pricing.py) ; {query} = ISBN ou texte saisi. Vide = pas de recherche directe
+    # (refus constatés ci-dessous, ou page Google). robots.txt est vérifié à chaque appel.
     # Constat du 27/11/2026 : Amazon (202 + vérification), FNAC, Leboncoin (403) et
     # Bazar du Manga (503) refusent les requêtes automatiques ; BDfugue refuse un
     # User-Agent non navigateur ; Vinted répond.
     "shops": [
         {"id": "bdfugue", "name": "BDfugue", "condition": "neuf",
          "url": "https://www.bdfugue.com/catalogsearch/result/?q={isbn}",
-         "auto": True, "preview": "jsonld", "browser_ua": False},
+         "auto": True, "preview": "jsonld", "browser_ua": False,
+         "search_url": "https://www.bdfugue.com/catalogsearch/result/?q={query}"},
         {"id": "amazon", "name": "Amazon", "condition": "neuf",
          "url": "https://www.amazon.fr/s?k={isbn}", "buy_url": "https://www.amazon.fr/dp/{isbn10}",
          "auto": False, "preview": "", "browser_ua": False},
@@ -148,13 +160,16 @@ DEFAULT_SETTINGS = {
          "url": "https://www.google.com/search?q=site%3Abazardumanga.com+{isbn}",
          "auto": False, "preview": "", "browser_ua": False},
         {"id": "vinted", "name": "Vinted", "condition": "occasion",
-         "url": "https://www.vinted.fr/catalog?search_text={query}", "auto": False, "preview": "vinted", "browser_ua": False},
+         "url": "https://www.vinted.fr/catalog?search_text={query}", "auto": False, "preview": "vinted", "browser_ua": False,
+         "search_url": "https://www.vinted.fr/catalog?search_text={query}"},
         {"id": "leboncoin", "name": "Leboncoin", "condition": "occasion",
          "url": "https://www.leboncoin.fr/recherche?text={query}", "auto": False, "preview": "", "browser_ua": False},
         {"id": "cultura", "name": "Cultura", "condition": "neuf",
-         "url": "https://www.cultura.com/search/results?search_query={isbn}", "auto": False, "preview": "", "browser_ua": False},
+         "url": "https://www.cultura.com/search/results?search_query={isbn}", "auto": False, "preview": "", "browser_ua": False,
+         "search_url": "https://www.cultura.com/search/results?search_query={query}"},
         {"id": "decitre", "name": "Decitre", "condition": "neuf",
-         "url": "https://www.decitre.fr/rechercher/result?q={isbn}", "auto": False, "preview": "", "browser_ua": False},
+         "url": "https://www.decitre.fr/rechercher/result?q={isbn}", "auto": False, "preview": "", "browser_ua": False,
+         "search_url": "https://www.decitre.fr/rechercher/result?q={query}"},
     ],
 }
 
@@ -223,6 +238,9 @@ def _complete(key, value):
     if key == "shops" and isinstance(value, list):
         defaults = {shop["id"]: shop for shop in DEFAULT_SETTINGS["shops"]}
         return [{**{k: v for k, v in defaults.get(shop.get("id"), {}).items() if k not in shop}, **shop} for shop in value]
+    if key == "price_reference" and isinstance(value, dict):
+        # Barème partiel enregistré : les catégories absentes gardent leur valeur par défaut.
+        return {**DEFAULT_SETTINGS["price_reference"], **value}
     return value
 
 

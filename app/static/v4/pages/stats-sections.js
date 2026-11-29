@@ -6,45 +6,19 @@
 
 import * as store from "../core/store.js";
 import { href } from "../core/router.js";
-import { Button, Field, Meter, Notice, SectionHead, Tag, h, input } from "../core/ui.js";
+import { Button, Field, Meter, Notice, SectionHead, h, input } from "../core/ui.js";
 import { eur, month, num, plural } from "../core/format.js";
-import { BarChart, HBars, Split, StatTile } from "../charts.js";
+import { BarChart, Donut, HBars, Ring, Split, StackBar, StatTile } from "../charts.js";
 import { SortTable } from "./stats-table.js";
+import {
+  card, currentMonth, entityParts, eur0, longMonth, monthly, q, serieLink, shelfBlock, statesStack, tagEst, tagPaid, tagPublic, tiles,
+  valueBlock,
+} from "./stats-common.js";
+import { Board } from "./stats-blocks.js";
 
-const eur0 = (v) => eur(v, { round: true });
-const tagPaid = () => Tag("payé", { tone: "owned", icon: "check", title: "Montant réellement dépensé (registre)" });
-const tagEst = () => Tag("estimé", { tone: "unreleased", title: "Prix estimé : pas une dépense" });
-const tagPublic = () => Tag("prix public", { tone: "unreleased", title: "Valeur neuve au prix public" });
-const card = (title, ...children) => h("section", { class: "card stack-s" }, title ? h("h2", { class: "chart-title", text: title }) : null, ...children);
-const tiles = (list) => h("div", { class: "stat-tiles" }, list);
-/** Carte de graphique « lecture » : barres en --st-read (le vert signifie lu, uniquement). */
-const readCard = (...children) => h("section", { class: "card stack-s chart-tone-read" }, ...children);
+/** Carte titrée dont le graphique ne répète pas le titre. */
+const block = (title, ...children) => h("section", { class: "card stack-s" }, h("h2", { class: "chart-title", text: title }), ...children);
 
-/** « nov. 26 » (axe) et « novembre 2026 » (titre). */
-function shortMonth(ym) {
-  const d = new Date(`${ym}-01T00:00:00`);
-  if (Number.isNaN(d.getTime())) return ym;
-  return `${d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")} ${String(d.getFullYear()).slice(2)}`;
-}
-const longMonth = (ym) => { const d = new Date(`${ym}-01T00:00:00`); return Number.isNaN(d.getTime()) ? ym : d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); };
-const currentMonth = () => { const t = store.data()?.today || new Date().toISOString().slice(0, 10); return t.slice(0, 7); };
-
-/** Série mensuelle bornée : sans période choisie, les `max` derniers mois seulement. */
-function monthly(rows, key, { filters, max = 24 } = {}) {
-  let list = (rows || []).filter((r) => /^\d{4}-\d{2}$/.test(r.month));
-  if (!filters?.from) {
-    const cut = (() => { const [y, m] = currentMonth().split("-").map(Number); const d = new Date(y, m - max, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
-    list = list.filter((r) => r.month >= cut);
-  }
-  const now = currentMonth();
-  const data = list.filter((r) => r.month <= now || r[key]).map((r) => ({ label: shortMonth(r.month), title: longMonth(r.month), value: Number(r[key]) || 0, highlight: r.month === now }));
-  // L'axe commence au premier mois non nul (pas de colonnes vides à gauche).
-  const first = data.findIndex((d) => d.value);
-  return first > 0 ? data.slice(first) : data;
-}
-
-const q = (field, value) => href("/collection", { q: `${field}:"${value}"` });
-const serieLink = (row) => (row.series_id ? href("/serie", row.series_id) : null);
 const stdColumns = (first) => [
   { key: "name", label: first },
   { key: "series_count", label: "Séries", num: true },

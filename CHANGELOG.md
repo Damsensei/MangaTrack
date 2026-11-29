@@ -46,6 +46,11 @@ Issue d'audits menés en parallèle par des agents dans le navigateur, sur des j
   au retour du réseau.
 - **Contrôle automatique** : un test échoue si une classe utilisée par l'interface n'a aucun style
   (`tools/check_css_classes.py`).
+- **Payé réel et valeur estimée** (API) : `GET /api/valuation` sépare le payé du registre et la valeur actuelle
+  estimée de la collection (prix boutique relevé → Google Books → barème par catégorie, modifiable). Relevés de prix
+  polis par tome (`/api/volumes/{id}/prices`, `/api/prices/refresh`, robots.txt, délai par domaine, refus signalés)
+  et recherche directe du mode magasin (`/api/shops/search`). Connecteur Google Books (API officielle). Migration v10
+  (`book_info`).
 
 ## 3.2.0 — 2026-11-29 (branche feature/standalone-v3)
 

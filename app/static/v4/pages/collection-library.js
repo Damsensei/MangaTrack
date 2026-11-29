@@ -6,7 +6,7 @@
    - rendu progressif par tranches (IntersectionObserver, ajout seul) ; état conservé (state.js). */
 import * as store from "../core/store.js";
 import { download, send } from "../core/api.js";
-import { filter as searchFilter, HELP } from "../core/search.js";
+import { filter as searchFilter, HELP, unknownFieldsMessage } from "../core/search.js";
 import { getView, resetView, savedScroll, setView } from "../core/state.js";
 import { href } from "../core/router.js";
 import {
@@ -177,6 +177,9 @@ export function renderLibrary(container, params, ctx) {
   const savedRow = h("div", { class: "chip-row lib-saved", role: "group", "aria-label": "Filtres rapides et sauvegardés" });
   const activeRow = h("div", { class: "lib-active", "aria-live": "polite" });
   const count = h("p", { class: "lib-count muted small", "aria-live": "polite" });
+  // Champ de recherche inconnu (« editeru:… ») : signalé sous la recherche, cherché comme texte.
+  const queryHint = h("p", { class: "lib-query-hint muted xs", role: "status", hidden: true });
+  const drawQueryHint = () => { const msg = unknownFieldsMessage(view.q); queryHint.textContent = msg || ""; queryHint.hidden = !msg; };
   const legendBox = h("div", { class: "lib-legend" });
   const legendInner = h("div", { class: "lib-legend-body" });
   // Légende des tomes repliée par défaut sur mobile ; l'état ouvert/fermé survit aux redessins.
@@ -817,6 +820,7 @@ export function renderLibrary(container, params, ctx) {
   search.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.preventDefault(); search.value = ""; onSearch(); } });
 
   function refresh({ resetLimit = false } = {}) {
+    drawQueryHint();
     compute();
     drawToolbar();
     drawSaved();
@@ -834,13 +838,14 @@ export function renderLibrary(container, params, ctx) {
   // ---- assemblage
   container.append(
     h("div", { class: "lib-toolbar" },
-      h("div", { class: "lib-search" }, icon("search", "lib-search-ico"), search, helpBtn, mFilterBtn, displayBtn),
+      h("div", { class: "lib-search" }, icon("search", "lib-search-ico"), search, helpBtn, mFilterBtn, displayBtn), queryHint,
       h("div", { class: "lib-tools" }, filterBtn, h("div", { class: "lib-sortbox" }, sortSel, dirBtn), viewBtn, density, unitSeg, selectBtn)),
     savedRow, activeRow,
     h("div", { class: "row-between lib-meta" }, count, legendBox), followedNote,
     results, sentinel, selBar);
 
   computeScope();
+  drawQueryHint();
   compute();
   drawToolbar();
   drawSaved();

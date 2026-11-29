@@ -17,8 +17,8 @@ succès, dernière erreur). API : `GET /api/connectors`, `PUT /api/connectors/{i
 | `mangacollec` | catalogue, import, sorties, recherche | `mangacollec.Client.page`, `sync.run` | pages publiques, 1 requête à la fois, pause, pas d'API privée ni de jeton |
 | `anilist` | recherche, infos, recommandations | `enrich._http_json`, `enrich_collection` | API GraphQL publique, lots limités |
 | `wikipedia` | infos | `enrich._http_json` | API REST Wikimedia |
-| `openlibrary`, `googlebooks` | ISBN | `library.isbn_lookup` | API publiques |
-| `shops` | prix, disponibilité | routes `/api/prices/check` (409 si inactif), `/api/search` (liens seuls si inactif) | pages publiques, aucun contournement anti-robot |
+| `openlibrary`, `googlebooks` | ISBN | `library.isbn_lookup` ; `googlebooks` aussi `pricing.googlebooks` (résumé + prix catalogue EUR, cache `book_info` 30 j) | API publiques ; Google Books : API officielle seulement, clé facultative `GOOGLE_BOOKS_API_KEY` (sans clé : quota anonyme, 429 constaté) |
+| `shops` | prix, disponibilité | routes `/api/prices/check` (409 si inactif), `/api/search` (liens seuls si inactif) ; `pricing.shop_prices` (`/api/volumes/{id}/prices`, `/api/prices/refresh`) et `pricing.search` (`/api/shops/search`, liens seuls si inactif) | pages publiques, aucun contournement anti-robot ; `pricing` : robots.txt respecté, 2 s par domaine, délai court, jamais MangaCollec ni Google |
 | `brave` | prix (repli) | `main._engine_fallback` | API officielle, clé personnelle |
 | `discord` | notifications | `notify.post` | webhook fourni |
 | `smtp` | envoi d'exports | `exports.send_mail` | serveur de l'utilisateur |

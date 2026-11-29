@@ -42,7 +42,8 @@ pages, non vendu).
 | `todos` | liste d'envies / achats : `a_acheter` → `commande` \| `precommande` (`ordered_at`, `expected_at`, `shipping`, `order_ref`, `condition`) → `achete` (`received_at`, `purchased_at` = date de débit) ; annulation (retour `a_acheter`) ; `refund` + `refunded_at` ; `target_price` ; `gift` |
 | `local_box_possessions` | possession locale d'un coffret + `paid_price`, `purchase_date`, `shop` (v6, prix payé ≠ prix public `boxes.price`) |
 | `budgets` | annuel, exceptionnel (libellé `AAAA-MM…`), mensuel par série ; le budget mensuel global est le réglage `monthly_budget` (+ `budget_strict`, `budget_carry_over`) |
-| `prices`, `price_history`, `edition_prices`, `shop_cache` | relevés de prix, prix manuels |
+| `prices`, `price_history`, `edition_prices`, `shop_cache` | relevés de prix, prix manuels (`prices` : aussi les relevés de `app/pricing.py`, statuts `ok`/`introuvable`/`refuse`/`erreur` ; `shop_cache` : clés `magasin:<url>` du mode magasin) |
+| `book_info` (v10) | fiche Google Books par ISBN (cache 30 j) : `status`, `price` + `currency` (EUR seulement retenu), `payload` (titre, éditeur, date, résumé court) |
 
 Règles (app/ledger.py, app/purchases.py) :
 - **payé** = somme des lignes `achat` + `port` + `remboursement` du registre, au mois de `booked_on` ;
@@ -85,6 +86,7 @@ l'interface, `GET/PUT /api/preferences`, 20 000 caractères et 6 niveaux au maxi
 | 6 | `ledger` (registre des dépenses) ; `todos.refunded_at` ; `local_box_possessions.paid_price/purchase_date/shop`. Reprise **sans double comptage** : achats reçus de la liste (prix, port, remboursement), puis `volume_notes.paid_price` seulement pour les tomes sans achat de liste, puis `copies` (achat, revente). Données d'origine inchangées |
 | 7 | `todos.expected_at` ; reprise : une `commande` passée avant la date de sortie connue du tome (hors « paru ») devient `precommande` |
 | 8 | `lists`, `list_items` ; `series_personal.priority`, `series_personal.favorite` |
+| 10 | `book_info(isbn, source, status, price, currency, payload, fetched_at)` : fiches Google Books en cache (résumé, prix catalogue en euros) pour la valeur estimée |
 | 9 | `ledger.booked_on` renseigné pour les lignes sans date (prix saisi sans date d'achat : compté dans Stats mais dans aucun mois du Budget) : date d'achat de la source, sinon sa date de saisie, sinon création de la ligne, sinon jour de la reprise. Seule la date change (mêmes lignes, mêmes montants) |
 
 Procédure : sauvegarde `pre-migration-vN-*.db` dans `BACKUP_DIR` (volume `/backups`, hors du volume

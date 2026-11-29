@@ -123,6 +123,11 @@ a.lib-row-title:hover { text-decoration: underline; }
 @media (max-width: 767px) {
   .lib-selbar:not([hidden]) { padding: var(--sp-2); gap: var(--sp-1); }
   .lib-selbar-info { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
-  .lib-selbar-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; padding-bottom: 2px; }
+  /* position: relative : les libellés .sr-only (absolus) restent rognés dans la rangée défilante au lieu d'élargir la page */
+  .lib-selbar-actions { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; padding-bottom: 2px; }
   .lib-selbar-actions > * { flex: none; }
 }
+
+/* Champ de recherche inconnu signalé sous la recherche */
+.lib-query-hint { margin: var(--sp-1) 0 0; color: var(--st-loan); }
+.lib-query-hint[hidden] { display: none; }
