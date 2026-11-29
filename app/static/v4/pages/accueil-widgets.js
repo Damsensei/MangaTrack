@@ -1,0 +1,299 @@
+/* Widgets de l'accueil (lot L4). Chacun répond à UNE question et mène à une action.
+   Définition : { id, title, question, icon, render(src) → { body, actions, count? } }.
+   `src` donne accès aux sources partagées (promesses mises en cache par la page) :
+   budget (/api/budget/overview), plan (/api/plan), reading (/api/reading),
+   ledger (/api/ledger sur 30 jours), favorites (/api/lists?kind=favoris). Le reste vient du store.
+   Montants : « payé » = registre (jamais un prix estimé) ; « estimé » est toujours étiqueté. */
+
+import * as store from "../core/store.js";
+import { send } from "../core/api.js";
+import { href } from "../core/router.js";
+import { Button, Cover, Notice, Tag, h, toast } from "../core/ui.js";
+import { date, eur, num, plural, ranges, relative } from "../core/format.js";
+import { Split } from "../charts.js";
+
+// ------------------------------------------------------------------ utilitaires
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export function today() {
+  const t = store.data()?.today;
+  return /^\d{4}-\d{2}-\d{2}$/.test(t || "") ? t : iso(new Date());
+}
+export function addDays(day, n) {
+  const d = new Date(`${day}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return iso(d);
+}
+function volumeHref(volumeId) {
+  const s = store.seriesOfVolume(store.volume(volumeId));
+  return s ? href("/serie", s.id, "tome", volumeId) : "#/collection";
+}
+const editionLabel = (e) => (e.edition && !/^[ÉE]dition simple$/i.test(e.edition) ? `${e.series} · ${e.edition}` : e.series);
+
+/** Ligne de widget : vignette, titre, détail, élément à droite (montant, tag, bouton). */
+function Row({ cover, title, number, label, sub, link, aside }) {
+  const main = h("span", { class: "list-row-main" }, h("span", { class: "truncate", text: label }), sub ? h("small", {}, sub) : null);
+  const thumb = cover !== undefined ? h("span", { class: "thumb" }, Cover({ src: cover, title, number })) : null;
+  const inner = link ? h("a", { class: "widget-link", href: link }, thumb, main) : h("span", { class: "widget-link" }, thumb, main);
+  return h("li", { class: "list-row widget-row" }, inner, aside ? h("span", { class: "widget-aside" }, aside) : null);
+}
+const list = (rows) => h("ul", { class: "list widget-list" }, rows);
+const big = (value, label, metric) => h("p", { class: "widget-figure" }, h("span", { class: "stat-value", dataset: metric ? { metric } : {}, text: value }), label ? h("span", { class: "muted", text: ` ${label}` }) : null);
+const estTag = () => Tag("estimé", { tone: "unreleased", title: "Prix public estimé : pas un montant dépensé" });
+
+// ------------------------------------------------------------------ Budget du mois
+async function budget(src) {
+  const o = await src.budget();
+  const body = [];
+  const hasBudget = Number(o.budget) > 0;
+  const committed = (o.orders?.amount || 0) + (o.preorders?.amount || 0);
+  if (!hasBudget) {
+    body.push(big(eur(o.paid), "payés ce mois-ci", "home-paid"),
+      h("p", { class: "muted small", text: "Aucun budget mensuel défini : indiquez-en un pour savoir ce qu'il vous reste." }));
+    return { body, actions: [Button({ label: "Définir mon budget", icon: "euro", variant: "primary", href: "#/parametres/prix" }), Button({ label: "Dépenses du mois", href: href("/stats/finances", { periode: "mois" }) })] };
+  }
+  body.push(h("p", { class: "widget-figure" },
+    h("span", { class: "stat-value", dataset: { metric: "home-available" }, text: eur(o.available) }),
+    h("span", { class: "muted", text: ` ${o.available < 0 ? "de dépassement (payé + engagé)" : "à dépenser"} sur ${eur(o.budget, { round: true })}` })));
+  body.push(Split({
+    label: "Budget du mois", total: o.budget, format: (v) => eur(v),
+    parts: [
+      { key: "paid", label: "Payé", value: o.paid, pattern: "solid", tone: "owned" },
+      { key: "committed", label: "Engagé (commandes)", value: committed, pattern: "hatch", tone: "ordered" },
+      { key: "estimated", label: "Prévu (sorties, prix estimés)", value: o.estimated, pattern: "dots", tone: "unreleased" },
+    ],
+  }));
+  // le montant payé est aussi exposé tel quel pour le contrôle croisé (tests)
+  body.at(-1).querySelector("[data-part=paid] .split-amount")?.setAttribute("data-metric", "home-paid");
+  if (o.available < 0) body.push(Notice({ tone: "warn", text: `Budget dépassé de ${eur(-o.available)} (payé et engagé).` }));
+  else if (o.remaining < 0) body.push(Notice({ tone: "warn", text: `Les sorties prévues ce mois-ci dépasseraient le budget de ${eur(-o.remaining)}.` }));
+  return { body, actions: [Button({ label: "Voir le budget", icon: "euro", variant: "primary", href: "#/achats/budget" }), Button({ label: "Dépenses du mois", href: href("/stats/finances", { periode: "mois" }) })] };
+}
+
+// ------------------------------------------------------------------ Quoi acheter
+async function acheter(src) {
+  const res = await src.plan();
+  const plan = res.plan || {};
+  const items = (plan.items || []).slice(0, 5);
+  const body = [];
+  if (items.length) {
+    body.push(list(items.map((it) => Row({
+      cover: it.image, title: it.series, number: it.number, label: `${it.series} — t. ${it.number}`,
+      sub: it.why || (it.release_date ? `sortie ${date(it.release_date)}` : null), link: volumeHref(it.id),
+      aside: h("span", { class: "num" }, eur(it.price), it.price_known === false ? [" ", estTag()] : null),
+    }))));
+    body.push(h("p", { class: "small muted" }, `${plural(plan.count, "tome")} dans le plan · total ${eur(plan.total)} · reste ${eur(plan.left)}`,
+      plan.estimated_prices ? ` · ${plural(plan.estimated_prices, "prix estimé", "prix estimés")}` : ""));
+  } else if ((plan.skipped || []).length) {
+    body.push(Notice({ tone: "warn", text: "Votre budget du mois est épuisé : voici les priorités pour le mois prochain." }));
+    body.push(list(plan.skipped.slice(0, 3).map((s) => Row({ label: s.label, sub: s.why, link: volumeHref(s.id) }))));
+  } else {
+    body.push(h("p", { class: "muted", text: "Rien à acheter pour l'instant : aucun tome manquant ni sortie à venir dans les séries suivies." }));
+  }
+  return { body, count: items.length || undefined, actions: [Button({ label: "Préparer mes achats", icon: "cart", variant: "primary", href: "#/achats/budget" })] };
+}
+
+// ------------------------------------------------------------------ Prochaines sorties (14 jours)
+const UPCOMING_DAYS = 14;
+function sorties() {
+  const from = today();
+  const to = addDays(from, UPCOMING_DAYS);
+  const rows = store.volumes().filter((v) => {
+    if (!v.release_date || v.release_date < from || v.release_date > to || v.state === "possede") return false;
+    const st = store.volumeState(v).state;
+    return store.edition(v.edition_id)?.following === "suivie" || st === "precommande" || st === "commande";
+  }).sort((a, b) => a.release_date.localeCompare(b.release_date));
+  const body = [];
+  if (!rows.length) body.push(h("p", { class: "muted", text: `Aucune sortie dans les ${UPCOMING_DAYS} prochains jours pour vos séries suivies.` }));
+  else {
+    body.push(list(rows.slice(0, 5).map((v) => {
+      const st = store.volumeState(v).state;
+      const tag = st === "precommande" ? Tag("Précommandé", { tone: "ordered", icon: "clock" })
+        : st === "commande" ? Tag("Commandé", { tone: "ordered", icon: "package" })
+          : Tag("À réserver", { tone: "unreleased", icon: "calendar" });
+      return Row({ cover: v.image, title: v.series, number: v.number, label: `${v.series} — t. ${v.number}`, sub: `${relative(v.release_date)} · ${date(v.release_date, { year: false })}`, link: volumeHref(v.id), aside: tag });
+    })));
+    if (rows.length > 5) body.push(h("p", { class: "small muted", text: `Et ${plural(rows.length - 5, "autre sortie", "autres sorties")}.` }));
+  }
+  return { body, count: rows.length, actions: [Button({ label: "Calendrier des sorties", icon: "calendar", variant: "primary", href: "#/achats/calendrier" })] };
+}
+
+// ------------------------------------------------------------------ Engagé (commandes + précommandes)
+async function engage(src) {
+  const o = await src.budget();
+  const orders = o.orders || { count: 0, amount: 0 };
+  const pre = o.preorders || { count: 0, amount: 0 };
+  const pending = store.todos().filter((t) => t.status === "commande" || t.status === "precommande")
+    .sort((a, b) => String(a.expected_at || "9999").localeCompare(String(b.expected_at || "9999")));
+  const body = [big(eur(orders.amount + pre.amount), "engagés, pas encore payés", "home-committed")];
+  body.push(h("p", { class: "small muted", text: `${plural(orders.count, "commande")} (${eur(orders.amount)}) · ${plural(pre.count, "précommande")} (${eur(pre.amount)}) — débitées à la réception.` }));
+  if (pending.length) {
+    body.push(list(pending.slice(0, 4).map((t) => Row({
+      label: t.label, link: t.ref_id ? volumeHref(t.ref_id) : "#/achats",
+      sub: t.expected_at ? `attendu ${relative(t.expected_at)}` : "date d'arrivée inconnue",
+      aside: t.status === "precommande" ? Tag("Précommandé", { tone: "ordered", icon: "clock" }) : Tag("Commandé", { tone: "ordered", icon: "package" }),
+    }))));
+  }
+  return { body, count: pending.length || undefined, actions: [Button({ label: "Suivre mes commandes", icon: "package", variant: "primary", href: "#/achats" })] };
+}
+
+// ------------------------------------------------------------------ Presque complètes
+function presque() {
+  const eds = store.editions().filter((e) => e.following === "suivie" && e.missing > 0 && e.missing <= 3 && e.owned > 0)
+    .sort((a, b) => a.missing - b.missing || (b.completion || 0) - (a.completion || 0) || (a.missing_cost || 0) - (b.missing_cost || 0));
+  const body = [];
+  if (!eds.length) body.push(h("p", { class: "muted", text: "Aucune série suivie à 1, 2 ou 3 tomes de la fin." }));
+  else {
+    body.push(list(eds.slice(0, 5).map((e) => {
+      const nums = store.volumesOf(e.id).filter((v) => v.state === "manquant").map((v) => Number(v.number)).filter((n) => !Number.isNaN(n));
+      return Row({ cover: e.cover, title: e.series, label: editionLabel(e), sub: `manque ${nums.length ? `t. ${ranges(nums)}` : plural(e.missing, "tome")} · ${e.owned}/${e.released} possédés`,
+        link: href("/serie", e.series_id), aside: h("span", { class: "num" }, eur(e.missing_cost), " ", estTag()) });
+    })));
+  }
+  return { body, count: eds.length || undefined, actions: [Button({ label: "Compléter ces séries", icon: "plus", variant: "primary", href: "#/achats/a-completer" })] };
+}
+
+// ------------------------------------------------------------------ Manquants
+function manquants() {
+  const eds = store.editions().filter((e) => e.following === "suivie" && e.missing > 0);
+  const count = eds.reduce((t, e) => t + e.missing, 0);
+  const cost = eds.reduce((t, e) => t + (Number(e.missing_cost) || 0), 0);
+  const body = [];
+  if (!count) body.push(h("p", { class: "muted", text: "Aucun tome paru ne manque dans vos séries suivies." }));
+  else {
+    body.push(h("p", { class: "widget-figure" }, h("span", { class: "stat-value", text: num(count) }), h("span", { class: "muted", text: ` ${count > 1 ? "tomes parus manquants" : "tome paru manquant"} · ${eur(cost, { round: true })} ` }), estTag()));
+    body.push(list(eds.sort((a, b) => b.missing - a.missing).slice(0, 3).map((e) => Row({ label: editionLabel(e), sub: `${plural(e.missing, "tome manquant", "tomes manquants")}`, link: href("/serie", e.series_id), aside: h("span", { class: "num", text: eur(e.missing_cost) }) }))));
+  }
+  return { body, count: count || undefined, actions: [Button({ label: "Voir les manquants", icon: "plus", variant: "primary", href: "#/achats/a-completer" })] };
+}
+
+// ------------------------------------------------------------------ Continuer ma lecture
+async function lecture(src, { refresh }) {
+  const r = await src.reading();
+  const seen = new Set();
+  const rows = [...(r.queue || []), ...(r.in_progress || [])].filter((x) => x.next && !seen.has(x.edition_id) && seen.add(x.edition_id)).slice(0, 4);
+  const body = [];
+  if (!rows.length) {
+    body.push(h("p", { class: "muted", text: (r.not_started || []).length ? "Aucune série en cours : commencez-en une parmi vos tomes à lire." : "Rien à lire pour l'instant." }));
+  } else {
+    body.push(list(rows.map((x) => {
+      const btn = Button({ label: "Lu", icon: "check", size: "small", attrs: { "aria-label": `Marquer ${x.series} tome ${x.next.number} comme lu` } });
+      btn.addEventListener("click", () => markRead(btn, x, refresh));
+      return Row({ cover: x.next.image, title: x.series, number: x.next.number, label: `${x.series} — t. ${x.next.number}`,
+        sub: `${x.read}/${x.owned} lus · ${plural(x.unread, "tome", "tomes")} à lire`, link: volumeHref(x.next.id), aside: btn });
+    })));
+  }
+  return { body, actions: [Button({ label: "Tout ce qui est à lire", icon: "book-open", variant: "primary", href: href("/collection", { q: "lu:non" }) })] };
+}
+
+async function markRead(btn, x, refresh) {
+  const id = x.next.id;
+  const day = today();
+  btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
+  try {
+    await store.mutate({ apply: () => store.patchVolume(id, { read: true, read_at: day }), run: () => send(`/api/volumes/${encodeURIComponent(id)}/read`, "POST", { read: true, read_at: day }) });
+    toast(`${x.series} t. ${x.next.number} marqué lu.`, { tone: "success", action: { label: "Annuler", onClick: () => {
+      store.mutate({ apply: () => store.patchVolume(id, { read: false, read_at: null }), run: () => send(`/api/volumes/${encodeURIComponent(id)}/read`, "POST", { read: false }) })
+        .then(() => refresh("reading"), (e) => toast(e.message, { tone: "error" }));
+    } } });
+    refresh("reading");
+  } catch (error) {
+    toast(error.message, { tone: "error" });
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+  }
+}
+
+// ------------------------------------------------------------------ Reste à lire
+async function pile(src) {
+  const s = (await src.reading()).stats || {};
+  const body = [big(num(s.pile || 0), (s.pile || 0) > 1 ? "tomes possédés à lire" : "tome possédé à lire")];
+  if (s.pile) {
+    const pace = Number(s.pace_per_month) || 0;
+    body.push(h("p", { class: "small" }, pace > 0
+      ? `Au rythme actuel (${num(Math.round(pace * 10) / 10)} tomes par mois), environ ${plural(Math.ceil(s.months_to_clear || s.pile / pace), "mois")} de lecture.`
+      : "Aucune lecture datée sur les 12 derniers mois : rythme inconnu."));
+    body.push(h("p", { class: "small muted" }, `${plural(s.this_month || 0, "tome lu", "tomes lus")} ce mois-ci · ${s.percent_read ?? 0} % de la collection lue.`));
+  }
+  return { body, actions: [Button({ label: "Choisir ma prochaine lecture", icon: "book-open", variant: "primary", href: href("/collection", { q: "lu:non" }) }), Button({ label: "Rythme de lecture", icon: "chart", href: "#/stats/lecture" })] };
+}
+
+// ------------------------------------------------------------------ Dernières évolutions
+async function evolutions(src) {
+  const since = addDays(today(), -30);
+  const events = new Map();
+  const add = (kind, day, editionId, number, extra = 0) => {
+    const key = `${kind}|${day}|${editionId}`;
+    const ev = events.get(key) || { kind, day, editionId, numbers: [], amount: 0 };
+    if (number !== undefined && number !== null) ev.numbers.push(Number(number));
+    ev.amount += extra;
+    events.set(key, ev);
+  };
+  for (const v of store.volumes()) {
+    if (v.state === "possede" && v.acquired_at && v.acquired_at.slice(0, 10) >= since) add("ajout", v.acquired_at.slice(0, 10), v.edition_id, v.number);
+    if (v.read && v.read_at && v.read_at.slice(0, 10) >= since) add("lecture", v.read_at.slice(0, 10), v.edition_id, v.number);
+  }
+  let ledger = null;
+  try { ledger = await src.ledger(); } catch { ledger = null; }
+  for (const l of ledger?.lines || []) {
+    if (l.kind !== "achat" || !l.booked_on) continue;
+    const v = l.volume_id ? store.volume(l.volume_id) : null;
+    add("achat", l.booked_on.slice(0, 10), v?.edition_id || `serie:${l.series_id || l.label}`, l.number ?? v?.number, Number(l.amount) || 0);
+  }
+  const VERB = { ajout: ["Ajouté", "owned", "plus"], lecture: ["Lu", "read", "check"], achat: ["Acheté", null, "euro"] };
+  const rows = [...events.values()].sort((a, b) => b.day.localeCompare(a.day) || a.kind.localeCompare(b.kind)).slice(0, 7);
+  const body = [];
+  if (!rows.length) body.push(h("p", { class: "muted", text: "Rien de nouveau ces 30 derniers jours." }));
+  else {
+    body.push(list(rows.map((ev) => {
+      const e = store.edition(ev.editionId);
+      const nums = ev.numbers.filter((n) => !Number.isNaN(n));
+      const title = e ? editionLabel(e) : ev.editionId.replace(/^serie:/, "");
+      const [verb, tone, ico] = VERB[ev.kind];
+      return Row({ label: `${title}${nums.length ? ` — t. ${ranges(nums)}` : ""}`, sub: `${relative(ev.day)}${ev.amount ? ` · ${eur(ev.amount)} payés` : ""}`,
+        link: e ? href("/serie", e.series_id) : "#/collection", aside: Tag(verb, { tone, icon: ico }) });
+    })));
+  }
+  return { body, actions: [Button({ label: "Évolution dans le temps", icon: "chart", variant: "primary", href: "#/stats/temps" })] };
+}
+
+// ------------------------------------------------------------------ Priorités et favoris
+async function priorites(src) {
+  const favSeries = new Set();
+  for (const e of store.editions()) if (e.favorite || e.priority === 1) favSeries.add(e.series_id); // champs lus s'ils existent
+  let lists = [];
+  try { lists = await src.favorites(); } catch { lists = []; }
+  for (const l of lists) for (const it of l.items || []) {
+    if (it.ref_kind === "series") favSeries.add(it.ref_id);
+    else if (it.ref_kind === "edition") favSeries.add(store.edition(it.ref_id)?.series_id);
+    else if (it.ref_kind === "volume") favSeries.add(store.seriesOfVolume(store.volume(it.ref_id))?.id);
+  }
+  const favorites = [...favSeries].map((id) => store.series(id)).filter(Boolean).slice(0, 4);
+  const wanted = store.todos().filter((t) => t.status === "a_acheter" && Number(t.priority) === 1).slice(0, 4);
+  const body = [];
+  if (favorites.length) {
+    body.push(h("h3", { class: "widget-sub", text: "Favoris" }), list(favorites.map((s) => Row({ cover: s.cover, title: s.title, label: s.title,
+      sub: `${s.owned}/${s.total} possédés · ${s.read} lus${s.missing ? ` · manque ${s.missing}` : ""}`, link: href("/serie", s.id), aside: Tag("Favori", { tone: "gold", icon: "star" }) }))));
+  }
+  if (wanted.length) {
+    body.push(h("h3", { class: "widget-sub", text: "Très attendus (liste d'achats)" }), list(wanted.map((t) => Row({ label: t.label, sub: t.price ? `prix noté ${eur(t.price)}` : "prix non renseigné",
+      link: t.ref_id ? volumeHref(t.ref_id) : "#/achats", aside: Tag("Priorité haute", { icon: "star" }) }))));
+  }
+  if (!body.length) body.push(h("p", { class: "muted", text: "Aucun favori ni achat prioritaire. Marquez une série en favori depuis sa fiche, ou donnez une priorité haute à un tome de votre liste." }));
+  return { body, actions: [Button({ label: favorites.length || wanted.length ? "Ma liste d'achats" : "Parcourir ma collection", icon: favorites.length || wanted.length ? "cart" : "books", variant: "primary", href: favorites.length || wanted.length ? "#/achats" : "#/collection" })] };
+}
+
+/** Catalogue des widgets, dans l'ordre par défaut. */
+export const WIDGETS = [
+  { id: "budget", title: "Reste à dépenser ce mois", question: "Combien puis-je encore dépenser ce mois-ci ?", icon: "euro", render: budget },
+  { id: "acheter", title: "Quoi acheter", question: "Quels tomes acheter en priorité avec mon budget ?", icon: "cart", render: acheter },
+  { id: "lecture", title: "Continuer ma lecture", question: "Quel est le prochain tome à lire dans mes séries en cours ?", icon: "book-open", render: lecture },
+  { id: "sorties", title: "Prochaines sorties", question: `Qu'est-ce qui sort dans les ${UPCOMING_DAYS} prochains jours ?`, icon: "calendar", render: sorties },
+  { id: "engage", title: "Engagé", question: "Qu'ai-je commandé ou précommandé sans l'avoir encore payé ?", icon: "package", render: engage },
+  { id: "presque", title: "Presque complètes", question: "Quelles séries puis-je terminer avec 1 à 3 tomes ?", icon: "star", render: presque },
+  { id: "pile", title: "Reste à lire", question: "Combien de tomes m'attendent, et pour combien de temps ?", icon: "books", render: pile },
+  { id: "manquants", title: "Manquants", question: "Combien de tomes parus me manquent, et pour quel coût ?", icon: "plus", render: manquants },
+  { id: "evolutions", title: "Dernières évolutions", question: "Qu'est-ce qui a changé ces 30 derniers jours ?", icon: "refresh", render: evolutions },
+  { id: "priorites", title: "Priorités et favoris", question: "Où en sont les séries qui comptent le plus pour moi ?", icon: "star", render: priorites },
+];
