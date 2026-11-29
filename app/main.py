@@ -229,8 +229,19 @@ def index(request: Request):
 
 @app.get("/sw.js")
 def service_worker():
-    """Service worker à la racine (portée « / ») ; ne contient aucune donnée."""
-    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    """Service worker à la racine (portée « / ») ; ne contient aucune donnée.
+
+    On y injecte la version des fichiers (nom du cache) et la liste à pré-cacher : la page,
+    ses ressources, et tous les modules et feuilles v4 servis par /assets/v4 (mêmes motifs) ;
+    sans cela, une page jamais ouverte en ligne échouait hors ligne (validation 4.0)."""
+    urls = ["/"] + [m.group(1) for m in _ASSET_URL.finditer((STATIC / "index.html").read_text(encoding="utf-8"))]
+    for path in sorted(V4_STATIC.rglob("*")) if V4_STATIC.is_dir() else []:
+        relative = path.relative_to(V4_STATIC).as_posix()
+        if path.is_file() and (V4_PUBLIC.fullmatch(relative) or V4_PRIVATE.fullmatch(relative)):
+            urls.append(f"/assets/v4/{relative}")
+    body = ((STATIC / "sw.js").read_text(encoding="utf-8").replace("__ASSET_VERSION__", ASSET_VERSION)
+            .replace("/*__PRECACHE__*/[]", json.dumps(list(dict.fromkeys(urls)))))
+    return Response(body, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/assets/{filename}")

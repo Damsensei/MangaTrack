@@ -112,7 +112,20 @@ export async function replay() {
 function backOnline() {
   if (!ctx.offline) return;
   ctx.offline = false;
-  replay().finally(() => ctx.reconnect.forEach((fn) => fn()));
+  replay().finally(() => { ctx.reconnect.forEach((fn) => fn()); retryFailedView(); });
+}
+
+/** Retour du réseau : un écran resté en erreur (module de page introuvable hors ligne,
+    collection non chargée…) est relancé par son propre bouton « Réessayer », sans action. */
+function retryFailedView() {
+  if (navigator.onLine === false) return;
+  const retry = document.querySelector("#view .error-state button");
+  if (retry) retry.click();
+}
+
+function onBrowserOnline() {
+  if (ctx.offline) { backOnline(); return; }
+  replay().finally(retryFailedView);
 }
 
 // ------------------------------------------------------------------ bandeau
@@ -194,7 +207,7 @@ export function init({ notify } = {}) {
   if (notify) ctx.notify = notify;
   setNetworkHandler(handleNetworkError);
   setOnlineListener(backOnline);
-  window.addEventListener("online", () => replay());
+  window.addEventListener("online", onBrowserOnline);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   ensureDb().then(banner).catch(() => {});
 }

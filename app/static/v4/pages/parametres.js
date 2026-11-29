@@ -99,6 +99,15 @@ function copyField(value, label) {
 }
 
 // ------------------------------------------------------------------ Ma collection et données
+/** Aperçu d'import : données personnelles qui seront reprises (lu, prix payé, emplacement, note). */
+function personalLine(personal) {
+  if (!personal) return null;
+  const parts = [[personal.read, "marqué lu", "marqués lus"], [personal.paid, "prix payé", "prix payés"],
+    [personal.location, "emplacement", "emplacements"], [personal.note, "note", "notes"]]
+    .filter(([n]) => n).map(([n, one, many]) => plural(n, one, many));
+  return parts.length ? h("li", {}, `Données personnelles reprises : ${parts.join(" · ")}`) : null;
+}
+
 async function renderData(redraw) {
   const [sources, status, gift, calendar] = await Promise.all([
     get("/api/sources"), store.loadStatus().catch(() => ({})), get("/api/gift").catch(() => ({})), get("/api/calendar").catch(() => ({})),
@@ -115,6 +124,9 @@ async function renderData(redraw) {
       r.to_create?.length ? h("li", {}, `${plural(r.to_create.length, "série créée", "séries créées")} : ${r.to_create.slice(0, 6).map((x) => x.title).join(", ")}${r.to_create.length > 6 ? "…" : ""}`) : null,
       r.unmatched_count ? h("li", {}, `${plural(r.unmatched_count, "ligne non reconnue", "lignes non reconnues")} : ${r.unmatched.slice(0, 8).join(" · ")}`) : null,
       r.conflicts_count ? h("li", {}, `${plural(r.conflicts_count, "conflit")} : ${r.conflicts.slice(0, 8).join(" · ")}`) : null,
+      personalLine(r.personal),
+      r.personal_conflicts?.length ? h("li", {}, `${plural(r.personal_conflicts.length, "prix payé non importé", "prix payés non importés")} (déjà un autre montant) : ${r.personal_conflicts.slice(0, 4).join(" · ")}`) : null,
+      r.ignored_columns?.length ? h("li", {}, `${plural(r.ignored_columns.length, "colonne non importée", "colonnes non importées")} : ${r.ignored_columns.join(", ")}`) : null,
     ];
     const modal = Modal({
       title: `Aperçu de l'import — ${label}`,
@@ -190,7 +202,8 @@ async function renderData(redraw) {
       h("label", { class: "btn", for: "restore-file" }, icon("upload"), "Restaurer…"), restoreInput),
     h("details", { class: "disclosure" }, h("summary", { text: "Base complète (.db)" }),
       h("div", { class: "stack-s" },
-        Notice({ tone: "warn", text: "La base complète contient aussi les secrets enregistrés dans l'application (webhook Discord, clés). Conservez ce fichier en lieu sûr." }),
+        // Téléchargement par défaut expurgé (backup.sqlite_bytes(include_secrets=False), validation 4.0 P2).
+        Notice({ tone: "info", text: "Copie de toute la base (catalogue, collection, dépenses, réglages), sans les secrets : compte et mot de passe, clé de session, webhook Discord, clés et jetons en sont retirés. Restaurée, elle ramène à l'assistant de première installation (compte à recréer)." }),
         h("div", {}, Button({ label: "Télécharger la base complète", icon: "download", onClick: (e) => guard(e.currentTarget, () => download("/api/backup/full.sqlite", "mangatrack.db")) })))));
 
   const shareCard = card("Partager", null,

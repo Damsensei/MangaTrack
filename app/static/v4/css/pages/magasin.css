@@ -124,4 +124,20 @@
 .cart-remaining { color: var(--text); }
 .cart-remaining.is-over { color: var(--st-missing); }
 
+/* Résumé collant du panier (mobile et tablette) */
+.shop-cartbar {
+  position: sticky; bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + var(--sp-2)); z-index: 5;
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap);
+  padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border-strong); border-left: 4px solid var(--st-owned);
+  border-radius: var(--r-m); background: var(--surface); color: var(--text); box-shadow: var(--sh-2);
+  font-size: var(--fs-s); font-weight: var(--fw-semi); text-align: left; font-variant-numeric: tabular-nums;
+}
+.shop-cartbar:hover { background: var(--surface-2); }
+.shop-cartbar.is-over { border-left-color: var(--st-missing); }
+.shop-cartbar.is-over > .ico:first-child { color: var(--st-missing); }
+@media (min-width: 768px) { .shop-cartbar { bottom: var(--sp-3); } }
+@media (min-width: 1024px) { .shop-cartbar { display: none; } }
+.cart-kv { column-gap: 0; }
+.cart-kv dd { padding-left: var(--sp-4); }
+
 .scan-video { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: var(--r-m); background: var(--surface-2); }

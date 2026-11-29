@@ -30,18 +30,14 @@ ALLOWLIST = {
     # Portée d'écran ou d'onglet, posée à côté d'une classe déjà stylée (.page, .stack) :
     # identifie le conteneur (inspection, sélecteurs ciblés futurs), sans style propre.
     "home": "accueil.js : .page home",
-    "serie-page": "serie.js : .page serie-page",
     "achats": "achats.js : .page achats",
     "ajout": "ajout.js : .page ajout",
-    "magasin": "magasin.js : .page magasin",
     "budget": "achats-budget.js : .stack budget",
     "plan": "achats-plan.js : .stack plan",
     "calendrier": "achats-calendrier.js : .stack calendrier",
     "achats-suivies": "achats-suivies.js : .stack achats-suivies",
     # Crochets JS : retrouvés par querySelector sur un élément déjà stylé (.row).
     "pub-row": "parametres.js : querySelectorAll('.pub-row') relit les lignes éditeur",
-    # Modificateur explicite de la valeur par défaut : .lib-key a déjà la couleur « possédé ».
-    "lib-key--owned": "collection-library.js : légende, couleur portée par .lib-key",
 }
 
 CLASS_NAME = re.compile(r"-?[A-Za-z_][\w-]*\Z")

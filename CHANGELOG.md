@@ -34,6 +34,18 @@ Issue d'audits menés en parallèle par des agents dans le navigateur, sur des j
 - **Migrations** v6 (registre), v7 (précommandes), v8 (listes, priorité, favori), avec sauvegarde automatique
   avant migration. À noter après la mise à jour : le « payé » du mois peut augmenter, car les exemplaires
   supplémentaires entrent au registre. L'« engagé » peut baisser, car une précommande compte au mois de sa sortie.
+- **Migration v9** : toute dépense du registre reçoit une date de débit (date d'achat, sinon date de saisie).
+  Un prix saisi sans date compte donc désormais dans un mois, et le « payé » est identique dans l'Accueil, le
+  Budget, les Stats et la fiche série. La sauvegarde avant migration est écrite dans `BACKUP_DIR` (`/backups`),
+  hors du volume de la base, avec repli sur `DATA_DIR/backups`.
+- **Budget non défini** : le budget de 60 € n'était qu'une valeur par défaut. Sur une base où il n'a jamais été
+  saisi, l'application affiche désormais « Définir mon budget ». Un budget enregistré est conservé.
+- **Import CSV** : les colonnes Lu, Prix payé, Emplacement et Note sont reprises. L'aperçu signale les colonnes
+  ignorées et les conflits de prix. Réimporter son propre export ne change rien.
+- **Hors ligne** : tous les modules sont mis en cache à l'installation. Un écran resté en erreur se recharge
+  au retour du réseau.
+- **Contrôle automatique** : un test échoue si une classe utilisée par l'interface n'a aucun style
+  (`tools/check_css_classes.py`).
 
 ## 3.2.0 — 2026-11-29 (branche feature/standalone-v3)
 

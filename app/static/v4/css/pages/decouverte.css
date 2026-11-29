@@ -1,0 +1,5 @@
+/* Descriptif de série (pages/serie-infos.js › Synopsis), partagé par l'onglet Infos de la fiche
+   série et la fiche découverte (#/decouverte). Chargée par Synopsis(). Jetons uniquement. */
+.serie-synopsis { max-width: 72ch; padding-left: var(--sp-3); border-left: 3px solid var(--border-strong); }
+.serie-synopsis .synopsis-text { margin: 0; }
+.serie-synopsis > p:last-child { margin: 0; }

@@ -8,7 +8,8 @@
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { href } from "../core/router.js";
-import { Button, EmptyState, Field, Notice, PageHead, Segmented, Tag, guard, h, icon, input, toast } from "../core/ui.js";
+import { Button, EmptyState, Field, Notice, PageHead, Segmented, Tag, confirmDialog, guard, h, icon, input, toast } from "../core/ui.js";
+import { normalize } from "../core/search.js";
 import { plural } from "../core/format.js";
 import { ShoppingSearch, ensureCss } from "./achats-common.js";
 import { openDiscover } from "./collection-tabs.js";
@@ -39,8 +40,11 @@ export function render(root, params, ctx) {
       h("p", { class: "muted xs", text: "Import : CSV, Excel ou liste d'ISBN, dans Paramètres › Ma collection et données." }),
       mcHost)));
 
+  // Connecteurs actifs (cache 30 s) : « Chercher sur AniList » et le lien MangaCollec n'apparaissent que s'ils sont actifs.
+  const connectors = activeConnectors({ force: true }).catch(() => ({}));
+
   // Lien MangaCollec (connecteur actif seulement) : la série est suivie, sans tome possédé.
-  activeConnectors().then((c) => {
+  connectors.then((c) => {
     if (!c.mangacollec || !mcHost.isConnected) return;
     const link = input({ name: "reference", type: "url", maxlength: "300", placeholder: "https://www.mangacollec.com/series/…", required: true });
     const submit = Button({ label: "Suivre depuis ce lien", icon: "star", type: "submit" });
@@ -60,10 +64,12 @@ export function render(root, params, ctx) {
     const mine = ++token;
     if (q.length < 2) { results.replaceChildren(); return; }
     let found = [];
+    const online = connectors.then((c) => Boolean(c.anilist));
     try { found = (await get(`/api/catalog/search?q=${encodeURIComponent(q)}`)).local || []; } catch (error) {
       if (mine === token) results.replaceChildren(Notice({ tone: "warn", text: error.message }), ShoppingSearch({ query: q }));
       return;
     }
+    const anilist = await online;
     if (mine !== token) return;
     const createBtn = Button({ label: `Créer « ${q} » moi-même`, icon: "plus", variant: found.length ? "secondary" : "primary", onClick: () => showForm(q) });
     results.replaceChildren(
@@ -74,7 +80,7 @@ export function render(root, params, ctx) {
           ? h("span", { class: "row" }, Tag("Dans ma collection", { tone: "read", icon: "check" }), Button({ label: "Ouvrir", size: "small", variant: "ghost", href: href("/serie", r.series_id) }))
           : h("span", { class: "row" }, Tag(r.following ? "Suivie · non possédée" : "Hors collection", {}), Button({ label: "Voir la fiche", size: "small", href: href("/serie", r.series_id) })))))
         : EmptyState({ icon: "search", title: "Série inconnue du catalogue", text: "Créez-la vous-même : titre et tomes possédés suffisent." }),
-      h("div", { class: "btn-row" }, createBtn, Button({ label: "Chercher sur AniList", onClick: (event) => searchOnline(q, event.currentTarget) })),
+      h("div", { class: "btn-row" }, createBtn, anilist ? Button({ label: "Chercher sur AniList", onClick: (event) => searchOnline(q, event.currentTarget) }) : null),
       ...(!found.some((r) => r.owned > 0) ? [ShoppingSearch({ query: q })] : []));
   }
 
@@ -96,12 +102,29 @@ export function render(root, params, ctx) {
     });
   }
 
+  /** Série déjà connue (store local : suivie ou possédée) de même titre normalisé. */
+  const sameTitle = (title) => {
+    const key = normalize(title);
+    return key ? store.seriesList().find((x) => normalize(x.title) === key) || null : null;
+  };
+  const knownLabel = (x) => (x.owned > 0 ? "dans votre collection" : x.following ? "déjà suivie" : "déjà connue");
+
   function showForm(title) {
     let status = "en_cours";
+    const titleInput = input({ name: "title", value: title, required: true, maxlength: "200" });
+    const dupHost = h("div", { "aria-live": "polite" });
+    const drawDup = () => {
+      const x = sameTitle(titleInput.value);
+      dupHost.replaceChildren(...(x ? [Notice({ tone: "warn", text: `« ${x.title} » existe déjà (${knownLabel(x)}). La créer à nouveau ferait un doublon.` },
+        h("div", { class: "btn-row" }, Button({ label: "Ouvrir la fiche existante", icon: "chevron-right", size: "small", href: href("/serie", x.id) })))] : []));
+    };
+    titleInput.addEventListener("input", drawDup);
+    drawDup();
     const form = h("form", { class: "card stack ajout-form", novalidate: true },
       h("h2", { text: "Créer la série" }),
+      dupHost,
       h("div", { class: "form-grid" },
-        Field({ label: "Titre", full: true, control: input({ name: "title", value: title, required: true, maxlength: "200" }) }),
+        Field({ label: "Titre", full: true, control: titleInput }),
         Field({ label: "Tomes possédés", control: input({ name: "owned", placeholder: "1-5, 7", maxlength: "500", inputmode: "numeric" }), help: "Exemple : 1-5, 7. Vide = aucun : la série est suivie sans entrer dans la collection." }),
         Field({ label: "Tomes parus", control: input({ name: "released", type: "number", min: "0", max: "1000", inputmode: "numeric", placeholder: "Facultatif" }), help: "Si vous ne savez pas : le plus grand tome possédé." }),
         Field({ label: "Auteurs", control: input({ name: "authors", maxlength: "300", placeholder: "Prénom Nom, Autre Auteur" }) }),
@@ -130,6 +153,12 @@ export function render(root, params, ctx) {
         type_name: el.type.value.trim() || "Manga", total: el.total.value ? parseInt(el.total.value, 10) : null,
         edition_title: el.edition.value.trim() || null, isbn_first: el.isbn.value.trim() || null, cover: cover || null };
       if (!payload.title) { toastErr("Titre : obligatoire."); return; }
+      const dup = sameTitle(payload.title);
+      if (dup && !await confirmDialog({
+        title: "Cette série existe déjà",
+        text: `« ${dup.title} » est ${knownLabel(dup)}. Créer une seconde série du même titre ? (Pour une autre édition, utilisez plutôt « Créer une autre édition » dans sa fiche.)`,
+        confirmLabel: "Créer quand même",
+      })) { drawDup(); return; }
       const res = await guard(form.querySelector("[type=submit]"), () => send("/api/local/series/create", "POST", payload), { success: `« ${payload.title} » créée${res0(owned)}` });
       if (!res) return;
       await store.load({ force: true }).catch(() => {});

@@ -269,6 +269,10 @@ class BrowserTests(unittest.TestCase):
             page.locator(".back-link").click()
             page.wait_for_url("**/#/collection?q=Lame")
             page.goto("/#/stats/editeurs")
+            page.locator(".stats-body table, .stats-body .card").first.wait_for()
+            if page.locator(".stats-filter-btn").is_visible():  # < 768 px : filtres dans la feuille « Filtrer »
+                page.locator(".stats-filter-btn").click()
+                page.locator("dialog.sheet .stats-filters").wait_for()
             page.get_by_label("Éditeur", exact=True).select_option("Éditions Fictives")
             page.get_by_role("button", name="Appliquer les filtres").click()
             page.locator(".stats-body table tbody tr").first.wait_for()

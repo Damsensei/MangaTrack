@@ -65,8 +65,13 @@
 /* ---- cartes : prêté / favori en Tag texte ; tome non possédé visuellement distinct (mode Tomes) */
 .lib-card-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .lib-tome-card .lib-tags { margin-top: auto; }
-.lib-tome-card:is([data-state="manquant"], [data-state="commande"], [data-state="precommande"], [data-state="non-paru"]) .cover { opacity: .45; }
+/* Voile plutôt qu'opacité : le contour d'état reste net. */
+.lib-tome-card:is([data-state="manquant"], [data-state="commande"], [data-state="precommande"], [data-state="non-paru"]) .cover { position: relative; }
+.lib-tome-card:is([data-state="manquant"], [data-state="commande"], [data-state="precommande"], [data-state="non-paru"]) .cover::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
 .lib-tome-card[data-state="manquant"] .cover { outline: 2px dashed var(--st-missing); outline-offset: 2px; }
+.lib-tome-card:is([data-state="commande"], [data-state="precommande"]) .cover { outline: 2px dotted var(--st-ordered); outline-offset: 2px; }
 .lib-row-tags { display: flex; flex: none; }
 .lib-results .is-recent { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-m); }
 .is-selecting .lib-results .manga-card, .is-selecting .lib-results .lib-row { cursor: pointer; }
@@ -115,3 +120,9 @@ a.lib-row-title:hover { text-decoration: underline; }
 .lib-grid { align-items: start; }
 .lib-sort-asc { transform: rotate(180deg); }
 .lib-sort-desc { transform: none; }
+@media (max-width: 767px) {
+  .lib-selbar:not([hidden]) { padding: var(--sp-2); gap: var(--sp-1); }
+  .lib-selbar-info { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+  .lib-selbar-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; padding-bottom: 2px; }
+  .lib-selbar-actions > * { flex: none; }
+}

@@ -437,3 +437,18 @@ details.disclosure[open] > summary::before { rotate: 45deg; }
 .search-item .cover--placeholder { padding: 0; max-width: 32px; }
 .search-item .cover--placeholder > span { display: none; }
 .suivie-row .thumb { text-decoration: none; }
+/* Paramètres › À reporter : liens par outil sous le libellé, bouton « Fait » en haut à droite. */
+.outbox-row { align-items: flex-start; flex-wrap: wrap; }
+.outbox-row .list-row-main { min-width: min(100%, 220px); gap: var(--sp-1); }
+.outbox-row .btn-row { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.outbox-row .btn-row > .row { gap: var(--sp-1); flex-wrap: wrap; }
+
+/* Page Ajout (pages/ajout.js) : formulaire de création et autres façons d'ajouter */
+.ajout-form { min-width: 0; }
+.ajout-form .notice { margin: 0; }
+.ajout-others .btn-row { flex-wrap: wrap; }
+.ajout-others > p { margin: 0; }
+
+/* Split (charts.js) : légende compacte sur une ligne qui passe à la ligne si besoin */
+.split-legend.split-legend--compact { flex-direction: row; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
+.split-legend.split-legend--compact .split-name { flex: 0 1 auto; }

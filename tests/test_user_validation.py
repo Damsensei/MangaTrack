@@ -85,3 +85,25 @@ class CsvPersonalColumnsTests(Base):
         self.assertEqual(r["personal"]["paid"], 1)
         line = next(x for x in self.client.get("/api/ledger").json()["lines"])
         self.assertEqual((line["amount"], line["booked_on"]), (7.2, "2026-02-03"))
+
+
+class ServiceWorkerPrecacheTests(Base):
+    def test_sw_lists_every_v4_module_and_is_versioned(self):
+        import json
+        import re
+        from app import main
+        r = self.client.get("/sw.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/javascript", r.headers["content-type"])
+        self.assertIn(main.ASSET_VERSION, r.text)
+        precache = json.loads(re.search(r"const PRECACHE = (\[.*?\]);", r.text).group(1))
+        self.assertIn("/", precache)
+        self.assertIn("/assets/v4/main.js", precache)
+        pages = sorted(p.stem for p in (main.V4_STATIC / "pages").glob("*.js"))
+        self.assertTrue(pages)
+        for name in pages:
+            self.assertIn(f"/assets/v4/pages/{name}.js", precache)
+        self.assertIn("/assets/v4/css/pages/stats.css", precache)
+        self.assertFalse([u for u in precache if u.startswith("/api/")])  # jamais de données privées
+        for url in precache[:5] + [u for u in precache if u.endswith("parametres.js")]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)  # adresses réellement servies

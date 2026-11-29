@@ -7,6 +7,7 @@ import { get, send } from "../core/api.js";
 import { href } from "../core/router.js";
 import { Button, Field, Notice, Skeleton, Tag, guard, h, icon, input, select, textarea } from "../core/ui.js";
 import { num } from "../core/format.js";
+import { ensureCss } from "./achats-common.js";
 
 export const JP_STATUS = {
   FINISHED: "Terminée au Japon", RELEASING: "En cours au Japon", HIATUS: "En pause au Japon",
@@ -19,6 +20,7 @@ const external = (url, label) => (/^https:\/\//.test(url || "")
 /** Bloc descriptif (résumé + source), réutilisé par la fiche découverte. */
 export function Synopsis({ text, source, url, lang }) {
   if (!text) return h("p", { class: "muted", text: "Pas de résumé disponible pour l'instant." });
+  ensureCss("decouverte");
   return h("div", { class: "stack-s serie-synopsis", dataset: { synopsis: "" } },
     h("p", { class: "synopsis-text", lang: lang || null, text }),
     h("p", { class: "muted xs" }, `Source : ${source}`, url ? " · " : null, url ? external(url, "lire la source") : null));

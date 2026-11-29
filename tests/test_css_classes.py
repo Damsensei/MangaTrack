@@ -36,6 +36,10 @@ class CssCoverageTests(unittest.TestCase):
         for name, reason in check.ALLOWLIST.items():
             self.assertTrue(reason.strip(), name)
 
+    def test_allowlist_has_no_styled_class(self):
+        styled = sorted(set(check.ALLOWLIST) & check.defined_classes())
+        self.assertEqual(styled, [], "Classes stylées à retirer de la liste blanche")
+
     def test_every_js_class_has_a_css_rule(self):
         missing = check.missing_classes()
         self.assertEqual(missing, {}, "Classes sans règle CSS (python tools/check_css_classes.py) : "

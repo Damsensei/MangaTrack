@@ -81,12 +81,20 @@ export async function render(root, params, ctx) {
     Button({ label: h("span", { class: "shop-btn-label", text: "Scanner" }), icon: "scan", onClick: () => scan(), attrs: { disabled: !canScan, title: canScan ? "Scanner un code-barres" : "Scan caméra indisponible sur ce navigateur" } }));
   const answer = h("section", { class: "shop-answer", "aria-live": "polite" });
   const cartEl = h("section", { class: "card stack-s shop-cart", "aria-label": "Panier du jour" });
+  // Résumé du panier collé en bas de l'écran sur mobile : « ça rentre dans mon budget ? » reste visible
+  // pendant la lecture du verdict ; un toucher descend au panier. Masqué ≥ 1024 px (panier à droite).
+  const cartBar = h("button", { class: "shop-cartbar", type: "button", hidden: true, on: { click: () => cartEl.scrollIntoView({ behavior: "smooth", block: "start" }) } });
+  function drawBar(text, over = false) {
+    cartBar.hidden = !text;
+    cartBar.classList.toggle("is-over", over);
+    cartBar.replaceChildren(icon("cart"), h("span", { class: "grow", text: text || "" }), icon("chevron-down"));
+  }
 
   root.append(h("div", { class: "page magasin" },
     PageHead({ title: "Mode magasin", subtitle: "« Je l'ai déjà ? » et « ça rentre dans mon budget ? »" }),
     form,
     canScan ? null : h("p", { class: "muted xs", text: "Le scan caméra n'est pas pris en charge par ce navigateur : saisissez l'ISBN (13 chiffres sous le code-barres) ou le titre." }),
-    answer, cartEl));
+    answer, cartBar, cartEl));
 
   form.addEventListener("submit", (e) => { e.preventDefault(); lookup(field.value); });
 
@@ -246,6 +254,9 @@ export async function render(root, params, ctx) {
 
   function drawCart() {
     if (!cart.lines.length) {
+      const a = monthOverview?.available;
+      drawBar(monthOverview && monthOverview.budget_configured !== false
+        ? (a < 0 ? `Panier vide · budget du mois dépassé de ${eur(-a)}` : `Panier vide · ${eur(a)} disponibles ce mois`) : "", a < 0);
       cartEl.replaceChildren(h("h2", {}, icon("cart"), " Panier du jour"),
         monthOverview && monthOverview.budget_configured === false
           ? h("p", { class: "small" }, "Aucun budget mensuel défini. ", h("a", { href: "#/parametres/prix", text: "Définir mon budget" }))
@@ -284,12 +295,13 @@ export async function render(root, params, ctx) {
     drawTotals();
 
     function drawTotals() {
-      if (planRes?.error) { totals.replaceChildren(Notice({ tone: "warn", text: `Budget indisponible : ${planRes.error}` })); return; }
-      if (!planRes?.cart) { totals.replaceChildren(h("p", { class: "muted small", text: "Calcul…" })); return; }
+      if (planRes?.error) { drawBar(""); totals.replaceChildren(Notice({ tone: "warn", text: `Budget indisponible : ${planRes.error}` })); return; }
+      if (!planRes?.cart) { drawBar(`Panier : ${plural(cart.lines.length, "tome")} · calcul…`); totals.replaceChildren(h("p", { class: "muted small", text: "Calcul…" })); return; }
       const buyable = cart.lines.filter((l) => (byId.get(l.id)?.status || "ok") === "ok");
       const shipping = buyable.length ? planRes.shipping : 0;
       const yours = buyable.reduce((s, l) => s + (Number(l.price) || 0), 0) + shipping;
       const remaining = planRes.available - yours;
+      drawBar(`Panier : ${plural(cart.lines.length, "tome")} · ${eur(yours)} · ${remaining < 0 ? `dépasse de ${eur(-remaining)}` : `reste ${eur(remaining)}`}`, remaining < 0);
       totals.replaceChildren(h("dl", { class: "kv cart-kv" },
         h("dt", { text: `Total (${plural(buyable.length, "tome")} à acheter)` }), h("dd", { class: "num", dataset: { testid: "panier-total" }, text: eur(yours) }),
         h("dt", { text: "dont port" }), h("dd", { class: "num", text: eur(shipping) }),
