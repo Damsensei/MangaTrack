@@ -142,12 +142,19 @@ export function renderLibrary(container, params, ctx) {
   let anchorIndex = -1;     // ancre de sélection par plage (Maj+clic)
   let scope = { series: [], tomes: [] };
 
-  // ---- portée : séries de la collection et leurs tomes
+  // ---- portée : collection = possession. Séries avec au moins un tome possédé, et leurs tomes ;
+  // les séries seulement suivies vivent dans Achats › Suivies (lien sous la barre d'outils).
+  const followedNote = h("p", { class: "lib-followed muted small", "aria-live": "polite" });
   function computeScope() {
-    const series = store.seriesList().filter((s) => s.following || s.owned > 0);
+    const all = store.seriesList();
+    const series = all.filter((s) => s.owned > 0);
     const tomes = [];
     for (const s of series) for (const e of collectionEditions(s)) tomes.push(...store.volumesOf(e.id));
     scope = { series, tomes };
+    const followedOnly = all.filter((s) => s.owned === 0 && s.following).length;
+    followedNote.replaceChildren(...(followedOnly ? [`${plural(followedOnly, "série suivie", "séries suivies")} sans tome possédé (hors collection) : `,
+      h("a", { href: href("/achats", "suivies"), text: "voir Achats › Suivies" })] : []));
+    followedNote.hidden = !followedOnly;
   }
 
   // ---- éléments de la barre d'outils
@@ -750,7 +757,7 @@ export function renderLibrary(container, params, ctx) {
       h("div", { class: "lib-search" }, icon("search", "lib-search-ico"), search, helpBtn),
       h("div", { class: "lib-tools" }, filterBtn, h("div", { class: "lib-sortbox" }, sortSel, dirBtn), viewBtn, density, unitSeg, selectBtn)),
     savedRow, activeRow,
-    h("div", { class: "row-between lib-meta" }, count, legendBox),
+    h("div", { class: "row-between lib-meta" }, count, legendBox), followedNote,
     results, sentinel, selBar);
 
   computeScope();

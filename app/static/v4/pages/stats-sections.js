@@ -58,7 +58,7 @@ export function apercu(s, ctx) {
   const sq = ctx.scopeQuery;
   return [
     tiles([
-      StatTile({ label: "Tomes possédés", value: num(o.owned), hint: `${plural(o.series, "série")} · ${plural(o.editions, "édition")}`, href: href("/stats/collection", sq) }),
+      StatTile({ label: "Tomes possédés", value: num(o.owned), hint: `${plural(o.series, "série")} · ${plural(o.editions_owned ?? o.editions, "édition")}`, href: href("/stats/collection", sq) }),
       StatTile({ label: "Tomes lus", value: num(o.read), hint: `${o.owned ? Math.round((100 * o.read) / o.owned) : 0} % de la collection`, href: href("/stats/lecture", sq) }),
       StatTile({ label: "À lire", value: num(o.to_read), hint: "possédés non lus", href: href("/collection", { q: "lu:non" }) }),
       StatTile({ label: "Manquants (parus)", value: num(o.missing), hint: `${plural(o.upcoming, "tome")} à paraître`, href: "#/achats/a-completer" }),

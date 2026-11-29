@@ -35,13 +35,14 @@ les modules par `import` relatif (revalidés à chaque chargement, `Cache-Contro
 | --- | --- | --- |
 | `#/` | accueil | |
 | `#/collection`, `#/collection/<onglet>` (`idees`) | collection | `tab` |
-| `#/serie/<id>`, `#/serie/<id>/<onglet>` | serie | `id`, `tab` |
+| `#/serie/<id>`, `#/serie/<id>/infos` | serie (onglets Tomes · Infos) | `id`, `tab` |
 | `#/serie/<id>/tome/<vid>` | serie (panneau tome) | `id`, `volumeId` |
-| `#/achats`, `#/achats/<onglet>` | achats | `tab` |
+| `#/achats`, `#/achats/<onglet>` (`liste`, `budget`, `plan`, `calendrier`, `suivies`) | achats | `tab` |
 | `#/stats`, `#/stats/<section>` | stats | `section` |
 | `#/parametres`, `#/parametres/<rubrique>` | parametres | `section` |
+| `#/decouverte/<anilist_id>` (`?q=`) | decouverte (fiche découverte en ligne) | `id` |
 | `#/magasin` (`?scan=1`, `?isbn=`) | magasin | |
-| `#/ajout` | ajout | |
+| `#/ajout` (`?q=`, `?creer=1` ouvre le formulaire de création) | ajout | |
 
 `params.query` contient la requête (`#/collection?q=lu:non` → `{ q: "lu:non" }`).
 Anciennes ancres redirigées (`router.LEGACY`) : `#collection`, `#lecture`, `#stats`, `#manquants`
@@ -132,7 +133,7 @@ Un ISBN seul est reconnu. **Ne pas réimplémenter de filtre texte dans une page
 | `Menu` | `Menu(ancre, [{ label, hint, icon, href, onClick, danger } \| "sep"])` |
 | `Field` | `Field({ label, control, help, error, full })` + `input()`, `select(attrs, [[v, l]])`, `textarea()` |
 | `Switch` / `Check` | `Switch({ label, checked, name, onChange })`, `Check({ label, checked, name, onChange })` |
-| `Notice` | `Notice({ tone: "info"\|"warn"\|"ok", text, children })` |
+| `Notice` | `Notice({ tone: "info"\|"warn"\|"ok", text, children }, ...enfants)` |
 | `PageHead` | `PageHead({ title, subtitle, actions: [nœuds], back: { href, label } })` |
 | `SectionHead` | `SectionHead({ title, action })` |
 
@@ -161,3 +162,11 @@ Formats (`core/format.js`) : `num`, `eur(v, {round})`, `date(iso, {style, year})
 
 `accueil`, `collection`, `serie`, `achats`, `stats`, `magasin`, `ajout` sont des pages minimales
 du socle, à réécrire par les lots L3–L5. `parametres` est complète.
+
+## Collection = possession
+
+La bibliothèque (Collection › Mes séries) et ses compteurs ne prennent que les séries ayant au moins
+un tome possédé (`series.owned > 0`). Une série suivie sans tome possédé vit dans **Achats › Suivies**
+(`pages/achats-suivies.js`) ; la recherche globale la range dans « Suivies ou connues, non possédées ».
+Actions explicites sur une série non possédée : `pages/serie-actions.js` (`followKnown`, `purchaseDialog`,
+`ownedDialog`, `onlineDialog`, `activeConnectors`). Descriptif de série : `pages/serie-infos.js`.

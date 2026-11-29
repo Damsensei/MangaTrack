@@ -446,9 +446,9 @@ export function Check({ label, checked = false, name, onChange } = {}) {
 }
 
 /** Notice({ tone: "info"|"warn"|"ok", text|children }) — message contextuel non bloquant. */
-export function Notice({ tone = "info", text, children } = {}) {
+export function Notice({ tone = "info", text, children } = {}, ...more) {
   const ico = tone === "warn" ? "alert" : tone === "ok" ? "check" : "info";
-  return h("div", { class: ["notice", tone !== "info" && `notice--${tone}`] }, icon(ico), h("div", {}, text ? h("p", { text }) : null, children));
+  return h("div", { class: ["notice", tone !== "info" && `notice--${tone}`] }, icon(ico), h("div", {}, text ? h("p", { text }) : null, children, ...more));
 }
 
 /** En-tête de page : PageHead({ title, subtitle, actions: [nœuds], back: { href, label } }). */

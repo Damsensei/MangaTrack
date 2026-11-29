@@ -8,6 +8,7 @@ import { href, navigate, onRoute, start } from "./core/router.js";
 import { globalSearch } from "./core/search.js";
 import { Cover, ErrorState, Menu, Skeleton, h, icon, toast } from "./core/ui.js";
 import { num, date } from "./core/format.js";
+import { activeConnectors, mangacollecSearchUrl } from "./pages/serie-actions.js";
 
 offline.init({ notify: (message) => toast(message) });
 
@@ -67,67 +68,157 @@ function setActive(i) {
 }
 
 let optionSeq = 0;
-function option(target, { cover, title, sub, isbnIcon }) {
-  return h("a", { class: "search-item", href: target, role: "option", id: `sr-${++optionSeq}`, "aria-selected": "false", on: { click: () => { input.value = ""; closeResults(); } } },
+function option(target, { cover, title, sub, isbnIcon, external = false }) {
+  return h("a", { class: "search-item", href: target, role: "option", id: `sr-${++optionSeq}`, "aria-selected": "false",
+    ...(external ? { target: "_blank", rel: "noopener noreferrer", dataset: { external: "" } } : {}),
+    on: { click: () => { input.value = ""; closeResults(); } } },
     isbnIcon ? h("span", { class: "btn btn--icon", "aria-hidden": "true" }, icon(isbnIcon)) : Cover({ src: cover, title, loading: "eager" }),
     h("span", { class: "search-item-text" }, h("span", { class: "truncate", text: title }), sub ? h("small", { text: sub }) : null));
 }
+
+/** Groupe de résultats : titre + options ; masqué tant qu'il est vide. */
+function group(title, kind) {
+  const el = h("div", { class: "search-group", dataset: { group: kind }, hidden: true }, h("div", { class: "search-group-title", text: title }));
+  return {
+    el,
+    add(...nodes) { el.append(...nodes.filter(Boolean)); el.hidden = false; },
+    note(text, ...links) {
+      el.querySelector(".search-note")?.remove();
+      el.append(h("div", { class: "search-note muted" }, h("p", { text }), ...links));
+      el.hidden = false;
+    },
+    clearNote() { el.querySelector(".search-note")?.remove(); el.hidden = !el.querySelector("[role=option]"); },
+  };
+}
+
+const stillShown = (query, controller) => !controller.signal.aborted && input.value.trim().slice(0, 200) === query;
+const knownSub = (s) => [s.following ? "Suivie · aucun tome possédé" : s.removed ? "Retirée · non possédée" : "Connue · non suivie", s.publisher].filter(Boolean).join(" · ");
 
 function renderResults() {
   catalogRequest?.abort();
   const query = input.value.trim().slice(0, 200);
   shownQuery = query;
   if (!query || !store.data()) { closeResults(); return; }
+  const controller = new AbortController();
+  catalogRequest = controller;
   const res = globalSearch(query, { limit: 7 });
-  const groups = [];
+  // Collection = possession : une série suivie sans tome possédé n'est pas « dans ma collection ».
+  const mine = group("Dans ma collection", "collection");
+  const known = group("Suivies ou connues, non possédées", "connues");
+  const online = group("Trouvées en ligne", "en-ligne");
+  const footer = h("a", { class: "search-footer", href: href("/ajout", { q: query }), on: { click: closeResults } }, "Voir tous les résultats et créer une série");
+  const empty = h("p", { class: "search-footer muted search-empty", text: "Aucun résultat dans votre collection." });
+  panel.replaceChildren(mine.el, known.el, online.el, empty, footer);
+  const refreshEmpty = () => { empty.hidden = !mine.el.hidden || !known.el.hidden || !online.el.hidden; };
+
   if (res.isbn) {
+    footer.remove();
     if (res.volume) {
       const s = store.seriesOfVolume(res.volume);
       const st = store.volumeState(res.volume);
-      groups.push(h("div", { class: "search-group-title", text: "Tome trouvé par ISBN" }),
-        option(href("/serie", s?.id || "", "tome", res.volume.id), { cover: res.volume.image, title: `${res.volume.series} — tome ${res.volume.number}`, sub: `${store.STATE_LABELS[st.state]} · ${res.volume.edition}` }));
+      (st.owned ? mine : known).add(option(href("/serie", s?.id || "", "tome", res.volume.id), { cover: res.volume.image, title: `${res.volume.series} — tome ${res.volume.number}`, sub: `ISBN · ${store.STATE_LABELS[st.state]} · ${res.volume.edition}` }));
     } else {
-      groups.push(h("div", { class: "search-group-title", text: "ISBN absent de votre collection" }),
-        option(href("/magasin", { isbn: res.isbn }), { isbnIcon: "store", title: `Chercher ${res.isbn}`, sub: "Ouvrir le mode magasin pour l'identifier" }));
+      mine.add(option(href("/magasin", { isbn: res.isbn }), { isbnIcon: "store", title: `Chercher ${res.isbn}`, sub: "ISBN absent de votre collection · mode magasin" }));
+      searchIsbn(res.isbn, query, controller, { known, online, refreshEmpty });
     }
-  } else {
-    if (res.series.length) {
-      groups.push(h("div", { class: "search-group-title", text: "Séries" }));
-      for (const s of res.series) {
-        groups.push(option(href("/serie", s.id), { cover: s.cover, title: s.title, sub: `${num(s.owned)}/${num(s.total)} possédés · ${s.publishers.join(", ")}` }));
-      }
-    }
-    if (res.volumes.length) {
-      groups.push(h("div", { class: "search-group-title", text: "Tomes" }));
-      for (const v of res.volumes) {
-        const s = store.seriesOfVolume(v);
-        groups.push(option(href("/serie", s?.id || "", "tome", v.id), { cover: v.image, title: `${v.series} — tome ${v.number}`, sub: `${store.STATE_LABELS[store.volumeState(v).state]}${v.release_date ? ` · ${date(v.release_date)}` : ""}` }));
-      }
-    }
-    if (!groups.length) groups.push(h("p", { class: "search-footer muted", text: "Aucun résultat dans votre collection." }));
-    groups.push(
-      h("a", { class: "search-footer", href: href("/ajout", { q: query.slice(0, 200) }), on: { click: closeResults } }, "Voir tous les résultats"));
+    refreshEmpty();
+    showPanel();
+    return;
   }
-  panel.replaceChildren(...groups);
+
+  for (const s of res.series) {
+    const sub = s.owned > 0 ? `${num(s.owned)}/${num(s.total)} possédés · ${s.publishers.join(", ")}` : `Suivie · aucun tome possédé · ${s.publishers.join(", ")}`;
+    (s.owned > 0 ? mine : known).add(option(href("/serie", s.id), { cover: s.cover, title: s.title, sub }));
+  }
+  for (const v of res.volumes) {
+    const s = store.seriesOfVolume(v);
+    mine.add(option(href("/serie", s?.id || "", "tome", v.id), { cover: v.image, title: `${v.series} — tome ${v.number}`, sub: `${store.STATE_LABELS[store.volumeState(v).state]}${v.release_date ? ` · ${date(v.release_date)}` : ""}` }));
+  }
+  refreshEmpty();
+  showPanel();
+  if (query.length < 2) return;
+
+  const shown = new Set(res.series.map((s) => s.id));
+  get(`/api/catalog/search?q=${encodeURIComponent(query)}`, { signal: controller.signal, noQueue: true }).then(({ local }) => {
+    if (!stillShown(query, controller)) return;
+    const other = (local || []).filter((s) => !shown.has(s.series_id) && !(s.owned > 0)).slice(0, 7);
+    if (!other.length) return;
+    known.add(...other.map((s) => option(href("/serie", s.series_id), { title: s.title, sub: knownSub(s) })));
+    refreshEmpty();
+  }).catch(() => {});
+
+  if (query.length < 3) return;
+  activeConnectors().then((c) => {
+    if (!stillShown(query, controller)) return;
+    if (!c.online) {
+      online.note("Recherche en ligne désactivée : aucun connecteur actif (AniList, MangaCollec).",
+        option(href("/parametres", "connecteurs"), { isbnIcon: "plug", title: "Activer un connecteur", sub: "Paramètres › Connecteurs" }),
+        option(href("/ajout", { q: query, creer: 1 }), { isbnIcon: "plus", title: `Créer « ${query} » à la main`, sub: "La série sera suivie, sans entrer dans la collection" }));
+      refreshEmpty();
+      return;
+    }
+    if (c.mangacollec) {
+      online.add(option(mangacollecSearchUrl(query), { isbnIcon: "external", title: `Chercher « ${query} » sur MangaCollec`, sub: "Puis coller le lien dans Ajouter › lien MangaCollec", external: true }));
+    }
+    if (c.anilist) {
+      online.note("Recherche sur AniList…");
+      setTimeout(() => {
+        if (!stillShown(query, controller)) return;
+        get(`/api/catalog/anilist?q=${encodeURIComponent(query)}`, { signal: controller.signal, noQueue: true }).then(({ result }) => {
+          if (!stillShown(query, controller)) return;
+          online.clearNote();
+          if (!result) { online.note("Aucun résultat sur AniList."); refreshEmpty(); return; }
+          const title = result.title_en || result.title;
+          online.add(option(href("/decouverte", result.anilist_id, { q: title }), {
+            cover: result.cover, title,
+            sub: ["AniList", result.volumes ? `${result.volumes} tomes (JP)` : null, result.match < 0.75 ? "correspondance à vérifier" : null, "non possédée"].filter(Boolean).join(" · "),
+          }));
+          refreshEmpty();
+        }).catch((error) => {
+          if (stillShown(query, controller)) { online.clearNote(); online.note(`AniList indisponible : ${error.message}`); refreshEmpty(); }
+        });
+      }, 350);
+    }
+    refreshEmpty();
+  });
+}
+
+/** ISBN absent de la collection : tome connu du catalogue, sinon identification en ligne. */
+function searchIsbn(isbn, query, controller, { known, online, refreshEmpty }) {
+  get(`/api/isbn/${encodeURIComponent(isbn)}`, { signal: controller.signal, noQueue: true }).then(async (found) => {
+    if (!stillShown(query, controller)) return;
+    if (found.found) {
+      const v = found.volume;
+      known.add(option(href("/serie", found.series_id), { cover: v.image, title: `${v.series} — tome ${v.number}`, sub: "Connu du catalogue · non possédé" }));
+      refreshEmpty();
+      return;
+    }
+    const c = await activeConnectors();
+    if (!stillShown(query, controller)) return;
+    if (!c.isbn) {
+      online.note("Identification en ligne désactivée (Open Library, Google Books).",
+        option(href("/parametres", "connecteurs"), { isbnIcon: "plug", title: "Activer un connecteur", sub: "Paramètres › Connecteurs" }),
+        option(href("/ajout", { creer: 1 }), { isbnIcon: "plus", title: "Créer la série à la main", sub: "Suivie, sans entrer dans la collection" }));
+      refreshEmpty();
+      return;
+    }
+    online.note("Identification en ligne…");
+    const { result } = await get(`/api/isbn/${encodeURIComponent(isbn)}/identify`, { signal: controller.signal, noQueue: true });
+    if (!stillShown(query, controller)) return;
+    online.clearNote();
+    if (!result) { online.note("ISBN introuvable en ligne."); refreshEmpty(); return; }
+    online.add(option(href("/ajout", { q: result.series_guess || result.title }), {
+      cover: result.cover, title: result.title || isbn,
+      sub: [result.source, result.publisher, result.number ? `tome ${result.number}` : null, "suivre ou acheter"].filter(Boolean).join(" · "),
+    }));
+    refreshEmpty();
+  }).catch(() => {});
+}
+
+function showPanel() {
   panel.hidden = false;
   input.setAttribute("aria-expanded", "true");
   activeIndex = -1;
-  if (res.isbn || query.length < 2) return;
-  const controller = new AbortController();
-  catalogRequest = controller;
-  get(`/api/catalog/search?q=${encodeURIComponent(query)}`, { signal: controller.signal }).then(({ local }) => {
-    if (controller.signal.aborted || input.value.trim().slice(0, 200) !== query) return;
-    const localIds = new Set(res.series.map((s) => s.id));
-    const other = (local || []).filter((s) => !localIds.has(s.series_id)).slice(0, 7);
-    if (!other.length) return;
-    panel.querySelector(".search-footer.muted")?.remove();
-    panel.querySelector("a.search-footer").before(
-      h("div", { class: "search-group-title", text: "Catalogue" }),
-      ...other.map((s) => option(href("/serie", s.series_id), {
-        title: s.title, sub: [s.in_collection ? "Dans ma collection" : "Hors collection", s.publisher].filter(Boolean).join(" · "),
-      })),
-    );
-  }).catch(() => {});
 }
 
 input.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderResults, 80); });
@@ -142,7 +233,8 @@ input.addEventListener("keydown", (e) => {
     if (shownQuery !== input.value.trim().slice(0, 200)) renderResults();
     const list = options();
     const target = list[activeIndex] || list[0];
-    if (target) { navigate(target.getAttribute("href")); input.value = ""; closeResults(); input.blur(); }
+    if (target && target.dataset.external !== undefined) target.click();
+    else if (target) { navigate(target.getAttribute("href")); input.value = ""; closeResults(); input.blur(); }
     else if (input.value.trim()) { navigate(href("/ajout", { q: input.value.trim().slice(0, 200) })); closeResults(); }
   }
 });

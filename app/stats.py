@@ -196,7 +196,8 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         "overview": {
             "owned": owned_count, "read": read_count, "to_read": to_read, "missing": missing, "upcoming": upcoming,
             "series": len({e["series_id"] for e in kept_editions.values() if e["owned"]}),
-            "editions": len(followed), "value_new": round(value_new, 2), "paid": totals["paid"], "completion": completion,
+            "editions": len(followed), "editions_owned": len([e for e in kept_editions.values() if e["owned"]]),
+            "value_new": round(value_new, 2), "paid": totals["paid"], "completion": completion,
             "acquired": acquired_in_period, "read_in_period": read_in_period,
         },
         "collection": {

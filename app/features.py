@@ -437,6 +437,43 @@ def create_local_series(values: CreateSeriesInput):
                   values.owned, values.status, values.edition_title, values.cover or None, isbns, values.total, values.authors)
 
 
+class OnlineSeriesInput(BaseModel):
+    """Résultat d'une recherche en ligne, relu et éventuellement corrigé par l'utilisateur."""
+    title: str = Field(min_length=1, max_length=200)
+    authors: str = Field(default="", max_length=300)
+    publisher: str = Field(default="", max_length=100)
+    type_name: str = Field(default="Manga", max_length=40)
+    released: int = Field(default=1, ge=0, le=1000)  # tomes parus en France (prérempli avec le nombre connu)
+    total: Optional[int] = Field(default=None, ge=0, le=1000)
+    cover: Optional[str] = Field(default=None, max_length=500, pattern=r"^(https://\S+)?$")
+    anilist_id: Optional[int] = Field(default=None, ge=1)
+    follow: bool = True
+    owned: str = Field(default="", max_length=500)  # seulement via « Je possède déjà des tomes »
+
+
+@router.post("/api/catalog/online/adopt", dependencies=Auth, status_code=201)
+def adopt_online(values: OnlineSeriesInput):
+    """Crée (ou retrouve) la série locale d'un résultat en ligne ; suivie si follow, jamais possédée implicitement."""
+    return _guard(library.adopt_online_series, values.title, values.authors, values.publisher, values.type_name,
+                  values.released, values.total, values.cover or None, values.anilist_id, values.follow, values.owned)
+
+
+class SeriesTodosInput(BaseModel):
+    numbers: str = Field(min_length=1, max_length=200)  # « 1-3, 5 »
+    edition_id: Optional[str] = Field(default=None, max_length=64)
+
+
+@router.post("/api/series/{series_id}/todos", dependencies=Auth, status_code=201)
+def series_todos(series_id: str, values: SeriesTodosInput):
+    """« Ajouter à mes achats » : tomes choisis → liste d'achats, sans suivi ni possession."""
+    try:
+        return library.add_series_todos(series_id, values.numbers, values.edition_id)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
 class AddVolumeInput(BaseModel):
     number: Optional[int] = Field(default=None, ge=0, le=10000)
     release_date: Optional[str] = Field(default=None, pattern=r"^(\d{4}-\d{2}-\d{2})?$")

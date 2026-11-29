@@ -2,9 +2,9 @@
    Doublons / à vendre (exemplaires supplémentaires), Idées (/api/recommendations + fiche découverte). */
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
-import { href } from "../core/router.js";
+import { href, navigate } from "../core/router.js";
 import {
-  Button, Cover, EmptyState, ErrorState, Meter, Modal, SectionHead, Sheet, Skeleton, Tag,
+  Button, Cover, EmptyState, ErrorState, Meter, Modal, SectionHead, Skeleton, Tag,
   guard, h, icon, input, toast,
 } from "../core/ui.js";
 import { date, eur, num, plural, relative } from "../core/format.js";
@@ -232,27 +232,7 @@ export function renderIdeas(host) {
   reload();
 }
 
-/** Fiche découverte (panneau) : GET /api/discover/{anilist_id}. */
+/** Fiche découverte : page #/decouverte/<anilist_id> (descriptif + « Suivre » / « Ajouter à mes achats »). */
 export function openDiscover(item) {
-  const body = h("div", { class: "stack" }, Skeleton({ kind: "lines", count: 5 }));
-  const sheet = Sheet({ title: item.title || "Découverte", content: body });
-  get(`/api/discover/${encodeURIComponent(item.anilist_id)}`).then((d) => {
-    const links = [...(d.links || []), ...(d.shops || []).slice(0, 4).map((s) => ({ name: s.name, url: s.url }))].filter((l) => /^https:\/\//.test(l.url || ""));
-    body.replaceChildren(
-      h("div", { class: "lib-discover-head" }, h("div", { class: "thumb thumb--m" }, Cover({ src: d.cover || item.cover, title: d.title || item.title })),
-        h("div", { class: "stack-s" },
-          d.native ? h("p", { class: "muted small", text: d.native }) : null,
-          h("div", { class: "row" }, d.score ? Tag(`${d.score} / 100`, { tone: "gold", icon: "star" }) : null, d.status ? Tag(d.status, {}) : null,
-            d.volumes_jp ? Tag(`${d.volumes_jp} tomes (JP)`, {}) : null),
-          d.years?.length ? h("p", { class: "muted small", text: d.years.join(" – ") }) : null)),
-      d.genres?.length ? h("div", { class: "chip-row lib-wrap" }, d.genres.map((g) => Tag(g, { tone: "brand" }))) : null,
-      d.summary ? h("div", { class: "stack-s" }, h("p", { class: "lib-synopsis", text: d.summary }), d.summary_source ? h("p", { class: "muted xs", text: `Source : ${d.summary_source}` }) : null) : h("p", { class: "muted", text: "Pas de résumé disponible." }),
-      item.because?.length ? h("p", { class: "small", text: `Recommandé par les lecteurs de : ${item.because.join(", ")}.` }) : null,
-      d.series_id ? Button({ label: d.in_collection ? "Ouvrir ma série" : "Voir dans le catalogue", icon: "books", variant: "primary", href: href("/serie", d.series_id) }) : null,
-      links.length ? h("div", { class: "stack-s" }, h("h3", { class: "lib-h3", text: "Liens" }), h("ul", { class: "list" }, links.map((l) => h("li", { class: "list-row" },
-        h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.name, " ", icon("external", "ico-s")))))) : null,
-      (d.errors || []).length ? h("p", { class: "muted xs", text: `Certaines sources n'ont pas répondu (${d.errors.join(", ")}).` }) : null);
-    body.querySelector(`a[href^="#/serie"]`)?.addEventListener("click", () => sheet.close("route"));
-  }).catch((error) => body.replaceChildren(ErrorState({ message: error.message })));
-  return sheet;
+  navigate(href("/decouverte", item.anilist_id, { q: item.title || "" }));
 }

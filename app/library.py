@@ -110,8 +110,11 @@ def _type_id(connection, name):
 
 
 def create_series(title, publisher="", type_name="Manga", released=1, owned="", status="en_cours",
-                  edition_title=None, cover=None, isbns=None, total=None, authors=""):
-    """Crée une série locale (série + édition + tomes 1..N parus) et marque les tomes possédés."""
+                  edition_title=None, cover=None, isbns=None, total=None, authors="", follow=True):
+    """Crée une série locale (série + édition + tomes 1..N parus) et marque les tomes possédés.
+
+    follow=False : série seulement connue (ni suivie ni possédée), par ex. pour viser ses tomes
+    dans la liste d'achats sans l'ajouter au suivi."""
     title = (title or "").strip()
     if not title:
         raise ValueError("Titre obligatoire.")
@@ -143,7 +146,8 @@ def create_series(title, publisher="", type_name="Manga", released=1, owned="", 
                  cover if number == 1 else None, now, "paru" if number <= released else None))
             if number in owned_numbers:
                 connection.execute("INSERT OR REPLACE INTO local_possessions VALUES(?,1,?)", (volume_id, now))
-        connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (edition_id, now))
+        if follow or owned_numbers:
+            connection.execute("INSERT OR REPLACE INTO local_follows VALUES(?,1,?)", (edition_id, now))
         set_authors(connection, series_id, authors)
     record("creation", series_id, f"{total} tome(s)" + (f", possédés t. {_ranges(owned_numbers)}" if owned_numbers else ""))
     return {"series_id": series_id, "edition_id": edition_id, "volumes": total, "owned": len(owned_numbers)}
@@ -320,6 +324,10 @@ def search_catalog(query, limit=30):
             results.append({
                 "series_id": series_id, "title": series["title"], "local": is_local(series_id),
                 "in_collection": series_id in cat.collection_series, "editions": len(editions),
+                # Collection = possession : « owned » distingue une série possédée d'une série seulement suivie.
+                "owned": cat.owned_by_series.get(series_id, 0) if series_id not in cat.removed_series else 0,
+                "following": series_id not in cat.removed_series and any(cat.follows.get(e["id"]) for e in editions),
+                "removed": series_id in cat.removed_series,
                 "volumes": (main or {}).get("volumes_count"), "publisher": cat.publishers.get((main or {}).get("publisher_id"), ""),
                 "known_volumes": sum(len(cat.volumes_by_edition.get(e["id"], [])) for e in editions),
                 "score": (title.startswith(words[0]), -len(title)),
@@ -342,6 +350,101 @@ def follow_known_series(series_id):
         known = connection.execute("SELECT COUNT(*) FROM volumes WHERE edition_id=?", (row["id"],)).fetchone()[0]
     record("ajout", series_id)
     return {"edition_id": row["id"], "known_volumes": known}
+
+
+def _main_edition(connection, series_id):
+    """Édition de référence d'une série : suivie localement, puis la plus suivie."""
+    row = connection.execute(
+        """SELECT e.id FROM editions e LEFT JOIN local_follows f ON f.edition_id=e.id AND f.following=1
+           WHERE e.series_id=? ORDER BY f.edition_id IS NULL, e.follow_count DESC, e.id LIMIT 1""", (series_id,)).fetchone()
+    return row["id"] if row else None
+
+
+def adopt_online_series(title, authors="", publisher="", type_name="Manga", released=1, total=None, cover=None,
+                        anilist_id=None, follow=True, owned=""):
+    """Série trouvée en ligne (AniList…) : réutilise la série locale correspondante (même identifiant
+    AniList ou même titre normalisé) ou la crée, préremplie. Ne marque jamais de tome possédé,
+    sauf numéros explicitement donnés dans `owned` (action « Je possède déjà des tomes »).
+    follow=True : la série est suivie (alertes de sortie, calendrier) ; False : seulement connue."""
+    title = (title or "").strip()
+    if not title:
+        raise ValueError("Titre obligatoire.")
+    owned_numbers = parse_numbers(owned)
+    with db.session() as connection:
+        existing = None
+        if anilist_id:
+            row = connection.execute("SELECT i.series_id FROM series_info i JOIN series s ON s.id=i.series_id WHERE i.anilist_id=?",
+                                     (anilist_id,)).fetchone()
+            existing = row["series_id"] if row else None
+        if not existing:
+            wanted = catalog_module.normalize(title)
+            existing = next((r["id"] for r in connection.execute("SELECT id, title FROM series")
+                             if catalog_module.normalize(r["title"]) == wanted), None)
+    created = existing is None
+    if created:
+        result = create_series(title, publisher, type_name or "Manga", released, owned, "en_cours", None, cover or None,
+                               None, total, authors, follow=follow)
+        series_id = result["series_id"]
+    else:
+        series_id = existing
+        with db.session() as connection:
+            edition_id = _main_edition(connection, series_id)
+        if not edition_id:
+            raise ValueError("Aucune édition connue pour cette série.")
+        if follow:
+            follow_known_series(series_id)
+        if owned_numbers:
+            set_owned_range(edition_id, owned, True)
+    with db.session() as connection:
+        if anilist_id:
+            # Correspondance choisie par l'utilisateur : le descriptif sera relu depuis AniList (cache 30 j).
+            connection.execute(
+                """INSERT INTO series_info(series_id, anilist_id, anilist_manual, anilist_at) VALUES(?,?,1,NULL)
+                   ON CONFLICT(series_id) DO NOTHING""", (series_id, anilist_id))
+        edition_id = _main_edition(connection, series_id)
+        volumes = [dict(r) for r in connection.execute("SELECT id, number FROM volumes WHERE edition_id=? ORDER BY number",
+                                                       (edition_id,))]
+    return {"series_id": series_id, "edition_id": edition_id, "created": created, "followed": bool(follow),
+            "volumes": volumes}
+
+
+def add_series_todos(series_id, numbers, edition_id=None):
+    """« Ajouter à mes achats » : tomes `numbers` (« 1-3 ») de l'édition choisie → liste d'achats
+    (statut « à acheter »). Ne touche ni au suivi ni à la possession ; tomes déjà possédés ou
+    déjà dans la liste ignorés."""
+    wanted = parse_numbers(numbers, limit=500)
+    if not wanted:
+        raise ValueError("Indiquer des numéros de tomes (ex. 1-3).")
+    now = timeutil.now_iso()
+    with db.session() as connection:
+        if not connection.execute("SELECT 1 FROM series WHERE id=?", (series_id,)).fetchone():
+            raise LookupError("Série inconnue.")
+        if edition_id:
+            if not connection.execute("SELECT 1 FROM editions WHERE id=? AND series_id=?", (edition_id, series_id)).fetchone():
+                raise ValueError("Édition inconnue pour cette série.")
+        else:
+            edition_id = _main_edition(connection, series_id)
+        cat = catalog_module.Catalog(connection)
+        edition = cat.editions.get(edition_id)
+        if not edition:
+            raise ValueError("Aucune édition connue pour cette série.")
+        view = cat.edition_view(edition_id)
+        added, skipped, found = [], [], set()
+        for volume in cat.volumes_by_edition.get(edition_id, []):
+            if volume["number"] not in wanted:
+                continue
+            found.add(volume["number"])
+            if volume["id"] in cat.possessions:
+                skipped.append(volume["number"])
+                continue
+            label = f'{view["series"]} t.{volume["number"]}' + ("" if view["edition"] == "Édition simple" else f' ({view["edition"]})')
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO todos(kind, ref_id, label, status, priority, price, shop, note, created_at, updated_at)
+                   VALUES('volume',?,?,'a_acheter',2,?,NULL,NULL,?,?)""",
+                (volume["id"], label, cat.volume_price(volume, edition)[0] or None, now, now))
+            (added if cursor.rowcount else skipped).append(volume["number"])
+    return {"series_id": series_id, "edition_id": edition_id, "added": len(added), "added_numbers": sorted(added),
+            "skipped_numbers": sorted(skipped), "missing_numbers": sorted(wanted - found)[:50]}
 
 
 # ---- identification par ISBN (Open Library, puis Google Books) --------------------------

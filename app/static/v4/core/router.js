@@ -13,6 +13,7 @@ export const ROUTES = [
   { pattern: /^\/collection(?:\/([\w-]+))?$/, page: "collection", nav: "collection", title: "Collection", keys: ["tab"] },
   { pattern: /^\/serie\/([^/]+)\/tome\/([^/]+)$/, page: "serie", nav: "collection", title: "Série", keys: ["id", "volumeId"] },
   { pattern: /^\/serie\/([^/]+)(?:\/([\w-]+))?$/, page: "serie", nav: "collection", title: "Série", keys: ["id", "tab"] },
+  { pattern: /^\/decouverte\/(\d+)$/, page: "decouverte", nav: "collection", title: "Découverte", keys: ["id"] },
   { pattern: /^\/achats(?:\/([\w-]+))?$/, page: "achats", nav: "achats", title: "Achats", keys: ["tab"] },
   { pattern: /^\/stats(?:\/([\w-]+))?$/, page: "stats", nav: "stats", title: "Statistiques", keys: ["section"] },
   { pattern: /^\/parametres(?:\/([\w-]+))?$/, page: "parametres", nav: "parametres", title: "Paramètres", keys: ["section"] },

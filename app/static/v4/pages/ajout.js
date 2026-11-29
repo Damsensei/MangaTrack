@@ -12,12 +12,14 @@ import { Button, EmptyState, Field, Notice, PageHead, Segmented, Tag, guard, h, 
 import { plural } from "../core/format.js";
 import { ShoppingSearch, ensureCss } from "./achats-common.js";
 import { openDiscover } from "./collection-tabs.js";
+import { activeConnectors } from "./serie-actions.js";
 
 export function render(root, params, ctx) {
   ensureCss("achats");
   ctx.setTitle("Ajouter une série");
   const field = input({ name: "q", type: "search", maxlength: 200, placeholder: "Titre de la série", autocomplete: "off", enterkeyhint: "search", "aria-label": "Titre de la série", value: params.query?.q || "" });
   const results = h("div", { class: "stack-s", "aria-live": "polite" });
+  const mcHost = h("div");
   const formHost = h("div");
   let timer = null;
   let token = 0;
@@ -34,7 +36,24 @@ export function render(root, params, ctx) {
       h("div", { class: "btn-row" },
         Button({ label: "Scanner un code-barres", icon: "scan", href: href("/magasin", { scan: 1 }) }),
         Button({ label: "Importer un fichier", icon: "upload", href: "#/parametres/donnees" })),
-      h("p", { class: "muted xs", text: "Import : CSV, Excel ou liste d'ISBN, dans Paramètres › Ma collection et données." }))));
+      h("p", { class: "muted xs", text: "Import : CSV, Excel ou liste d'ISBN, dans Paramètres › Ma collection et données." }),
+      mcHost)));
+
+  // Lien MangaCollec (connecteur actif seulement) : la série est suivie, sans tome possédé.
+  activeConnectors().then((c) => {
+    if (!c.mangacollec || !mcHost.isConnected) return;
+    const link = input({ name: "reference", type: "url", maxlength: "300", placeholder: "https://www.mangacollec.com/series/…", required: true });
+    const submit = Button({ label: "Suivre depuis ce lien", icon: "star", type: "submit" });
+    const form = h("form", { class: "stack-s" }, Field({ label: "Lien MangaCollec d'une série", control: link, help: "La série sera suivie, sans entrer dans la collection (aucun tome possédé)." }), h("div", { class: "btn-row" }, submit));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await guard(submit, () => send("/api/local/series", "POST", { reference: link.value.trim() }, { noQueue: true }), { success: "Série suivie depuis MangaCollec." });
+      if (!res) return;
+      await store.load({ force: true }).catch(() => {});
+      ctx.navigate(href("/serie", res.series_id));
+    });
+    mcHost.replaceChildren(form);
+  }).catch(() => {});
 
   async function search() {
     const q = field.value.trim().slice(0, 200);
@@ -51,12 +70,12 @@ export function render(root, params, ctx) {
       found.length ? h("ul", { class: "list card ajout-results" }, found.slice(0, 12).map((r) => h("li", { class: "list-row" },
         h("span", { class: "list-row-main" }, h("span", { text: r.title }),
           h("small", { text: [r.publisher, r.volumes ? plural(r.volumes, "tome") : null, r.editions > 1 ? plural(r.editions, "édition") : null].filter(Boolean).join(" · ") })),
-        r.in_collection
+        r.owned > 0
           ? h("span", { class: "row" }, Tag("Dans ma collection", { tone: "read", icon: "check" }), Button({ label: "Ouvrir", size: "small", variant: "ghost", href: href("/serie", r.series_id) }))
-          : h("span", { class: "row" }, Tag("Hors collection", {}), Button({ label: "Voir la fiche", size: "small", href: href("/serie", r.series_id) })))))
+          : h("span", { class: "row" }, Tag(r.following ? "Suivie · non possédée" : "Hors collection", {}), Button({ label: "Voir la fiche", size: "small", href: href("/serie", r.series_id) })))))
         : EmptyState({ icon: "search", title: "Série inconnue du catalogue", text: "Créez-la vous-même : titre et tomes possédés suffisent." }),
       h("div", { class: "btn-row" }, createBtn, Button({ label: "Chercher sur AniList", onClick: (event) => searchOnline(q, event.currentTarget) })),
-      ...(!found.some((r) => r.in_collection) ? [ShoppingSearch({ query: q })] : []));
+      ...(!found.some((r) => r.owned > 0) ? [ShoppingSearch({ query: q })] : []));
   }
 
   async function searchOnline(query, button) {
@@ -83,7 +102,7 @@ export function render(root, params, ctx) {
       h("h2", { text: "Créer la série" }),
       h("div", { class: "form-grid" },
         Field({ label: "Titre", full: true, control: input({ name: "title", value: title, required: true, maxlength: "200" }) }),
-        Field({ label: "Tomes possédés", control: input({ name: "owned", placeholder: "1-5, 7", maxlength: "500", inputmode: "numeric" }), help: "Exemple : 1-5, 7. Vide = aucun." }),
+        Field({ label: "Tomes possédés", control: input({ name: "owned", placeholder: "1-5, 7", maxlength: "500", inputmode: "numeric" }), help: "Exemple : 1-5, 7. Vide = aucun : la série est suivie sans entrer dans la collection." }),
         Field({ label: "Tomes parus", control: input({ name: "released", type: "number", min: "0", max: "1000", inputmode: "numeric", placeholder: "Facultatif" }), help: "Si vous ne savez pas : le plus grand tome possédé." }),
         Field({ label: "Auteurs", control: input({ name: "authors", maxlength: "300", placeholder: "Prénom Nom, Autre Auteur" }) }),
         Field({ label: "Éditeur", control: input({ name: "publisher", maxlength: "100", list: "ajout-editeurs" }) }),
@@ -123,6 +142,7 @@ export function render(root, params, ctx) {
   const res0 = (owned) => (owned ? ` (tomes ${owned} possédés)` : "");
   const toastErr = (message) => toast(message, { tone: "error" });
 
+  if (params.query?.creer) showForm(field.value.trim());
   if (field.value) search();
   else field.focus({ preventScroll: true });
 }

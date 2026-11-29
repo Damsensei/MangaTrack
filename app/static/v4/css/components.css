@@ -414,3 +414,21 @@ details.disclosure[open] > summary::before { rotate: 45deg; }
 @media (max-width: 599px) { .tool-row { flex-wrap: wrap; } .tool-name, .tool-url { flex-basis: calc(100% - 40px); } }
 .import-summary { list-style: disc; padding-left: var(--sp-5); font-size: var(--fs-s); }
 .connector-row { align-items: flex-start; padding: var(--sp-3) 0; }
+
+/* Recherche universelle, fiche série (Infos) et fiche découverte */
+.h3 { font-size: var(--fs-l); font-weight: var(--fw-semi); }
+.search-group[hidden], .search-empty[hidden] { display: none; }
+.search-note { padding: var(--sp-1) var(--sp-2) var(--sp-2); font-size: var(--fs-s); }
+.search-note p { margin: 0 0 var(--sp-1); }
+.synopsis-text { white-space: pre-line; max-width: 72ch; line-height: 1.55; }
+.serie-infos .chip-row, .decouverte .chip-row { flex-wrap: wrap; }
+.decouverte-head, .serie-catalog-head { align-items: flex-start; flex-wrap: wrap; }
+.decouverte-head .grow, .serie-catalog-head .grow { min-width: min(100%, 260px); }
+.lib-followed { margin: 0; }
+.lib-followed[hidden] { display: none; }
+.suivie-row { flex-wrap: wrap; }
+.suivie-row .list-row-main { min-width: min(100%, 200px); }
+/* Vignette de recherche sans image : la couverture typographique reste à 32 px. */
+.search-item .cover--placeholder { padding: 0; max-width: 32px; }
+.search-item .cover--placeholder > span { display: none; }
+.suivie-row .thumb { text-decoration: none; }

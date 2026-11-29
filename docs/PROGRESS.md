@@ -83,3 +83,10 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - Le retrait confirmé depuis la fiche masque la série dans la collection. Sa fiche reste accessible par la recherche et permet de la réintégrer avec les données conservées.
 - 5 scénarios Chromium v4 réussis, dont `test_v4_remove_and_restore_a_collected_series`. Le test couvre l’annulation, le retrait de la vue, la fiche retrouvée par recherche et les deux possessions visibles après réintégration.
 - Le handover décrit le parcours et le contrat. Les cas de synchronisation et de restauration de sauvegarde restent à suivre dans le backlog.
+
+### Reprise du 2026-11-29 après-midi (Claude, après Codex)
+- Codex a raccordé L3-L5, publié sur `main` (0354b04) et supprimé `feature/standalone-v3`. Verdict Codex : NO GO (parité navigateur, chaîne de déploiement).
+- ⚠️ `origin/main` contient la refonte inachevée : **ne pas lancer Semaphore** avant la validation finale.
+- Nouvelles demandes utilisateur : descriptifs des mangas disparus (régression) ; recherche universelle avec résultats hors collection et actions « Suivre » / « Ajouter à mes achats » — jamais dans la collection (= possession).
+- En cours : agent QA parité v3→v4 (docs/audit-4.0/parite-v3-v4.md) ; agent dev recherche universelle + suivi + descriptifs (tests/e2e/test_v4_recherche.py).
+- Ensuite : correction des régressions par lots de fichiers disjoints, validation QA + profils utilisateurs, chaîne de déploiement, livraison.
