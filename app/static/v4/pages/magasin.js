@@ -170,7 +170,7 @@ export async function render(root, params, ctx) {
         await store.load({ force: true });
         const mine = store.byIsbn(res.isbn);
         if (mine) showVolume(mine);
-      }, { success: "Série ajoutée à votre collection" }) })), ShoppingSearch({ volume: v })));
+      }, { success: "Série ajoutée à votre collection" }) })), Button({ label: "Voir la fiche", href: href("/serie", res.series_id, "tome", v.id) }), ShoppingSearch({ volume: v })));
   }
 
   function showUnknownIsbn(isbn) {

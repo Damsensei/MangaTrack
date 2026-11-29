@@ -2,23 +2,66 @@
    grille de tomes aux 7 états avec bascule Collection/Lecture et panneau tome (Sheet) piloté
    par l'URL #/serie/<id>/tome/<vid>. À réécrire par le lot L3 (onglets, actions rapides…). */
 import * as store from "../core/store.js";
-import { send } from "../core/api.js";
+import { get, send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href, navigate } from "../core/router.js";
-import { Button, Cover, EmptyState, Gauge, Legend, PageHead, Segmented, Sheet, Tag, VolumeTile, guard, h, volumeLabel } from "../core/ui.js";
+import { Button, Cover, ErrorState, Field, Gauge, Legend, PageHead, Segmented, Sheet, Tag, VolumeTile, guard, h, select, volumeLabel } from "../core/ui.js";
 import { date, eur, ranges } from "../core/format.js";
 import { cameFrom, smartBack } from "./collection-shared.js";
+
+import { ShoppingSearch, ensureCss } from "./achats-common.js";
+
+function renderCatalog(root, params, ctx) {
+  const host = h("div", { class: "page", "aria-live": "polite" }, h("p", { text: "Chargement de la fiche…" }));
+  root.append(host);
+  const controller = new AbortController();
+  get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { signal: controller.signal }).then(({ series, editions }) => {
+    if (controller.signal.aborted) return;
+    const back = { href: "#/collection", label: "Collection" };
+    const follow = Button({ label: "Suivre cette série", icon: "plus", variant: "primary", onClick: (event) =>
+      guard(event.currentTarget, async () => {
+        await send(`/api/catalog/series/${encodeURIComponent(series.id)}/follow`, "POST", {});
+        await store.load({ force: true });
+        if (!controller.signal.aborted) ctx.navigate(href("/serie", series.id), { replace: true });
+      }, { success: "Série ajoutée à votre collection." }),
+    });
+    const volumes = new Map();
+    for (const edition of editions) for (const volume of edition.volumes) volumes.set(volume.id, volume);
+    const choice = select({}, [["", "Toute la série"], ...Array.from(volumes, ([id, v]) => [
+      id, `Tome ${v.number} · ${v.edition} · ${v.publisher}`,
+    ])]);
+    const shopping = h("div");
+    const drawShopping = () => {
+      const volume = volumes.get(choice.value);
+      shopping.replaceChildren(ShoppingSearch(volume ? { volume } : { query: series.title }));
+    };
+    if (volumes.has(params.volumeId)) choice.value = params.volumeId;
+    drawShopping();
+    choice.addEventListener("change", drawShopping);
+    ensureCss("achats");
+    ctx.setTitle(series.title);
+    host.replaceChildren(
+      PageHead({ title: series.title, subtitle: series.authors.map((author) => author.name).join(", "), back }),
+      h("div", { class: "row" }, h("div", { class: "thumb thumb--l" }, Cover({ src: series.cover, title: series.title })),
+        h("div", { class: "stack-s" }, Tag("Hors collection", {}), follow)),
+      ...[series.synopsis ? h("p", { text: series.synopsis }) : null,
+        series.genres.length ? h("p", { class: "muted", text: series.genres.join(" · ") }) : null,
+        volumes.size ? Field({ label: "Tome et édition", control: choice }) : null].filter(Boolean),
+      shopping,
+    );
+  }).catch((error) => {
+    if (!controller.signal.aborted) host.replaceChildren(ErrorState({ message: error.message }));
+  });
+  return () => controller.abort();
+}
 
 let sheet = null;
 let currentId = null;
 
 export function render(root, params, ctx) {
-  currentId = params.id;
   let s = store.series(params.id);
-  if (!s) {
-    root.append(EmptyState({ icon: "search", title: "Série introuvable", text: "Elle a peut-être été retirée de la collection.", action: { label: "Retour à la collection", href: "#/collection" } }));
-    return undefined;
-  }
+  currentId = s ? params.id : null;
+  if (!s) return renderCatalog(root, params, ctx);
   ctx.setTitle(s.title);
   const view = getView("serie", { mode: "collection" });
   const grids = h("div", { class: "stack" });
@@ -51,7 +94,7 @@ export function render(root, params, ctx) {
 
 /** Ouverture/fermeture du panneau tome sans redessiner la page. */
 export function update(params) {
-  if (params.id !== currentId) return false;
+  if (params.id !== currentId || !store.series(currentId)) return false;
   if (!params.volumeId) { sheet?.close("route"); sheet = null; return true; }
   const v = store.volume(params.volumeId);
   if (!v || store.seriesOfVolume(v)?.id !== currentId) {

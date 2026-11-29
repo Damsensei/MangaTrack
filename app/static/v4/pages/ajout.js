@@ -11,6 +11,7 @@ import { href } from "../core/router.js";
 import { Button, EmptyState, Field, Notice, PageHead, Segmented, Tag, guard, h, icon, input, toast } from "../core/ui.js";
 import { plural } from "../core/format.js";
 import { ShoppingSearch, ensureCss } from "./achats-common.js";
+import { openDiscover } from "./collection-tabs.js";
 
 export function render(root, params, ctx) {
   ensureCss("achats");
@@ -52,17 +53,28 @@ export function render(root, params, ctx) {
           h("small", { text: [r.publisher, r.volumes ? plural(r.volumes, "tome") : null, r.editions > 1 ? plural(r.editions, "édition") : null].filter(Boolean).join(" · ") })),
         r.in_collection
           ? h("span", { class: "row" }, Tag("Dans ma collection", { tone: "read", icon: "check" }), Button({ label: "Ouvrir", size: "small", variant: "ghost", href: href("/serie", r.series_id) }))
-          : Button({ label: "Suivre", icon: "plus", size: "small", variant: "primary", onClick: (e) => follow(r, e.currentTarget) }))))
+          : h("span", { class: "row" }, Tag("Hors collection", {}), Button({ label: "Voir la fiche", size: "small", href: href("/serie", r.series_id) })))))
         : EmptyState({ icon: "search", title: "Série inconnue du catalogue", text: "Créez-la vous-même : titre et tomes possédés suffisent." }),
-      h("div", { class: "btn-row" }, createBtn),
+      h("div", { class: "btn-row" }, createBtn, Button({ label: "Chercher sur AniList", onClick: (event) => searchOnline(q, event.currentTarget) })),
       ...(!found.some((r) => r.in_collection) ? [ShoppingSearch({ query: q })] : []));
   }
 
-  async function follow(r, btn) {
-    const res = await guard(btn, () => send(`/api/catalog/series/${r.series_id}/follow`, "POST", {}), { success: `« ${r.title} » ajoutée à votre collection` });
-    if (!res) return;
-    await store.load({ force: true }).catch(() => {});
-    ctx.navigate(href("/serie", r.series_id));
+  async function searchOnline(query, button) {
+    await guard(button, async () => {
+      const connectors = await get("/api/connectors");
+      if (!connectors.some((connector) => connector.id === "anilist" && connector.enabled)) {
+        toast("Activez AniList dans Paramètres › Connecteurs pour rechercher en ligne.");
+        return;
+      }
+      const { result } = await get(`/api/catalog/anilist?q=${encodeURIComponent(query)}`);
+      if (!button.isConnected || field.value.trim() !== query) return;
+      if (!result) { toast("Aucune fiche correspondante sur AniList."); return; }
+      const title = result.title_en || result.title;
+      results.append(h("section", { class: "card stack-s" },
+        h("h2", { text: title }), h("p", { class: "muted", text: "AniList · Correspondance à vérifier" }),
+        Button({ label: "Voir la fiche AniList", onClick: () => openDiscover({ ...result, title }) }),
+        ShoppingSearch({ query: title })));
+    });
   }
 
   function showForm(title) {

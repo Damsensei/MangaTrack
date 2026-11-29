@@ -260,7 +260,7 @@ class BrowserTests(unittest.TestCase):
             }))
             search = page.locator("#global-search")
             search.fill(query)
-            page.get_by_role("link", name="Rechercher hors de ma collection").click()
+            page.get_by_role("link", name="Voir tous les résultats").click()
             page.get_by_text("Comparer les prix en boutique", exact=True).click()
             page.get_by_text("Librairie Démo", exact=True).wait_for(timeout=5000)
             page.get_by_role("button", name="Ajouter à la liste d’achats").click()
@@ -285,6 +285,32 @@ class BrowserTests(unittest.TestCase):
             for number in (2, 4):
                 self.assertEqual(updated[vols[number]["id"]]["state"], "possede")
                 self.assertFalse(updated[vols[number]["id"]]["read"])
+        finally:
+            context.close()
+        self.assertEqual(external, [])
+        self.assertEqual(errors, [])
+
+
+    def test_v4_universal_search_opens_an_unfollowed_profile(self):
+        context, page, external, errors = self.open(390, 844)
+        try:
+            headers = {"X-Requested-With": "fetch"}
+            created = context.request.post("/api/local/series/create", headers=headers, data={
+                "title": "Lame d’Encre — Héritage", "publisher": "Éditions Fictives", "released": 2,
+            }).json()
+            eid = created["edition_id"]
+            self.assertTrue(context.request.put(f"/api/editions/{eid}/follow", headers=headers,
+                                                data={"following": None}).ok)
+            page.locator("#global-search").fill("Lame")
+            outside = page.get_by_role("option", name="Lame d’Encre — Héritage")
+            outside.wait_for(timeout=5000)
+            self.assertIn("Hors collection", outside.inner_text())
+            self.assertTrue(page.get_by_role("option", name="Lame d'Encre", exact=False).first.is_visible())
+            outside.click()
+            page.get_by_role("heading", name="Lame d’Encre — Héritage").first.wait_for(timeout=5000)
+            page.get_by_label("Tome et édition").select_option(index=1)
+            page.get_by_role("heading", name="Lame d’Encre — Héritage — tome 1").wait_for(timeout=5000)
+            self.assertFalse(context.request.get(f"/api/series/{created['series_id']}/sheet").json()["in_collection"])
         finally:
             context.close()
         self.assertEqual(external, [])

@@ -1,6 +1,7 @@
 /* MangaTrack 4.0 — démarrage : hors ligne, coquille (navigation, recherche globale, menu ＋),
    chargement des données puis routeur. Les pages vivent dans ./pages/<nom>.js. */
 
+import { get } from "./core/api.js";
 import * as offline from "./core/offline.js";
 import * as store from "./core/store.js";
 import { href, navigate, onRoute, start } from "./core/router.js";
@@ -43,8 +44,13 @@ const input = document.getElementById("global-search");
 const panel = document.getElementById("search-results");
 let searchTimer = null;
 let activeIndex = -1;
+let catalogRequest = null;
+let shownQuery = "";
 
 function closeResults() {
+  clearTimeout(searchTimer);
+  catalogRequest?.abort();
+  shownQuery = "";
   panel.hidden = true;
   input.setAttribute("aria-expanded", "false");
   input.removeAttribute("aria-activedescendant");
@@ -68,7 +74,9 @@ function option(target, { cover, title, sub, isbnIcon }) {
 }
 
 function renderResults() {
-  const query = input.value.trim();
+  catalogRequest?.abort();
+  const query = input.value.trim().slice(0, 200);
+  shownQuery = query;
   if (!query || !store.data()) { closeResults(); return; }
   const res = globalSearch(query, { limit: 7 });
   const groups = [];
@@ -97,13 +105,29 @@ function renderResults() {
       }
     }
     if (!groups.length) groups.push(h("p", { class: "search-footer muted", text: "Aucun résultat dans votre collection." }));
-    groups.push(h("a", { class: "search-footer", href: href("/collection", { q: query }), on: { click: closeResults } }, "Voir tous les résultats dans la collection"),
-      h("a", { class: "search-footer", href: href("/ajout", { q: query.slice(0, 200) }), on: { click: closeResults } }, "Rechercher hors de ma collection"));
+    groups.push(
+      h("a", { class: "search-footer", href: href("/ajout", { q: query.slice(0, 200) }), on: { click: closeResults } }, "Voir tous les résultats"));
   }
   panel.replaceChildren(...groups);
   panel.hidden = false;
   input.setAttribute("aria-expanded", "true");
   activeIndex = -1;
+  if (res.isbn || query.length < 2) return;
+  const controller = new AbortController();
+  catalogRequest = controller;
+  get(`/api/catalog/search?q=${encodeURIComponent(query)}`, { signal: controller.signal }).then(({ local }) => {
+    if (controller.signal.aborted || input.value.trim().slice(0, 200) !== query) return;
+    const localIds = new Set(res.series.map((s) => s.id));
+    const other = (local || []).filter((s) => !localIds.has(s.series_id)).slice(0, 7);
+    if (!other.length) return;
+    panel.querySelector(".search-footer.muted")?.remove();
+    panel.querySelector("a.search-footer").before(
+      h("div", { class: "search-group-title", text: "Catalogue" }),
+      ...other.map((s) => option(href("/serie", s.series_id), {
+        title: s.title, sub: [s.in_collection ? "Dans ma collection" : "Hors collection", s.publisher].filter(Boolean).join(" · "),
+      })),
+    );
+  }).catch(() => {});
 }
 
 input.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderResults, 80); });
@@ -115,7 +139,7 @@ input.addEventListener("keydown", (e) => {
   else if (e.key === "Enter") {
     e.preventDefault();
     clearTimeout(searchTimer);
-    renderResults();
+    if (shownQuery !== input.value.trim().slice(0, 200)) renderResults();
     const list = options();
     const target = list[activeIndex] || list[0];
     if (target) { navigate(target.getAttribute("href")); input.value = ""; closeResults(); input.blur(); }

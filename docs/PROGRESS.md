@@ -76,3 +76,4 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - Détails, limites et suites dans [HANDOVER-CODEX.md](HANDOVER-CODEX.md). Livraison et déploiement **NO GO**.
 
 - Recherche hors collection vers la liste d’achats et le comparateur, et proposition de possession groupée dans la fiche tome. Demandes et prolongements consignés dans BACKLOG.md et HANDOVER-CODEX.md. Un scénario Playwright ciblé valide ces deux parcours sur base isolée.
+- Recherche globale unifiée avec le catalogue et accès à la fiche hors collection. Voir les critères et les prolongements dans BACKLOG.md et HANDOVER-CODEX.md.
