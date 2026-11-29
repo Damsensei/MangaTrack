@@ -46,7 +46,7 @@ export function render(root, params, ctx) {
       PageHead({ title, subtitle: d.native || null, back: { href: "#/collection/idees", label: "Idées" } }),
       h("div", { class: "row decouverte-head" }, h("div", { class: "thumb thumb--l" }, Cover({ src: d.cover, title })),
         h("div", { class: "stack-s grow" },
-          h("div", { class: "chip-row lib-wrap" }, Tag("Trouvée en ligne · AniList", { tone: "brand" }),
+          h("div", { class: "chip-row lib-wrap" }, Tag("Trouvée en ligne · AniList", { icon: "external" }),
             d.score ? Tag(`${d.score} / 100`, { tone: "gold", icon: "star" }) : null,
             d.status ? Tag(JP_STATUS[d.status] || d.status, { icon: "info" }) : null,
             d.volumes_jp ? Tag(`${num(d.volumes_jp)} tomes (JP)`, {}) : null,
@@ -55,7 +55,7 @@ export function render(root, params, ctx) {
       h("section", { class: "card stack-s" }, h("h2", { class: "h3", text: "Résumé" }),
         Synopsis({ text: d.summary, source: d.summary_source || "AniList", lang: d.summary_source === "Wikipédia" ? null : "en" })),
       [...(d.genres || []), ...(d.tags || []).slice(0, 8)].length
-        ? h("div", { class: "chip-row lib-wrap" }, [...(d.genres || []), ...(d.tags || []).slice(0, 8)].map((g) => Tag(g, { tone: "brand" }))) : null,
+        ? h("div", { class: "chip-row lib-wrap" }, [...(d.genres || []), ...(d.tags || []).slice(0, 8)].map((g) => Tag(g))) : null,
       links.length ? h("section", { class: "stack-s" }, h("h2", { class: "h3", text: "Liens" }), h("ul", { class: "list card" }, links.map((l) => h("li", { class: "list-row" },
         h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.name, " ", icon("external", "ico-s")))))) : null,
       (d.errors || []).length ? h("p", { class: "muted xs", text: `Certaines sources n'ont pas répondu (${d.errors.join(", ")}).` }) : null].filter(Boolean));

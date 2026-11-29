@@ -50,7 +50,7 @@ def _asset_version():
 
 
 ASSET_VERSION = _asset_version()
-APP_VERSION = "3.3"  # affichée (connexion, Réglages) : permet de vérifier ce qui tourne réellement
+APP_VERSION = "4.0"  # affichée (connexion, Réglages) : permet de vérifier ce qui tourne réellement
 _ASSET_URL = re.compile(r"(/assets/[\w./-]+)(?=[\"'])")
 
 

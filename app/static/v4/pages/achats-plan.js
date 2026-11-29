@@ -68,7 +68,7 @@ export function render(body) {
           h("div", { class: "todo-tags" },
             item.release_date ? Tag(`Sortie ${date(item.release_date)}`, { tone: "unreleased", icon: "calendar" }) : null,
             item.price_known ? Tag("Prix public", { tone: "owned" }) : Tag("Prix estimé", { tone: "loan", icon: "alert" }),
-            already ? Tag("Déjà dans la liste", { tone: "brand", icon: "check" }) : null),
+            already ? Tag("Déjà dans la liste", { icon: "check" }) : null),
           h("p", { class: "muted xs", text: `${sourceLabel(item.price_source)}${rest.length ? ` · ${rest.join(" · ")}` : ""}` })),
         h("b", { class: "num plan-price", text: eur(item.price) })));
     }

@@ -69,7 +69,7 @@ export function render(body) {
       h("span", { class: "thumb" }, Cover({ src: v.image, title: v.series, number: v.number })),
       h("div", { class: "todo-main" },
         s ? h("a", { class: "todo-title", href: href("/serie", s.id, "tome", v.id), text: `${v.series} t.${v.number}` }) : h("span", { class: "todo-title", text: `${v.series} t.${v.number}` }),
-        h("div", { class: "todo-tags" }, Tag(date(v.release_date), { tone: "unreleased", icon: "calendar" }), PriceTag(v), todo && !ordered ? Tag("Dans la liste", { tone: "brand", icon: "cart" }) : null),
+        h("div", { class: "todo-tags" }, Tag(date(v.release_date), { tone: "unreleased", icon: "calendar" }), PriceTag(v), todo && !ordered ? Tag("Dans la liste", { icon: "cart" }) : null),
         h("p", { class: "todo-line", text: `${v.publisher || ""}${v.edition && v.edition !== "Édition simple" ? ` · ${v.edition}` : ""}` })),
       h("div", { class: "todo-actions" }, action));
   }

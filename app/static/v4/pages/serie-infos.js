@@ -78,7 +78,7 @@ export function SeriesInfo(seriesId, { title = "" } = {}) {
           years ? Tag(years, { icon: "calendar" }) : null,
           a.popularity ? Tag(`${num(a.popularity)} lecteurs AniList`, {}) : null),
         [...(a.genres || []), ...(a.tags || []).slice(0, 8)].length
-          ? h("div", { class: "chip-row lib-wrap", "aria-label": "Genres et thèmes" }, [...(a.genres || []), ...(a.tags || []).slice(0, 8)].map((g) => Tag(g, { tone: "brand" }))) : null,
+          ? h("div", { class: "chip-row lib-wrap", "aria-label": "Genres et thèmes" }, [...(a.genres || []), ...(a.tags || []).slice(0, 8)].map((g) => Tag(g))) : null,
         a.match < 0.75 && !info.manual ? Notice({ tone: "warn", text: `Correspondance AniList incertaine (« ${a.title} ») : vérifiez-la ou corrigez-la ci-dessous.` }) : null,
         h("p", { class: "muted xs" }, info.manual ? "Correspondance choisie à la main · " : "Correspondance automatique · ", external(a.url, "fiche AniList"))));
     } else {

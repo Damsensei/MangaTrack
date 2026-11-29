@@ -6,7 +6,7 @@ import * as offline from "./core/offline.js";
 import * as store from "./core/store.js";
 import { href, navigate, onRoute, start } from "./core/router.js";
 import { globalSearch } from "./core/search.js";
-import { Cover, ErrorState, Menu, Skeleton, h, icon, toast } from "./core/ui.js";
+import { Cover, ErrorState, Menu, Skeleton, closeMenu, h, icon, toast } from "./core/ui.js";
 import { num, date } from "./core/format.js";
 import { activeConnectors, mangacollecSearchUrl } from "./pages/serie-actions.js";
 
@@ -25,6 +25,7 @@ onRoute((route) => {
   const settings = document.getElementById("settings-link");
   if (section === "parametres") settings.setAttribute("aria-current", "page"); else settings.removeAttribute("aria-current");
   closeResults();
+  closeMenu(); // menu ＋ (ou ⋯) resté ouvert après un Retour navigateur ou un changement de fragment
 });
 
 // ------------------------------------------------------------------ menu ＋

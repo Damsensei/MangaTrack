@@ -158,10 +158,13 @@ Formats (`core/format.js`) : `num`, `eur(v, {round})`, `date(iso, {style, year})
 - Icônes décoratives `aria-hidden` ; bouton icône seul = libellé `sr-only` (option `iconOnly`).
 - Contrastes AA vérifiés sur les jetons (voir `docs/DESIGN-SYSTEM.md`).
 
-## Pages provisoires
+## Pages
 
-`accueil`, `collection`, `serie`, `achats`, `stats`, `magasin`, `ajout` sont des pages minimales
-du socle, à réécrire par les lots L3–L5. `parametres` est complète.
+Toutes les pages sont livrées (lots L3–L5 + parité). Une page volumineuse est découpée en modules
+frères : `collection-library.js` / `collection-tabs.js`, `serie.js` (fiche) + `serie-tome.js`
+(panneau tome) + `serie-editions.js` (éditions, coffrets, tomes locaux) + `serie-infos.js`
+(descriptif) + `serie-actions.js` (suivi / achats d'une série non possédée), `achats-*.js`,
+`stats-sections.js`, `accueil-widgets.js`. Feuilles propres à une page : `css/pages/<nom>.css`.
 
 ## Collection = possession
 

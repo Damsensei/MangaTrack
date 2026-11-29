@@ -9,7 +9,11 @@ Chaque somme réellement débitée ou encaissée est une ligne, rattachée à sa
 
 Règles :
 - payé = somme des lignes `achat`, `port`, `remboursement` ; la revente est à part ;
-- date de débit = `booked_on` (NULL = inconnue : comptée dans les totaux, jamais dans un mois) ;
+- date de débit = `booked_on`, toujours renseignée (v9) : date d'achat si connue, sinon date de
+  saisie de la somme (note du tome, exemplaire, coffret, article reçu), sinon jour de l'écriture.
+  Une date de repli est posée une fois et conservée : modifier ensuite la note (emplacement,
+  état…) ne déplace pas la dépense ; une vraie date d'achat saisie plus tard la remplace.
+  Sans cela, un prix saisi sans date comptait dans Stats mais dans aucun mois du Budget ;
 - une même somme n'est jamais comptée deux fois : le prix d'un exemplaire n'est pas
   repris quand le tome a déjà une ligne d'achat issue de la liste (la réception
   recopiait ce prix dans volume_notes jusqu'à la v5) ;
@@ -48,14 +52,23 @@ def _money(value):
     return round(float(value or 0), 2)
 
 
+def _day(value):
+    return value[:10] if value and len(value) >= 10 else None
+
+
 def _put(connection, source, source_id, kind, amount, booked_on, volume_id=None, box_id=None, shop=None, label=None,
-         keep_date=False):
-    """Écrit (ou retire si montant nul) la ligne unique (source, source_id, kind)."""
+         keep_date=False, fallback=None):
+    """Écrit (ou retire si montant nul) la ligne unique (source, source_id, kind).
+
+    `booked_on` = date de débit connue ; à défaut `fallback` (date de saisie), sinon aujourd'hui :
+    ces dates de repli ne remplacent jamais une date déjà posée sur la ligne."""
     source_id = str(source_id)
     if amount is None or abs(_money(amount)) < 0.005:
         connection.execute("DELETE FROM ledger WHERE source=? AND source_id=? AND kind=?", (source, source_id, kind))
         return
     now = timeutil.now_iso()
+    if _day(booked_on) is None:
+        booked_on, keep_date = _day(fallback) or now[:10], True
     date_sql = "COALESCE(ledger.booked_on, excluded.booked_on)" if keep_date else "excluded.booked_on"
     connection.execute(
         f"""INSERT INTO ledger(kind, amount, booked_on, source, source_id, volume_id, box_id, shop, label, created_at, updated_at)
@@ -63,7 +76,7 @@ def _put(connection, source, source_id, kind, amount, booked_on, volume_id=None,
             ON CONFLICT(source, source_id, kind) DO UPDATE SET amount=excluded.amount, booked_on={date_sql},
             volume_id=excluded.volume_id, box_id=excluded.box_id, shop=excluded.shop, label=excluded.label,
             updated_at=excluded.updated_at""",  # noqa: S608 - fragment fixe
-        (kind, _money(amount), (booked_on or None) and booked_on[:10], source, source_id, volume_id, box_id, shop, label, now, now))
+        (kind, _money(amount), _day(booked_on), source, source_id, volume_id, box_id, shop, label, now, now))
 
 
 def _drop(connection, source, source_id):
@@ -83,7 +96,7 @@ def sync_todo(connection, todo_id):
         _drop(connection, "todo", todo_id)
     else:
         booked = row["purchased_at"] or row["received_at"]
-        common = {"volume_id": volume_id, "shop": row["shop"], "label": row["label"]}
+        common = {"volume_id": volume_id, "shop": row["shop"], "label": row["label"], "fallback": row["updated_at"]}
         _put(connection, "todo", todo_id, "achat", row["price"], booked, **common)
         _put(connection, "todo", todo_id, "port", row["shipping"], booked, **common)
         refunded_on = _column(row, "refunded_at") or booked
@@ -104,12 +117,13 @@ def has_list_purchase(connection, volume_id):
 
 def sync_volume_note(connection, volume_id):
     """Prix payé du premier exemplaire, sauf si le tome a déjà un achat issu de la liste."""
-    note = connection.execute("SELECT paid_price, purchase_date, shop FROM volume_notes WHERE volume_id=?", (volume_id,)).fetchone()
+    note = connection.execute("SELECT paid_price, purchase_date, shop, updated_at FROM volume_notes WHERE volume_id=?",
+                              (volume_id,)).fetchone()
     if note is None or note["paid_price"] is None or has_list_purchase(connection, volume_id):
         _drop(connection, "exemplaire", volume_id)
         return
     _put(connection, "exemplaire", volume_id, "achat", note["paid_price"], note["purchase_date"], volume_id=volume_id,
-         shop=note["shop"])
+         shop=note["shop"], fallback=note["updated_at"])
 
 
 def sync_copy(connection, copy_id):
@@ -118,7 +132,7 @@ def sync_copy(connection, copy_id):
         _drop(connection, "copie", copy_id)
         return
     common = {"volume_id": row["volume_id"], "shop": row["shop"]}
-    _put(connection, "copie", copy_id, "achat", row["paid_price"], row["purchase_date"], **common)
+    _put(connection, "copie", copy_id, "achat", row["paid_price"], row["purchase_date"], fallback=row["created_at"], **common)
     sold = row["sold_price"] if row["status"] == "vendu" else None
     _put(connection, "copie", copy_id, "revente", sold, row["sold_at"], **common)
 
@@ -131,7 +145,7 @@ def sync_box(connection, box_id):
         return
     title = connection.execute("SELECT title FROM boxes WHERE id=?", (box_id,)).fetchone()
     _put(connection, "coffret", box_id, "achat", paid, _column(row, "purchase_date"), box_id=box_id,
-         shop=_column(row, "shop"), label=title["title"] if title else None)
+         shop=_column(row, "shop"), label=title["title"] if title else None, fallback=row["updated_at"])
 
 
 def rebuild(connection):

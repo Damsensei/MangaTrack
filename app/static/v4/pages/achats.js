@@ -191,9 +191,9 @@ function renderList(body, params, ctx) {
     }
     const isSel = selected.has(t.id);
     const actions = [];
-    if (t.status === "a_acheter") actions.push(Button({ label: isReleased(v) ? "Commander" : "Précommander", icon: "package", variant: "primary", size: "small", onClick: () => orderDialog(t) }));
+    if (t.status === "a_acheter") actions.push(Button({ label: isReleased(v) ? "Commander" : "Précommander", icon: "package", size: "small", onClick: () => orderDialog(t) }));
     if (t.status === "commande" || t.status === "precommande") {
-      actions.push(Button({ label: "Reçu", icon: "check", variant: "primary", size: "small", onClick: () => receiveDialog(t) }));
+      actions.push(Button({ label: "Reçu", icon: "check", size: "small", onClick: () => receiveDialog(t) }));
       actions.push(Button({ label: "Annuler", icon: "x", size: "small", onClick: (e) => cancelOrder(t, e.currentTarget) }));
     }
     if (t.status === "achete") actions.push(Button({ label: "Rembourser", icon: "refresh", size: "small", onClick: () => refundDialog(t) }));
@@ -207,7 +207,7 @@ function renderList(body, params, ctx) {
         h("div", { class: "todo-tags" },
           v ? PriceTag(v) : null,
           t.priority === 1 ? Tag("Priorité haute", { tone: "loan", icon: "star" }) : t.priority === 3 ? Tag("Priorité basse", { tone: "unreleased" }) : null,
-          t.gift ? Tag("Cadeau", { tone: "brand", icon: "share" }) : null,
+          t.gift ? Tag("Cadeau", { tone: "gold", icon: "share" }) : null,
           v && v.release_date && t.status === "a_acheter" ? Tag(v.release_date > new Date().toISOString().slice(0, 10) ? `Sort le ${date(v.release_date, { year: false })}` : `Paru le ${date(v.release_date)}`, { tone: v.release_date > new Date().toISOString().slice(0, 10) ? "unreleased" : "owned", icon: "calendar" }) : null),
         lines.map((l) => h("p", { class: "todo-line", text: l })),
         s ? h("a", { class: "todo-link small", href: href("/serie", s.id, "tome", v.id) }, "Voir le tome") : null),

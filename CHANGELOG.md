@@ -1,5 +1,40 @@
 # Journal des versions
 
+## 4.0.0 — 2026-11-29 (branche main) — refonte complète
+
+Issue d'audits menés en parallèle par des agents dans le navigateur, sur des jeux de 0 à 4 400 tomes
+(`docs/audit-4.0/`), puis d'arbitrages (`docs/REFONTE-PLAN.md`) et d'une validation design, QA et utilisateurs.
+
+- **Nouvelle interface** (modules ES sans build, CSP stricte conservée) : navigation Accueil · Collection · ＋ ·
+  Achats · Stats, avec barre en bas sur mobile et rail sur ordinateur ; recherche globale dans l'en-tête ;
+  Paramètres à part, avec un mode Avancé pour les outils techniques. Design system documenté
+  (`docs/DESIGN-SYSTEM.md`), thèmes clair et sombre.
+- **Possession ≠ lecture** : 7 états de tome (lu, possédé non lu, manquant, commandé, précommandé, non paru,
+  prêté), distingués par la forme et l'icône en plus de la couleur, avec une légende commune. En mode Lecture,
+  seuls les tomes lus sont verts.
+- **Fiche série en page** (`#/serie/<id>`, bouton Retour, filtres, recherche et défilement de la collection
+  conservés) : descriptif, auteurs, éditions, coffrets, prochaines sorties, achats et dépenses, coût pour
+  compléter, notes, priorité, favori. Panneau tome (`#/serie/<id>/tome/<vid>`) pour les actions courtes.
+- **Collection = ce que je possède** : la recherche globale trouve aussi les séries non possédées (catalogue
+  local et connecteurs actifs). Elle propose de les **suivre** ou de les **mettre en liste d'achats**, sans les
+  ajouter à la collection. Les séries suivies sont dans Achats › Suivies.
+- **Bibliothèque pour les grosses collections** : modes grille, compacte, liste et tableau, densité réglable,
+  filtres combinés et sauvegardés, favoris, listes personnelles, actions groupées.
+- **Accueil assistant** : widgets actionnables (quoi acheter, sorties, manquants, presque complètes, budget,
+  reste à lire) qu'on peut réordonner et masquer.
+- **Achats et budget** : registre des dépenses (source unique du « payé », sans double comptage),
+  commandes, précommandes imputées à leur mois de sortie, remboursements, frais de port, achat direct, plan
+  d'achat expliqué, calendrier des sorties, budgets par série.
+- **Statistiques centralisées** : vue d'ensemble, collection, lecture, finances, auteurs, éditeurs, genres,
+  éditions, temps, avec filtres de période, éditeur, catégorie et série.
+- **Mode magasin** : « Je l'ai déjà ? » et « Ça rentre dans mon budget ? » par titre ou ISBN, avec un panier du
+  jour.
+- **Performances** : `/api/data` 864 → 115 ms, `/api/plan` 1 112 → 59 ms, `/api/stats` 592 → 83 ms sur
+  4 400 tomes ; ETag et réponse 304 sur les données.
+- **Migrations** v6 (registre), v7 (précommandes), v8 (listes, priorité, favori), avec sauvegarde automatique
+  avant migration. À noter après la mise à jour : le « payé » du mois peut augmenter, car les exemplaires
+  supplémentaires entrent au registre. L'« engagé » peut baisser, car une précommande compte au mois de sa sortie.
+
 ## 3.2.0 — 2026-11-29 (branche feature/standalone-v3)
 
 Issue du brainstorming `docs/BRAINSTORM-3.2.md` (audit collectionneur + comparatif BetaSeries,
