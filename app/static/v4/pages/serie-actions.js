@@ -3,11 +3,12 @@
    d'achats), « Je possède déjà des tomes » (action secondaire). Règle : collection = possession ;
    rien n'est jamais ajouté implicitement à la collection.
    Contrats : POST /api/catalog/series/{id}/follow, POST /api/catalog/online/adopt,
-   POST /api/series/{id}/todos, POST /api/editions/{id}/owned-range, GET /api/connectors. */
+   POST /api/series/{id}/todos, POST /api/editions/{id}/owned-range, GET /api/connectors,
+   PUT /api/wishlist/series/{id} {wish} (« Ajouter à mes envies », WishButton). */
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { href, navigate } from "../core/router.js";
-import { Field, Modal, Notice, guard, h, input, toast } from "../core/ui.js";
+import { Button, Field, Modal, Notice, guard, h, input, toast } from "../core/ui.js";
 
 const RANGE = /^\s*\d+(\s*-\s*\d+)?(\s*[,;]\s*\d+(\s*-\s*\d+)?)*\s*$/;
 
@@ -65,6 +66,28 @@ function purchasesToast(result) {
   toast(`${result.added} tome(s) ajouté(s) à vos achats${extra ? ` (${extra})` : ""}.`, {
     tone: result.added ? "success" : "info", action: { label: "Voir mes achats", onClick: () => navigate("#/achats") },
   });
+}
+
+/**
+ * « Ajouter à mes envies » / « Retirer des envies » (PUT /api/wishlist/series/{id} {wish}) pour une série
+ * sans tome possédé : ni suivi ni possession, elle n'entre jamais dans la collection (Achats › Envies).
+ * `wish` : état actuel (sheet.personal.wish) ; `onChange(wish)` après l'écriture.
+ */
+export function WishButton(seriesId, { wish = false, onChange } = {}) {
+  let current = Boolean(wish);
+  const button = Button({ label: current ? "Dans mes envies" : "Ajouter à mes envies", icon: "star",
+    attrs: { "aria-pressed": String(current), class: "btn btn--ghost wish-btn" },
+    onClick: () => guard(button, async () => {
+      const next = !current;
+      await send(`/api/wishlist/series/${encodeURIComponent(seriesId)}`, "PUT", { wish: next }, { noQueue: true });
+      current = next;
+      button.setAttribute("aria-pressed", String(current));
+      button.lastChild.textContent = current ? "Dans mes envies" : "Ajouter à mes envies";
+      onChange?.(current);
+      toast(current ? "Ajoutée à vos envies (Achats › Envies) : hors collection." : "Retirée de vos envies.", {
+        tone: "success", action: current ? { label: "Voir mes envies", onClick: () => navigate(href("/achats", "envies")) } : undefined });
+    }) });
+  return button;
 }
 
 /** « Ajouter à mes achats » pour une série connue localement (édition principale). */

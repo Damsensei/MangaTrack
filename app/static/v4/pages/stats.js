@@ -5,6 +5,7 @@ import { href } from "../core/router.js";
 import { loadPrefs, pick, setPref } from "./accueil-prefs.js";
 import { useCss } from "./collection-shared.js";
 import * as sections from "./stats-sections.js";
+import { DEMOGRAPHICS } from "./stats-common.js";
 import { BLOCKS, PREF_KEY, customize, normalize, saveLayout, visibleIds } from "./stats-blocks.js";
 
 /** Squelette aux dimensions finales : rangée de chiffres clés + bloc graphique de 200 px. */
@@ -29,6 +30,7 @@ export function render(root, params, ctx) {
     ["from", "Du", input({ type: "date" })], ["to", "Au", input({ type: "date" })],
     ["editeur", "Éditeur", select({}, [["", "Tous"], ...values("publishers").map((v) => [v, v])])],
     ["genre", "Genre", select({}, [["", "Tous"], ...values("kinds").map((v) => [v, v])])],
+    ["demographie", "Démographie", select({}, [["", "Toutes"], ...DEMOGRAPHICS.map(([code, label]) => [code, label])])],
   ];
   for (const [key, label, control] of fields) {
     control.value = params.query?.[key] || "";
@@ -49,11 +51,11 @@ export function render(root, params, ctx) {
     tabsHost.replaceChildren(Tabs({ label: "Sections des statistiques", current: section,
       items: tabs.map(([id, label]) => ({ id, label, href: href("/stats", id, filters) })) }));
     body.replaceChildren(StatsSkeleton());
-    const { from, to, editeur, genre } = filters;
+    const { from, to, editeur, genre, demographie } = filters;
     const query = (obj) => new URLSearchParams(Object.entries(obj).filter(([, value]) => value)).toString();
     const options = { signal: controller.signal, noQueue: true };
     try {
-      const stats = await get("/api/stats?" + query({ from, to, publisher: editeur, kind: genre }), options);
+      const stats = await get("/api/stats?" + query({ from, to, publisher: editeur, kind: genre, demographic: demographie }), options);
       const extras = {};
       let layout = null;
       if (section === "apercu") {

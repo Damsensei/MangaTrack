@@ -82,6 +82,9 @@ Règles d'usage (implémentées par `app/static/v4/charts.js`, styles `css/pages
 
 - **La couleur suit l'entité, pas son rang** : genres et éditeurs prennent leur teinte selon leur rang
   dans toute la collection (`stableColors`, 5 teintes + « Autres ») ; un filtre ne repeint jamais.
+- **Démographies** (shōnen, seinen, shōjo, josei, kodomo, autre, inconnu) : ensemble fermé, teintes fixes
+  dans cet ordre (`--viz-1` à `--viz-6`), « Inconnu » en `--viz-other` ; une part filtre la page (filtre
+  Démographie des Stats) ; bloc masqué si `/api/stats` ne fournit pas `by_demographic`.
 - Un graphique à **une seule série** prend une seule teinte (barres classées, histogramme) ; un
   graphique qui montre déjà des entités colorées garde ses barres à l'encre `--st-owned`.
 - **Le texte n'est jamais à la couleur de la série** : valeurs et légendes en `--text` / `--muted`,

@@ -144,7 +144,7 @@ class PrioritySourceTests(ValuationBase):
                     ("v-n2", "mangacollec", "neuf", 99.0, 1, "https://www.mangacollec.com/x", "ok", now),  # jamais retenu
                     ("v-n3", "occasion-x", "occasion", 2.0, 1, "https://www.vinted.fr/items/1", "ok", now),     # occasion : non
                     ("v-o1", "shopb", "neuf", 50.0, None, "https://b.example/p", "refuse", now)]          # pas un prix
-            connection.executemany("INSERT INTO prices VALUES(?,?,?,?,?,?,?,?)", rows)
+            connection.executemany("INSERT INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at) VALUES(?,?,?,?,?,?,?,?)", rows)
             for volume_id, price in (("v-n1", 1.0), ("v-n2", 6.99)):
                 connection.execute("INSERT INTO book_info(isbn, status, price, currency, payload, fetched_at) VALUES(?,?,?,?,?,?)",
                                    (self.isbn[volume_id], "ok", price, "EUR", "{}", now))
@@ -169,7 +169,7 @@ class PrioritySourceTests(ValuationBase):
         stats_before = self.client.get("/api/stats").json()["finance"]["paid"]
         budget_before = self.client.get("/api/budget/overview?month=2026-03").json()
         with db.session() as connection:
-            connection.execute("INSERT INTO prices VALUES('v-n1','shopa','neuf',12.0,1,'https://a.example','ok',?)",
+            connection.execute("INSERT INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at) VALUES('v-n1','shopa','neuf',12.0,1,'https://a.example','ok',?)",
                                (timeutil.now_iso(),))
         result = self.value(group="serie")
         self.assertEqual(result["paid_total"], ledger_paid)

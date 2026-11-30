@@ -90,3 +90,23 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - Nouvelles demandes utilisateur : descriptifs des mangas disparus (régression) ; recherche universelle avec résultats hors collection et actions « Suivre » / « Ajouter à mes achats » — jamais dans la collection (= possession).
 - En cours : agent QA parité v3→v4 (docs/audit-4.0/parite-v3-v4.md) ; agent dev recherche universelle + suivi + descriptifs (tests/e2e/test_v4_recherche.py).
 - Ensuite : correction des régressions par lots de fichiers disjoints, validation QA + profils utilisateurs, chaîne de déploiement, livraison.
+
+## Validation 4.0 et lot 4.1 (29-30 novembre 2026, Claude + agents)
+
+- **Validations 4.0** : design (`docs/audit-4.0/validation-design.md`), QA/DevOps (`validation-qa.md` : migration
+  réelle 3.3 → 4.0 sans perte, retour arrière démontré, verdict GO push / NO GO Semaphore tant que CI et version
+  non vérifiées), utilisateurs simple/avancé/geek (`validation-utilisateurs.md`). Corrections : magasin stylé,
+  budget cohérent (engagé identique Accueil/Achats/Budget), densité mobile Collection (1re couverture 680 → 392 px)
+  et fiche (grille 870 → 662 px), barre de sélection collante, « Voir les manquants », recherche par champs,
+  budget non défini, import CSV complet, hors ligne pré-caché, registre daté (v9), contrôle CSS automatique.
+- **Lot 4.1** (`docs/BESOINS-4.1.md`, étude `docs/RECHERCHE-SOURCES-4.1.md`) : payé réel vs valeur estimée
+  (barème par catégorie), recherche directe en boutique, favori de capture de prix, Achats › Envies, démographie,
+  couverture par tome, Stats redessinées et personnalisables (longueur d'étagère), fiche façon BetaSeries
+  (MangaUpdates, casting, univers, concordance MangaCollec, autres sites). Migrations v10-v12.
+- **Tests** : voir le compte rendu de livraison (deux passes complètes unitaires + E2E avant commit).
+- **Limites** : connecteurs réels (MangaUpdates, AniList, Google Books, boutiques) non exercés en E2E (réponses
+  simulées) ; favori Safari et partage PWA non testés sur appareil ; Python local 3.14 (CI 3.13) ; image Docker
+  construite seulement par la CI.
+- **Prochaine action** : CI verte sur le commit poussé, puis déploiement Semaphore par l'utilisateur avec les
+  précautions de `docs/audit-4.0/validation-qa.md` §7 ; confirmer avec l'utilisateur ce que désigne « mangatech /
+  bdtech ».

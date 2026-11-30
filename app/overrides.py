@@ -8,8 +8,9 @@
   jusqu'à son annulation explicite (retour à la valeur de la source).
 """
 import re
+from urllib.parse import urlsplit
 
-from . import db, timeutil
+from . import db, demographics, timeutil
 
 LOCAL = "local-"
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -57,20 +58,36 @@ def _isbn(value):
 
 
 def _url(value):
+    """Adresse https:// complète (hôte présent, sans espace ni caractère de contrôle, ≤ 2000)."""
     value = (str(value or "")).strip()
-    if value and not value.startswith("https://"):
+    if not value:
+        return None
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        parts = None
+    if (parts is None or parts.scheme != "https" or not parts.hostname or len(value) > 2000
+            or any(c.isspace() or ord(c) < 32 for c in value)):
         raise ValueError("Adresse https:// attendue.")
-    return value or None
+    return value
 
 
 # Champs corrigeables : table, colonne, validation.
 FIELDS = {
-    "series": ("series", {"title": _text(200), "adult": _bool}),
+    "series": ("series", {"title": _text(200), "adult": _bool, "demographic": demographics.check}),
     "edition": ("editions", {"title": _text(200), "publisher_id": _text(80), "volumes_count": _int(0, 2000),
                              "last_volume_number": _int(0, 2000), "commercial_stop": _bool, "not_finished": _bool}),
     "volume": ("volumes", {"title": _text(200), "release_date": _date, "isbn": _isbn, "image_url": _url,
                            "nb_pages": _int(0, 5000), "not_sold": _bool}),
 }
+
+
+# Noms courts acceptés par l'API (`field:"image"` = couverture du tome).
+ALIASES = {("volume", "image"): "image_url", ("volume", "pages"): "nb_pages"}
+
+
+def _field(entity, field):
+    return ALIASES.get((entity, field), field)
 
 
 def _check(entity, field):
@@ -80,8 +97,15 @@ def _check(entity, field):
 
 
 def set_field(entity, entity_id, field, value):
-    table, fields = _check(entity, field)
+    field = _field(entity, field)
+    _table, fields = _check(entity, field)
     value = fields[field](value)
+    return write(entity, entity_id, field, value)
+
+
+def write(entity, entity_id, field, value):
+    """Écrit une valeur **déjà validée** (usage interne : couverture téléversée, chemin local)."""
+    table, _fields = _check(entity, field)
     with db.session() as connection:
         if not connection.execute(f"SELECT 1 FROM {table} WHERE id=?", (entity_id,)).fetchone():  # noqa: S608 - table interne
             raise ValueError("Élément inconnu.")
@@ -99,13 +123,20 @@ def set_field(entity, entity_id, field, value):
 
 def clear(entity, entity_id, field=None):
     """Annule une correction (ou toutes celles de l'élément) : retour à la valeur de la source."""
+    field = _field(entity, field) if field else field
     with db.session() as connection:
+        images = [r[0] for r in connection.execute(
+            "SELECT value FROM overrides WHERE entity=? AND entity_id=? AND field='image_url'", (entity, entity_id))
+            if field in (None, "image_url")]
         if field:
             _check(entity, field)
             count = connection.execute("DELETE FROM overrides WHERE entity=? AND entity_id=? AND field=?",
                                        (entity, entity_id, field)).rowcount
         else:
             count = connection.execute("DELETE FROM overrides WHERE entity=? AND entity_id=?", (entity, entity_id)).rowcount
+    from . import covers  # couverture téléversée devenue inutile : fichier supprimé
+    for value in images:
+        covers.discard(value)
     return {"cleared": count}
 
 

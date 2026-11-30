@@ -15,7 +15,8 @@ Règles réseau (docs/DECISIONS.md) :
 - connecteurs `shops` et `googlebooks` vérifiés avant tout appel (aucun réseau sinon).
 
 Statuts d'un relevé : ok | introuvable | refuse | erreur (+ desactive si le connecteur est coupé).
-Les relevés sont mis en cache en base : `prices` (boutiques) et `book_info` (Google Books, v10).
+Les relevés sont mis en cache en base : `prices` (boutiques, `source='releve'` depuis la v12) et
+`book_info` (Google Books, v10).
 """
 import html as html_lib
 import json
@@ -227,7 +228,8 @@ def _store_shop(connection, volume_id, item):
                                   (volume_id, item["shop"])).fetchone()
     if item["status"] != "ok" and previous is not None and previous["status"] == "ok":
         return
-    connection.execute("INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
+    connection.execute("INSERT OR REPLACE INTO prices(volume_id, shop, condition, price, in_stock, url, status, "
+                       "fetched_at, source) VALUES(?,?,?,?,?,?,?,?,'releve')",
                        (volume_id, item["shop"], "neuf", item["price"], item["in_stock"], item["url"], item["status"],
                         item["checked_at"]))
     if item["status"] == "ok" and item["price"]:

@@ -13,6 +13,7 @@ import {
   confirmDialog, guard, h, icon, input, select, textarea, toast,
 } from "../core/ui.js";
 import { date, dateTime, num, plural } from "../core/format.js";
+import { BookmarkletCard } from "./capture.js";
 
 const SECTIONS = [
   { id: "donnees", label: "Ma collection et données", hint: "Importer, exporter, sauvegarder, partager", icon: "database", render: renderData },
@@ -335,7 +336,8 @@ async function renderPrices(redraw) {
     h("div", { class: "form-actions" },
       Button({ label: "Ajouter une boutique", icon: "plus", onClick: () => { shops.push({ id: `boutique${shops.length + 1}`, name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false, preview: "", browser_ua: false }); editShop(shops, shops.length - 1, drawShops, expert, true); } }),
       Button({ label: "Enregistrer les boutiques", variant: "primary", onClick: (e) => saveShops(shops, e.currentTarget, redraw) })));
-  return [budget, await referenceCard(st), defaults, byPublisher, shopsCard];
+  // Favori « Envoyer à MangaTrack » (capture de prix par la page consultée, confirmée dans #/capture).
+  return [budget, await referenceCard(st), defaults, byPublisher, shopsCard, BookmarkletCard()];
 }
 
 /** Barème de la valeur estimée (price_reference) : prix public neuf moyen d'un tome par catégorie.
@@ -404,7 +406,7 @@ function editShop(shops, index, redrawList, expert, isNew = false) {
     content: h("div", { class: "stack" },
       Field({ label: "Nom", control: f.name }),
       Field({ label: "Adresse de recherche", control: f.url, help: "Ex. https://exemple.fr/recherche?q={isbn}" }),
-      Field({ label: "Fiche produit directe", control: f.buy, help: "Facultatif, avec {isbn} ou {isbn10}." }),
+      Field({ label: "Fiche produit directe", control: f.buy, help: "Facultatif, avec {isbn}, {isbn10} ou {asin} (Amazon : …/dp/{asin})." }),
       Field({ label: "Recherche directe (mode magasin)", control: f.search, help: "{query} = titre ou ISBN saisi en magasin. Laisser vide = pas de recherche directe (lien seulement). Un site qui refuse la lecture automatique reste un simple lien." }),
       h("div", { class: "form-grid" }, Field({ label: "État", control: f.condition }), Field({ label: "Aperçu des résultats", control: f.preview })),
       h("label", { class: "check" }, auto, h("span", { text: "Relevé de prix automatique" })),

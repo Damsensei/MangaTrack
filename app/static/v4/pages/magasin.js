@@ -16,7 +16,7 @@ import {
   Button, Cover, EmptyState, Field, Modal, Notice, PageHead, Switch, Tag, VolumeTile, guard, h, icon, input, toast,
 } from "../core/ui.js";
 import { date, eur, plural, ranges } from "../core/format.js";
-import { PriceCompare, PriceTag, ShoppingSearch, catalogPrice, ensureCss, fetchOverview, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
+import { PriceTag, ShoppingSearch, catalogPrice, ensureCss, fetchOverview, moneyInput, readMoney, refreshAll, toNumber, today } from "./achats-common.js";
 import { ExternalLink, StatusTag, statusHelp, usePrixCss } from "./prix-common.js";
 
 // ------------------------------------------------------------------ panier (IndexedDB)
@@ -124,7 +124,7 @@ export async function render(root, params, ctx) {
     searchShops({ q: q.slice(0, 200) });
     if (!res.series.length) {
       answer.replaceChildren(EmptyState({ icon: "search", title: "Pas dans votre collection", action: { label: "Ajouter cette série", icon: "plus", href: href("/ajout", { q }) } }),
-        ShoppingSearch({ query: q.slice(0, 200) }));
+        ShoppingSearch({ query: q.slice(0, 200), compare: false }));
       return;
     }
     if (res.series.length === 1) { showSeries(res.series[0]); return; }
@@ -174,8 +174,7 @@ export async function render(root, params, ctx) {
       h("div", { class: "btn-row" },
         !owned ? Button({ label: inCart ? "Dans le panier" : "Ajouter au panier", icon: "cart", variant: inCart ? "secondary" : "primary", attrs: { disabled: inCart }, onClick: () => addToCart(v) }) : null,
         !owned ? Button({ label: "J'ai acheté", icon: "check", onClick: () => buyDialog([v]) }) : Button({ label: "Exemplaire en plus", icon: "plus", variant: "ghost", onClick: () => buyDialog([v], { extra: true }) }),
-        s ? Button({ label: "Fiche", icon: "chevron-right", variant: "ghost", href: href("/serie", s.id, "tome", v.id) }) : null),
-      PriceCompare({ volume: v })));
+        s ? Button({ label: "Fiche", icon: "chevron-right", variant: "ghost", href: href("/serie", s.id, "tome", v.id) }) : null)));
   }
 
   function showCatalogVolume(res) {
@@ -189,7 +188,7 @@ export async function render(root, params, ctx) {
         await store.load({ force: true });
         const mine = store.byIsbn(res.isbn);
         if (mine) showVolume(mine);
-      }, { success: "Série ajoutée à votre collection" }) })), Button({ label: "Voir la fiche", href: href("/serie", res.series_id, "tome", v.id) }), ShoppingSearch({ volume: v })));
+      }, { success: "Série ajoutée à votre collection" }) })), Button({ label: "Voir la fiche", href: href("/serie", res.series_id, "tome", v.id) }), ShoppingSearch({ volume: v, compare: false })));
   }
 
   function showUnknownIsbn(isbn) {
@@ -254,7 +253,23 @@ export async function render(root, params, ctx) {
       shopsRes.length
         ? h("ul", { class: "shopres-list" }, shopsRes.map((shop) => shopBlock(shop, cartable, inCart)))
         : h("p", { class: "small" }, "Aucune boutique n'a de recherche directe. Ajoutez une « adresse de recherche directe » à une boutique dans ",
-          h("a", { href: href("/parametres", "prix"), text: "Paramètres › Budget, prix et boutiques" }), ".")));
+          h("a", { href: href("/parametres", "prix"), text: "Paramètres › Budget, prix et boutiques" }), "."),
+      otherShops(shopsRes, onlineCtx.params)));
+  }
+
+  /** Boutiques sans recherche directe (Amazon, FNAC, Leboncoin…) : lien seulement, comme l'ancien comparateur. */
+  function otherShops(shopsRes, params = {}) {
+    const done = new Set(shopsRes.map((s) => s.shop));
+    const isbn = params.isbn || params.volume?.isbn || "";
+    const text = params.q || (params.volume ? `${params.volume.series} ${params.volume.number ?? ""}`.trim() : isbn);
+    const links = (store.settings().shops || []).filter((s) => !done.has(s.id) && s.url && !/mangacollec/i.test(s.url)).map((s) => {
+      if (/\{isbn10?\}/.test(s.url) && !isbn) return null;
+      const url = s.url.replace("{isbn10}", encodeURIComponent(isbn)).replace("{isbn}", encodeURIComponent(isbn)).replace("{query}", encodeURIComponent(text));
+      return h("li", {}, ExternalLink(url, s.name, { cls: "shopres-other", srLabel: " (nouvel onglet)" }));
+    }).filter(Boolean);
+    return links.length ? h("div", { class: "stack-s shopres-others" },
+      h("p", { class: "muted xs", text: "Autres boutiques (lien seulement, pas de lecture automatique) :" }),
+      h("ul", { class: "shopres-others-list" }, links)) : null;
   }
 
   function shopBlock(shop, cartable, inCart) {

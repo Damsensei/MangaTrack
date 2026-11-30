@@ -10,7 +10,7 @@ import { eur, num, plural } from "../core/format.js";
 import { BarChart, Donut, HBars, Ring, StatTile } from "../charts.js";
 import { setPref } from "./accueil-prefs.js";
 import {
-  currentMonth, entityParts, eur0, lastMonths, monthly, serieLink, shelfBlock, statesStack, tagPaid, valuation, valueBlock,
+  currentMonth, demographicParts, entityParts, eur0, lastMonths, monthly, serieLink, shelfBlock, statesStack, tagPaid, valuation, valueBlock,
 } from "./stats-common.js";
 
 export const PREF_KEY = "stats_blocks";
@@ -55,6 +55,9 @@ export const BLOCKS = [
   { id: "genres", label: "Répartition par genre", hint: "Anneau des tomes possédés", size: "half", section: "genres",
     render: (s) => [Donut({ parts: entityParts(s.by_kind, "kinds", "genre"), centerLabel: "tomes", emptyText: "Aucun genre renseigné." }),
       h("p", { class: "stats-legend-note", text: "Un tome compte dans chacun des genres de sa série." })] },
+  { id: "demographie", label: "Par démographie", hint: "Shōnen, seinen, shōjo, josei, kodomo, autre, inconnu (anneau ; une part filtre la page)", size: "half", section: "genres",
+    available: (s) => demographicParts(s.by_demographic) !== null,
+    render: (s, ctx) => [Donut({ parts: demographicParts(s.by_demographic, (code) => href("/stats/apercu", { ...ctx.scopeQuery, demographie: code })), centerLabel: "tomes", max: 8, emptyText: "Aucune démographie renseignée." })] },
   { id: "editeurs", label: "Répartition par éditeur", hint: "Anneau des tomes possédés", size: "half", section: "editeurs",
     render: (s) => [Donut({ parts: entityParts(s.by_publisher, "publishers", "editeur"), centerLabel: "tomes", emptyText: "Aucun éditeur renseigné." })] },
   { id: "etagere", label: "Longueur d'étagère", hint: "Longueur estimée, règle graduée par éditeur", size: "half", section: "collection",
@@ -65,7 +68,7 @@ export const BLOCKS = [
       const goal = Number(ctx.extras.goal) || 0;
       const done = ctx.extras.year?.reading?.read_in_period ?? 0;
       if (!goal) {
-        return [h("p", { class: "shelf-figure" }, h("span", { class: "stat-value", text: num(done) }), h("span", { class: "muted", text: ` ${done > 1 ? "tomes lus" : "tome lu"} en ${year}` })),
+        return [h("p", { class: "shelf-figure" }, h("span", { class: "stat-value", text: num(done) }), h("span", { class: "muted", text: ` ${done > 1 ? "tomes lus" : "tome lu"} en ${year} (toutes séries)` })),
           h("p", { class: "small muted", text: "Aucun objectif annuel : fixez un nombre de tomes à lire pour suivre votre progression (sans rappel ni pénalité)." }),
           h("div", {}, Button({ label: "Fixer un objectif", icon: "edit", size: "small", href: link("/stats/lecture", ctx.scopeQuery) }))];
       }

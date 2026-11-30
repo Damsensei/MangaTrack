@@ -167,8 +167,8 @@ class SyncAndCatalogTests(DatabaseCase):
         self.full_sync()
         with db.session() as connection:
             connection.execute("INSERT INTO edition_prices VALUES('e-naruto', 9.5)")
-            connection.execute("INSERT INTO prices VALUES('v-n1','fnac','neuf',6.99,1,'u','ok','now')")
-            connection.execute("INSERT INTO prices VALUES('v-n2','fnac','neuf',NULL,NULL,'u','bloque','now')")
+            connection.execute("INSERT INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at) VALUES('v-n1','fnac','neuf',6.99,1,'u','ok','now')")
+            connection.execute("INSERT INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at) VALUES('v-n2','fnac','neuf',NULL,NULL,'u','bloque','now')")
         volumes = {v["id"]: v for v in self.payload()["volumes"]}
         self.assertEqual((volumes["v-n1"]["price_new"], volumes["v-n1"]["price_source"]), (6.99, "fnac"))
         self.assertEqual((volumes["v-n2"]["price_new"], volumes["v-n2"]["price_source"]), (9.5, "manuel"))

@@ -183,3 +183,39 @@ export function valueBlock(s) {
     h("p", { class: "stats-legend-note", text: `Valeur fictive au prix public neuf des tomes possédés${val.coverage !== null ? ` ; ${num(Math.round(val.coverage))} % des tomes ont un prix observé, les autres suivent le barème` : ""}. La période choisie ne s'y applique pas.` }),
   ];
 }
+
+// ------------------------------------------------------------------ démographie (shōnen, seinen…)
+/**
+ * Démographies (codes de /api/stats `by_demographic[].name`) dans l'ordre fixe d'affichage ;
+ * la couleur suit cet ordre, jamais le rang : 5 publics + « Autre » (violet) + « Inconnu » (neutre).
+ */
+export const DEMOGRAPHICS = [
+  ["shonen", "Shōnen", 1], ["seinen", "Seinen", 2], ["shojo", "Shōjo", 3], ["josei", "Josei", 4], ["kodomo", "Kodomo", 5],
+  ["autre", "Autre", 6], ["inconnu", "Inconnu", "other"],
+];
+const demoKey = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+
+/**
+ * `by_demographic` (/api/stats ; absent = null, bloc masqué) → parts d'anneau dans l'ordre fixe.
+ * Ligne : { name: code|"inconnu", label, owned, series_count, … } (forme de by_kind) ; un code non
+ * reconnu ou vide compte dans « Inconnu ». `link(code)` → lien de la part (filtre Démographie).
+ */
+export function demographicParts(raw, link) {
+  if (raw === undefined || raw === null) return null;
+  let rows = raw;
+  if (!Array.isArray(rows)) {
+    if (typeof rows !== "object") return null;
+    rows = Object.entries(rows).map(([key, x]) => (x && typeof x === "object" ? { key, ...x } : { key, owned: x }));
+  }
+  const sums = new Map();
+  for (const r of rows) {
+    let key = demoKey(r.name ?? r.key ?? r.demographic);
+    if (!DEMOGRAPHICS.some(([k]) => k === key)) key = "inconnu";
+    const cur = sums.get(key) || { value: 0, series: 0, label: null };
+    sums.set(key, { value: cur.value + (Number(r.owned ?? r.count ?? r.volumes ?? r.value) || 0), series: cur.series + (Number(r.series_count) || 0), label: cur.label || r.label || null });
+  }
+  return DEMOGRAPHICS.map(([key, label, color]) => {
+    const x = sums.get(key);
+    return { label: x?.label || label, value: x?.value || 0, color, sub: x?.series ? plural(x.series, "série") : null, href: link ? link(key) : null };
+  });
+}

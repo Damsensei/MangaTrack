@@ -11,7 +11,7 @@ import { eur, month, num, plural } from "../core/format.js";
 import { BarChart, Donut, HBars, Ring, Split, StackBar, StatTile } from "../charts.js";
 import { SortTable } from "./stats-table.js";
 import {
-  card, currentMonth, entityParts, eur0, longMonth, monthly, q, serieLink, shelfBlock, statesStack, tagEst, tagPaid, tagPublic, tiles,
+  card, currentMonth, demographicParts, entityParts, eur0, longMonth, monthly, q, serieLink, shelfBlock, statesStack, tagEst, tagPaid, tagPublic, tiles,
   valueBlock,
 } from "./stats-common.js";
 import { Board } from "./stats-blocks.js";
@@ -154,16 +154,18 @@ export function finances(s, ctx) {
   return nodes;
 }
 
-/** Agrégat par boutique depuis les lignes du registre (filtre éditeur/genre/série appliqué ici). */
+/** Agrégat par boutique depuis les lignes du registre (filtres éditeur/genre/démographie/série appliqués ici). */
 function byShop(ledger, filters) {
   const rows = new Map();
   for (const l of ledger?.lines || []) {
     if (filters.serie && l.series_id !== filters.serie) continue;
-    if (filters.editeur || filters.genre) {
+    if (filters.editeur || filters.genre || filters.demographie) {
       const s = l.series_id ? store.series(l.series_id) : null;
       if (!s) continue;
       if (filters.editeur && !s.publishers.includes(filters.editeur)) continue;
       if (filters.genre && !s.kinds.includes(filters.genre)) continue;
+      // Démographie de la série (portée par ses éditions dans /api/data ; null = « inconnu »).
+      if (filters.demographie && !(s.editions || []).some((e) => (e.demographic || "inconnu") === filters.demographie)) continue;
     }
     const sign = l.kind === "remboursement" ? -1 : l.kind === "revente" ? 0 : 1;
     if (!sign) continue;
@@ -198,7 +200,15 @@ export const auteurs = (s) => dimension(s.by_author || [], "Auteur", "auteur", {
 // Avec un anneau par entité, les barres classées restent à l'encre « possédé » : une teinte de la
 // palette y désignerait à tort l'entité qui porte cette couleur dans l'anneau.
 export const editeurs = (s) => dimension(s.by_publisher || [], "Éditeur", "editeur", { entity: "publishers" });
-export const genres = (s) => dimension(s.by_kind || [], "Genre", "genre", { entity: "kinds" });
+export function genres(s, ctx) {
+  const nodes = dimension(s.by_kind || [], "Genre", "genre", { entity: "kinds" });
+  const demo = demographicParts(s.by_demographic, (code) => href("/stats/genres", { ...ctx.scopeQuery, demographie: code }));
+  // Par démographie (shōnen, seinen…) : affiché seulement si le serveur fournit by_demographic.
+  if (demo) nodes.unshift(block("Par démographie", Donut({ parts: demo, centerLabel: "tomes", max: 8, emptyText: "Aucune démographie renseignée." }),
+    h("p", { class: "stats-legend-note", text: "Démographie éditoriale de la série (public visé), distincte des genres. Une part filtre la page." }),
+    SortTable({ caption: "Statistiques par démographie", columns: stdColumns("Démographie").map((c) => (c.key === "name" ? { ...c, value: (r) => r.label || r.name } : c)), rows: s.by_demographic || [], link: (r) => href("/stats/genres", { ...ctx.scopeQuery, demographie: r.name }), sort: { key: "owned" } })));
+  return nodes;
+}
 export function editions(s) {
   const rows = (s.by_edition || []).map((r) => {
     const e = store.edition(r.edition_id);

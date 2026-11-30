@@ -5,11 +5,13 @@ La logique métier vit dans ledger.py, purchases.py, sheet.py ; ce module valide
 import json
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import (auth, catalog as catalog_module, connectors, db, ledger, pricing, purchases, sheet, timeutil,
-               valuation)
+from . import (auth, catalog as catalog_module, connectors, covers, db, ledger, pricing, purchases, sheet, timeutil,
+               valuation, wishlist)
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -304,7 +306,7 @@ def preferences_put(values: dict[str, Any]):
 
 # ---- valeur estimée et relevés de prix (app/valuation.py, app/pricing.py) ----------------------
 @router.get("/api/valuation", dependencies=Auth)
-def valuation_overview(group: Literal["categorie", "serie", "editeur"] = "categorie"):
+def valuation_overview(group: Literal["categorie", "serie", "editeur", "demographie"] = "categorie"):
     """Payé réel (registre) et valeur actuelle estimée (fictive) de la collection, par groupe."""
     with db.session() as connection:
         return _guard(valuation.compute, connection, None, group)
@@ -364,3 +366,60 @@ def shops_search(q: str = Query(default="", max_length=200),
     """Mode magasin : recherche directe dans les boutiques configurées (aussi hors collection)."""
     wanted = {s.strip() for s in shop_ids.split(",") if s.strip()} if shop_ids else None
     return _guard(pricing.search, q, isbn, wanted)
+
+
+# ---- envies / liste par priorité (app/wishlist.py) ---------------------------------------------
+@router.get("/api/wishlist", dependencies=Auth)
+def wishlist_index(sort: Literal["priority", "release", "cost"] = "priority"):
+    """Séries non possédées (suivies, « envie », idées en liste) + tomes « à acheter » de la liste,
+    avec priorité, prochaine sortie, nombre de tomes, coût estimé et totaux par priorité."""
+    return _guard(wishlist.build, sort)
+
+
+class WishInput(BaseModel):
+    wish: bool
+    priority: Optional[int] = Field(default=None, ge=1, le=3)
+
+
+@router.put("/api/wishlist/series/{series_id}", dependencies=Auth)
+def wishlist_series(series_id: str, values: WishInput):
+    """Ajoute/retire une série non possédée des envies (ni suivi, ni possession)."""
+    return _guard(wishlist.set_series, series_id, values.wish, values.priority)
+
+
+# ---- couverture choisie d'un tome (app/covers.py) ----------------------------------------------
+@router.post("/api/volumes/{volume_id}/cover", dependencies=Auth)
+async def volume_cover_upload(volume_id: str, request: Request):
+    """Corps = l'image (PNG, JPEG ou WebP, ≤ 2 Mo, type vérifié par signature)."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > covers.MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Image trop volumineuse (2 Mo au maximum).")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > covers.MAX_BYTES:
+            raise HTTPException(status_code=413, detail="Image trop volumineuse (2 Mo au maximum).")
+    try:
+        return await run_in_threadpool(covers.store, volume_id, bytes(data), request.headers.get("content-type"))
+    except covers.TooLarge as error:
+        raise HTTPException(status_code=413, detail=str(error)) from error
+    except covers.UnsupportedImage as error:
+        raise HTTPException(status_code=415, detail=str(error)) from error
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.delete("/api/volumes/{volume_id}/cover", dependencies=Auth)
+def volume_cover_remove(volume_id: str):
+    """Retire la couverture choisie (tome de source externe : retour à celle de la source)."""
+    return _guard(covers.remove, volume_id)
+
+
+@router.get("/api/covers/{name}", dependencies=Auth)
+def cover_file(name: str):
+    target = covers.path_of(name)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Couverture inconnue.")
+    # Nom aléatoire jamais réutilisé : réponse immuable (cache privé du navigateur).
+    return FileResponse(target, media_type=covers.MEDIA_TYPES[name.rsplit(".", 1)[1]],
+                        headers={"Cache-Control": "private, max-age=31536000, immutable"})

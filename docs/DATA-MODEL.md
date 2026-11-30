@@ -1,4 +1,4 @@
-# Modèle de données (schéma v9)
+# Modèle de données (schéma v12)
 
 SQLite, fichier `DATA_DIR/mangacollec-addon.db`. Version courante : `meta.schema_version`
 (voir `app/migrations.py`). Montants en euros décimaux (centimes arrondis).
@@ -18,9 +18,17 @@ SQLite, fichier `DATA_DIR/mangacollec-addon.db`. Version courante : `meta.schema
 | `publishers`, `types`, `kinds`, `authors`, `jobs`, `tasks` | référentiels | source ou local |
 | `overrides` | **correction manuelle** d'un champ d'entité externe ; appliquée à la lecture, jamais écrasée par une synchro | utilisateur |
 
-Champs corrigeables (`app/overrides.py`) : série (titre, adulte), édition (titre, éditeur,
-nombre de tomes, dernier tome, arrêt, inachevée), tome (titre, date, ISBN, couverture https,
-pages, non vendu).
+Champs corrigeables (`app/overrides.py`) : série (titre, adulte, démographie `demographic`), édition (titre, éditeur,
+nombre de tomes, dernier tome, arrêt, inachevée), tome (titre, date, ISBN, couverture `image_url`
+— alias API `image` : adresse https, ou fichier téléversé servi par `/api/covers/<nom>` et rangé dans
+`DATA_DIR/covers/` —, pages, non vendu).
+
+Démographie d'une série (`app/demographics.py`) : correction manuelle (`overrides`, ou colonne
+`series.demographic` pour une série locale), sinon détection à la lecture depuis les genres de la
+série, puis les tags/genres AniList en cache (`series_info.anilist_json`), puis le type ; codes
+`shonen|seinen|shojo|josei|kodomo|autre`, NULL = inconnue. Les fichiers de `DATA_DIR/covers/` ne sont
+pas dans la sauvegarde JSON personnelle (seule l'adresse `/api/covers/…` l'est) : sauvegarder ce
+dossier avec `DATA_DIR`.
 
 ## Collection
 | Table | Rôle |
@@ -31,7 +39,7 @@ pages, non vendu).
 | `local_box_possessions` | possession locale d'un coffret — **prioritaire** |
 | `volume_notes` | premier exemplaire : prix payé, date d'achat, boutique, état, particularités, emplacement |
 | `copies` | exemplaires supplémentaires : état, emplacement, prix, statut `possede`/`a_vendre`/`vendu`, prix et date de revente |
-| `loans`, `series_personal` | prêts ; note, avis, priorité (1-3) et favori d'une série (v8) |
+| `loans`, `series_personal` | prêts ; note, avis, priorité (1-3) et favori d'une série (v8) ; `wish` : série non possédée en envie (v11, `GET /api/wishlist`) |
 | `lists`, `list_items` | listes (v8) : `kind` = `favoris` \| `collection` \| `filtre` ; `payload` JSON (filtre sauvegardé) ; éléments `ref_kind` = `series` \| `edition` \| `volume` |
 | `reads`, `reading_queue`, `reading` | tomes lus (date), liste de lecture ordonnée, « lu jusqu'au tome N » (dérivé, compatibilité) |
 
@@ -42,7 +50,7 @@ pages, non vendu).
 | `todos` | liste d'envies / achats : `a_acheter` → `commande` \| `precommande` (`ordered_at`, `expected_at`, `shipping`, `order_ref`, `condition`) → `achete` (`received_at`, `purchased_at` = date de débit) ; annulation (retour `a_acheter`) ; `refund` + `refunded_at` ; `target_price` ; `gift` |
 | `local_box_possessions` | possession locale d'un coffret + `paid_price`, `purchase_date`, `shop` (v6, prix payé ≠ prix public `boxes.price`) |
 | `budgets` | annuel, exceptionnel (libellé `AAAA-MM…`), mensuel par série ; le budget mensuel global est le réglage `monthly_budget` (+ `budget_strict`, `budget_carry_over`) |
-| `prices`, `price_history`, `edition_prices`, `shop_cache` | relevés de prix, prix manuels (`prices` : aussi les relevés de `app/pricing.py`, statuts `ok`/`introuvable`/`refuse`/`erreur` ; `shop_cache` : clés `magasin:<url>` du mode magasin) |
+| `prices`, `price_history`, `edition_prices`, `shop_cache` | relevés de prix, prix manuels (`prices` : aussi les relevés de `app/pricing.py`, statuts `ok`/`introuvable`/`refuse`/`erreur` ; `source` (v12) = `releve` (relevé automatique de l'application), `capture` (prix envoyé par le navigateur de l'utilisateur puis confirmé, `POST /api/prices/capture`), NULL = relevé antérieur à la v12 ; écrire `prices` avec la liste de colonnes explicite ; `shop_cache` : clés `magasin:<url>` du mode magasin) |
 | `book_info` (v10) | fiche Google Books par ISBN (cache 30 j) : `status`, `price` + `currency` (EUR seulement retenu), `payload` (titre, éditeur, date, résumé court) |
 
 Règles (app/ledger.py, app/purchases.py) :
@@ -87,6 +95,8 @@ l'interface, `GET/PUT /api/preferences`, 20 000 caractères et 6 niveaux au maxi
 | 7 | `todos.expected_at` ; reprise : une `commande` passée avant la date de sortie connue du tome (hors « paru ») devient `precommande` |
 | 8 | `lists`, `list_items` ; `series_personal.priority`, `series_personal.favorite` |
 | 10 | `book_info(isbn, source, status, price, currency, payload, fetched_at)` : fiches Google Books en cache (résumé, prix catalogue en euros) pour la valeur estimée |
+| 11 | `series_personal.wish` (envies, défaut 0) ; `series.demographic` (démographie saisie d'une série locale ; NULL = détection). Ajouts de colonnes seulement, aucune donnée modifiée |
+| 12 | `prices.source` (provenance du relevé, NULL pour l'existant). Reprise du journal temporaire `meta.price_captures` (captures enregistrées avant la v12) : les relevés encore identiques (tome, boutique, état, prix, date) passent en `capture`, puis la clé est supprimée. Aucun prix modifié |
 | 9 | `ledger.booked_on` renseigné pour les lignes sans date (prix saisi sans date d'achat : compté dans Stats mais dans aucun mois du Budget) : date d'achat de la source, sinon sa date de saisie, sinon création de la ligne, sinon jour de la reprise. Seule la date change (mêmes lignes, mêmes montants) |
 
 Procédure : sauvegarde `pre-migration-vN-*.db` dans `BACKUP_DIR` (volume `/backups`, hors du volume

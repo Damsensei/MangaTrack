@@ -88,7 +88,7 @@ export function isReleased(v) {
  * Comparateur multi-boutiques (POST /api/search), affiché dans un <details> : n'appelle le serveur
  * qu'à l'ouverture. Les boutiques sans aperçu (ou connecteur coupé) donnent un lien seulement.
  */
-export function ShoppingSearch({ query, volume } = {}) {
+export function ShoppingSearch({ query, volume, compare = true } = {}) {
   const label = volume ? `${volume.series} — tome ${volume.number}` : query.trim();
   const item = volume ? { kind: "volume", ref_id: volume.id, label } : { kind: "libre", label };
   const actions = h("div", { class: "btn-row" });
@@ -103,8 +103,9 @@ export function ShoppingSearch({ query, volume } = {}) {
       await store.reloadTodos().catch(() => {});
     }, { success: "Liste d’achats mise à jour." }),
   }));
+  // compare: false → le mode magasin a sa propre recherche directe (« En boutique ») : pas de doublon.
   return h("section", { class: "card stack-s" }, h("h2", { text: label }), actions,
-    PriceCompare({ volume, query: volume ? undefined : query }));
+    compare ? PriceCompare({ volume, query: volume ? undefined : query }) : null);
 }
 
 export function PriceCompare({ volume, query } = {}) {

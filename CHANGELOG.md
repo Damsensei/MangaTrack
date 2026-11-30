@@ -1,5 +1,36 @@
 # Journal des versions
 
+## 4.1.0 — 2026-11-30 (branche main) — prix, valeur, envies, fiche façon BetaSeries
+
+Demandes recueillies dans `docs/BESOINS-4.1.md` ; étude des sources dans `docs/RECHERCHE-SOURCES-4.1.md`.
+
+- **Payé réel et valeur estimée**, côte à côte et jamais additionnés : Budget, Stats, fiche série, panneau tome.
+  La valeur vient du prix relevé en boutique, puis de Google Books, puis d'un **barème par catégorie** (poche,
+  grand format, kanzenban, collector, coffret, light novel, artbook, manhwa, BD) modifiable dans Paramètres.
+  C'est une estimation, présentée comme telle avec sa source et le taux de tomes au prix observé.
+- **Mode magasin** : la section « En boutique » interroge directement les boutiques qui le permettent (BDfugue,
+  Vinted, Cultura, Decitre) et affiche leurs résultats. L'application se présente sous son propre nom, respecte
+  robots.txt et espace ses requêtes. Un refus donne un lien direct, sans contournement.
+- **Prix des sites protégés** (Amazon, FNAC, Cultura, Vinted, Leboncoin) : favori « Envoyer à MangaTrack » et
+  partage depuis le mobile. Le prix de la page que vous consultez arrive dans un formulaire à confirmer (`#/capture`).
+- **Achats › Envies** : séries non possédées et tomes à acheter, classés par priorité (1 à 3), date de sortie ou
+  coût, avec totaux par priorité. Une envie n'entre jamais dans la collection.
+- **Fiche série façon BetaSeries** : note de référence MangaUpdates (repli AniList) séparée de votre note,
+  statut, démographie corrigeable, description repliable, « Où l'acheter », onglets Tomes · Casting · Univers ·
+  Infos, concordance avec MangaCollec (« Identique » ou liste des écarts), liens vers d'autres sites
+  (Manga-Sanctuary en lien seulement : pas d'API, reprise interdite par ses conditions).
+- **Panneau tome** : date de sortie, ISBN copiable, prix et valeur, **couverture propre au tome** (adresse https
+  ou fichier PNG/JPEG/WebP ≤ 2 Mo).
+- **Statistiques** redessinées : palette catégorielle validée en clair et sombre, anneaux, jauges, aires,
+  info-bulles au clavier ; vue d'ensemble **personnalisable** (blocs à choisir, réordonner, masquer) ; retour de
+  la **longueur d'étagère** ; répartition et filtre **par démographie** (shōnen, seinen, shōjo, josei, kodomo).
+- **Liens Amazon** `/dp/{asin}` (ASIN, puis ISBN-10, puis recherche), y compris pour les ISBN 979.
+- **Connecteurs** (désactivés par défaut) : MangaUpdates (note, statut, genres), Google Books (fiche et prix
+  catalogue ; une clé facultative `GOOGLE_BOOKS_API_KEY` est conseillée, le quota sans clé étant nul), AniList
+  (casting).
+- **Migrations** v10 (cache `book_info`), v11 (envie par série, démographie des séries locales), v12
+  (`prices.source` : relevé automatique ou capture). Sauvegarde automatique avant chaque migration.
+
 ## 4.0.0 — 2026-11-29 (branche main) — refonte complète
 
 Issue d'audits menés en parallèle par des agents dans le navigateur, sur des jeux de 0 à 4 400 tomes
@@ -46,11 +77,6 @@ Issue d'audits menés en parallèle par des agents dans le navigateur, sur des j
   au retour du réseau.
 - **Contrôle automatique** : un test échoue si une classe utilisée par l'interface n'a aucun style
   (`tools/check_css_classes.py`).
-- **Payé réel et valeur estimée** (API) : `GET /api/valuation` sépare le payé du registre et la valeur actuelle
-  estimée de la collection (prix boutique relevé → Google Books → barème par catégorie, modifiable). Relevés de prix
-  polis par tome (`/api/volumes/{id}/prices`, `/api/prices/refresh`, robots.txt, délai par domaine, refus signalés)
-  et recherche directe du mode magasin (`/api/shops/search`). Connecteur Google Books (API officielle). Migration v10
-  (`book_info`).
 
 ## 3.2.0 — 2026-11-29 (branche feature/standalone-v3)
 

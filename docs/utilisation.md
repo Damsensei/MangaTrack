@@ -265,6 +265,38 @@ d'une sauvegarde personnelle. Sauvegarde automatique chaque nuit dans le dossier
 
 Détails, constats par site et limites : [sources-et-limites](sources-et-limites.md).
 
+### Envoyer un prix depuis la page d'une boutique (favori « Envoyer à MangaTrack »)
+
+Amazon, FNAC, Cultura, Vinted et Leboncoin refusent les programmes : MangaTrack ne lit donc pas
+leurs pages. À la place, **c'est vous** qui consultez la page produit dans votre navigateur, et
+un favori transmet à MangaTrack ce que la page affiche déjà.
+
+1. Récupérer le code du favori : `GET /api/capture/bookmarklet` (connecté) renvoie `bookmarklet`,
+   une adresse `javascript:…` propre à votre installation (elle contient l'adresse de MangaTrack).
+2. Créer un favori (clic droit sur la barre de favoris → Ajouter une page), nom « Envoyer à
+   MangaTrack », adresse = ce code (un lien à glisser dans la barre sera proposé dans Réglages
+   quand l'écran sera livré).
+3. Sur la page d'un manga chez une boutique configurée, cliquer le favori : il lit les données
+   produit publiques de la page (JSON-LD `Product`/`Offer` : prix, devise, `gtin13`/`isbn` ;
+   à défaut les balises `product:price:amount` / `og:title`), puis **ouvre** MangaTrack
+   (`/capture?url=…&price=…&isbn=…`) dans un nouvel onglet.
+4. MangaTrack affiche le tome reconnu (par ISBN, sinon à choisir), la boutique et le prix :
+   **rien n'est enregistré tant que vous n'avez pas confirmé**.
+
+Pourquoi ce n'est pas du scraping : aucune requête n'est faite par le serveur MangaTrack vers la
+boutique, aucun robot, aucun en-tête déguisé ; le favori ne fait aucun appel réseau (`fetch`), il
+ouvre seulement une page. C'est l'équivalent d'une saisie manuelle pré-remplie. Le prix est
+accepté seulement pour une boutique configurée (domaine de la page), en https, entre 0 et 1 000 €.
+
+Limites : certaines pages n'ont pas de JSON-LD (prix à saisir) ; Safari peut bloquer un favori
+`javascript:` sur les sites à politique de sécurité stricte (non vérifié) ; Firefox et Chrome
+l'acceptent.
+
+**Sur mobile** (PWA installée, Android/Chrome) : depuis la page produit, **Partager → MangaTrack**.
+Le partage transmet l'adresse et le titre (pas le prix) : MangaTrack reconnaît l'ISBN ou l'ASIN
+Amazon dans l'adresse, vous saisissez le prix puis confirmez. iOS et Firefox ne proposent pas
+encore cette cible de partage.
+
 ## Budget (et liste d'achats)
 
 **Tuiles du mois** : budget mensuel (modifiable directement), dépensé ce mois (éléments

@@ -13,7 +13,7 @@ by_edition, timeline (par mois), progression — plus les clés historiques by_s
 by_year (compatibilité)."""
 from collections import defaultdict
 
-from . import catalog as catalog_module, db, ledger, purchases, timeutil, valuation
+from . import catalog as catalog_module, db, demographics, ledger, purchases, timeutil, valuation
 
 
 def _row():
@@ -55,8 +55,14 @@ def _month(day):
     return day[:7] if day else None
 
 
-def overview(start=None, end=None, publisher=None, kind=None, series=None):
+def _demographic_of(edition):
+    return edition.get("demographic") or "inconnu"
+
+
+def overview(start=None, end=None, publisher=None, kind=None, series=None, demographic=None):
     low, high = _bounds(start, end)
+    if demographic and demographic != "inconnu" and demographic not in demographics.CODES:
+        raise ValueError(f"Démographie inconnue (attendu : {', '.join(demographics.CODES)}, inconnu).")
     with db.session() as connection:
         cat = catalog_module.Catalog(connection)
         editions, volumes = cat.collection()
@@ -64,22 +70,28 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         todos = [dict(r) for r in connection.execute("SELECT * FROM todos WHERE status IN ('commande','precommande')")]
         # Valeur actuelle estimée des tomes possédés du périmètre (la période ne s'y applique pas).
         scope_ids = None
-        if publisher or kind or series:
+        if publisher or kind or series or demographic:
             scope_ids = {v["id"] for v in volumes if v["edition_id"] in editions and (
                 (not publisher or editions[v["edition_id"]].get("publisher") == publisher)
                 and (not kind or kind in (editions[v["edition_id"]].get("kinds") or []))
-                and (not series or editions[v["edition_id"]].get("series_id") == series))}
-        worth = valuation.summary(connection, cat, volume_ids=scope_ids)
+                and (not series or editions[v["edition_id"]].get("series_id") == series)
+                and (not demographic or _demographic_of(editions[v["edition_id"]]) == demographic))}
+        # Un seul calcul : les totaux (résumé) ne dépendent pas du regroupement.
+        worth_full = valuation.compute(connection, cat, "demographie", volume_ids=scope_ids, lines=lines)
+        worth = {"paid": worth_full["paid_total"], "estimated_value": worth_full["estimated_value"],
+                 "difference": worth_full["difference"], "by_source": worth_full["by_source"],
+                 "unknown": worth_full["unknown"], "coverage": worth_full["coverage"], "owned": worth_full["owned"]}
     today = timeutil.today()
 
     def keep_edition(edition):
         return ((not publisher or edition.get("publisher") == publisher)
                 and (not kind or kind in (edition.get("kinds") or []))
-                and (not series or edition.get("series_id") == series))
+                and (not series or edition.get("series_id") == series)
+                and (not demographic or _demographic_of(edition) == demographic))
 
     kept_editions = {e: view for e, view in editions.items() if keep_edition(view)}
     kept = [v for v in volumes if v["edition_id"] in kept_editions]
-    scoped = bool(publisher or kind or series)
+    scoped = bool(publisher or kind or series or demographic)
     kept_ids = {v["id"] for v in kept}
     kept_boxes = {b for b, box in cat.boxes.items() if box["edition_id"] in kept_editions}
 
@@ -97,7 +109,7 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         if line["volume_id"] and line["kind"] in ledger.PAID_KINDS:
             paid_by_volume[line["volume_id"]] += line["amount"]
 
-    groups = {name: defaultdict(_row) for name in ("author", "series", "publisher", "kind", "type", "edition")}
+    groups = {name: defaultdict(_row) for name in ("author", "series", "publisher", "kind", "type", "edition", "demographic")}
     edition_extra = {}
     years = defaultdict(lambda: {"acquired": 0, "read": 0, "pages_read": 0, "spent": 0.0, "released_owned": 0})
     months = defaultdict(lambda: {"acquired": 0, "read": 0, "pages_read": 0, "paid": 0.0, "resale": 0.0, "released": 0})
@@ -110,7 +122,8 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         label = edition.get("series", "?") + ("" if edition.get("edition") == "Édition simple" else f' — {edition.get("edition")}')
         edition_extra[label] = {"edition_id": v["edition_id"], "series_id": edition.get("series_id")}
         keys = {"series": [v["series"]], "publisher": [v["publisher"]], "type": [v["type"]], "edition": [label],
-                "author": edition.get("authors") or ["Auteur inconnu"], "kind": edition.get("kinds") or ["Genre non renseigné"]}
+                "author": edition.get("authors") or ["Auteur inconnu"], "kind": edition.get("kinds") or ["Genre non renseigné"],
+                "demographic": [_demographic_of(edition)]}
         series_ids[v["series"]] = edition.get("series_id")
         owned = v["state"] == "possede"
         price = v["price_new"] or 0
@@ -200,7 +213,8 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         timeline.append({"month": month, **{k: round(val, 2) if isinstance(val, float) else val for k, val in entry.items()}})
     completion = round(100 * owned_count / (owned_count + missing)) if owned_count else 0
     return {
-        "filters": {"from": start, "to": end, "publisher": publisher, "kind": kind, "series": series},
+        "filters": {"from": start, "to": end, "publisher": publisher, "kind": kind, "series": series,
+                    "demographic": demographic},
         "overview": {
             "owned": owned_count, "read": read_count, "to_read": to_read, "missing": missing, "upcoming": upcoming,
             "series": len({e["series_id"] for e in kept_editions.values() if e["owned"]}),
@@ -244,6 +258,12 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None):
         "by_series": by_series,
         "by_publisher": _finish(groups["publisher"], "name"),
         "by_kind": _finish(groups["kind"], "name"),
+        # Même forme que by_kind ; name = code (shonen…, « inconnu »), label lisible, valeur estimée
+        # (fictive, périmètre et non période) à côté du payé de la période.
+        "by_demographic": _finish(groups["demographic"], "name", {
+            key: {"label": demographics.LABELS.get(None if key == "inconnu" else key, "Inconnu"),
+                  "estimated_value": next((g["value"] for g in worth_full["groups"] if g["key"] == key), 0.0)}
+            for key in groups["demographic"]}),
         "by_type": _finish(groups["type"], "name"),
         "by_edition": _finish(groups["edition"], "name", edition_extra),
         "by_year": [{"year": y, **{k: round(val, 2) if isinstance(val, float) else val for k, val in d.items()}}

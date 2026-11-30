@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 
-from . import connectors, db, ledger, overrides, timeutil
+from . import connectors, db, demographics, ledger, overrides, timeutil
 
 # Éditeur pas encore lu (page série non synchronisée) : libellé explicite plutôt que « ? ».
 UNKNOWN_PUBLISHER = "Éditeur inconnu"
@@ -150,6 +150,38 @@ class Catalog:
         # Mots-clés « édition spéciale » normalisés une fois (et non à chaque tome).
         self._special = [k for k in (normalize(k) for k in self.settings["special_keywords"]) if k]
         self._unit = {}
+        self._demographic = {}
+        # Tags et genres AniList en cache (démographie) : lus ici, pendant la session (connexion partagée).
+        self._anilist_labels = {}
+        for r in q("""SELECT series_id, json_extract(anilist_json, '$.tags'), json_extract(anilist_json, '$.genres')
+                      FROM series_info WHERE anilist_json IS NOT NULL AND json_valid(anilist_json)"""):
+            labels = []
+            for raw in (r[1], r[2]):
+                try:
+                    value = json.loads(raw) if raw else []
+                except ValueError:
+                    value = []
+                labels.append([str(x) for x in value if isinstance(x, str)] if isinstance(value, list) else [])
+            self._anilist_labels[r[0]] = tuple(labels)
+
+    # ---- démographie (app/demographics.py) ------------------------------
+    def anilist_labels(self, series_id):
+        """(tags, genres) AniList en cache pour la série (sans réseau)."""
+        return self._anilist_labels.get(series_id, ([], []))
+
+    def demographic(self, series_id):
+        """(code, source) : correction manuelle, sinon détection (genres, AniList, type)."""
+        if series_id not in self._demographic:
+            series = self.series.get(series_id, {})
+            if series.get("demographic"):
+                found = (series["demographic"], "correction")
+            else:
+                kinds = json.loads(series["kinds_ids"]) if series.get("kinds_ids") else []
+                tags, genres = self.anilist_labels(series_id)
+                found = demographics.detect([self.kinds.get(k) for k in kinds], tags, genres,
+                                            self.types.get(series.get("type_id")))
+            self._demographic[series_id] = found
+        return self._demographic[series_id]
 
     def is_removed_from_collection(self, series_id):
         editions = self.editions_by_series.get(series_id, [])
@@ -206,6 +238,8 @@ class Catalog:
             "kinds": sorted(self.kinds[k] for k in kinds if k in self.kinds),
             "authors": authors,
             "adult": bool(series.get("adult")),
+            "demographic": self.demographic(series_id)[0],
+            "demographic_source": self.demographic(series_id)[1],
         }
 
     def related(self, series_id, limit=12):
@@ -368,6 +402,8 @@ class Catalog:
             "isbn": volume["isbn"],
             "asin": volume["asin"],
             "image": volume["image_url"],
+            # Couverture choisie pour ce tome (adresse corrigée ou fichier téléversé).
+            "image_custom": "image_url" in volume.get("corrected", ()) or (volume["image_url"] or "").startswith("/api/covers/"),
             "state": state,
             "acquired_at": (self.possessions.get(volume["id"]) or "")[:10] or None,
             "price_new": new,

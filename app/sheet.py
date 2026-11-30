@@ -4,7 +4,7 @@ en une requête et sans réseau (l'enrichissement AniList/Wikipédia n'est lu qu
 Séries liées et univers sont calculés ici, à la demande, et non plus dans /api/data."""
 import json
 
-from . import catalog as catalog_module, db, ledger
+from . import catalog as catalog_module, db, demographics, ledger
 
 
 def _todo_view(todo):
@@ -61,6 +61,9 @@ def build(series_id):
     return {
         "series": {
             "id": series_id, "title": meta["series"], "type": meta["type"], "adult": meta["adult"],
+            # Démographie : code (null = inconnue), libellé, origine (correction|genre|anilist|type).
+            "demographic": meta["demographic"], "demographic_label": demographics.LABELS.get(meta["demographic"], "Inconnu"),
+            "demographic_source": meta["demographic_source"],
             "genres": meta["kinds"] or (anilist or {}).get("genres") or [],
             "authors": authors,
             "alt_titles": [t for t in dict.fromkeys(filter(None, [(anilist or {}).get("title"), (anilist or {}).get("title_en"),
@@ -91,6 +94,6 @@ def build(series_id):
         "spending": {**ledger.summarize(lines), "paid_lines": len(paid_lines)},
         "completion_cost": round(sum(e["missing_cost"] for e in collected), 2),
         "personal": {"rating": personal.get("rating"), "note": personal.get("note"), "priority": personal.get("priority"),
-                     "favorite": bool(personal.get("favorite"))},
+                     "favorite": bool(personal.get("favorite")), "wish": bool(personal.get("wish"))},
         "lists": lists,
     }

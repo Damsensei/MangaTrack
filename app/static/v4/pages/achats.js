@@ -1,5 +1,5 @@
-/* Achats (lot L5) — #/achats/<onglet> : Liste (en premier) · Budget · Plan d'achat · Calendrier ·
-   Suivies (séries suivies sans tome possédé : envies, hors collection).
+/* Achats (lot L5) — #/achats/<onglet> : Liste (en premier) · Envies (want list par priorité, achats-envies.js) ·
+   Budget · Plan d'achat · Calendrier · Suivies (séries suivies sans tome possédé, hors collection).
    Liste : cartes groupées par statut (À acheter · Commandé · Précommandé · Reçu), statut changé
    uniquement par des actions explicites (machine à états du serveur : order/receive/cancel/refund),
    jamais par une liste déroulante. Le comparateur de prix est replié dans le panneau d'un article. */
@@ -20,12 +20,14 @@ import {
 
 const TABS = [
   { id: "liste", label: "Ma liste", icon: "list" },
+  { id: "envies", label: "Envies", icon: "star" },
   { id: "budget", label: "Budget", icon: "euro" },
   { id: "plan", label: "Plan d'achat", icon: "star" },
   { id: "calendrier", label: "Calendrier", icon: "calendar" },
   { id: "suivies", label: "Suivies", icon: "star" },
 ];
 const LOADERS = {
+  envies: () => import("./achats-envies.js"),
   budget: () => import("./achats-budget.js"),
   plan: () => import("./achats-plan.js"),
   calendrier: () => import("./achats-calendrier.js"),

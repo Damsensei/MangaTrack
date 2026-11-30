@@ -314,6 +314,9 @@ class BrowserTests(unittest.TestCase):
                         value = board.locator(".stats-block[data-block=valeur]")
                         self.assertIn("Payé réel", value.inner_text())
                         self.assertIn("Valeur actuelle estimée", value.inner_text())
+                    # « Par démographie » (shōnen, seinen…) : seulement si le serveur fournit by_demographic.
+                    demo = board.locator(".stats-block[data-block=demographie]")
+                    self.assertEqual(demo.count(), 1 if stats.get("by_demographic") is not None else 0)
                     # Info-bulle au clavier : focus sur l'histogramme puis ← (mois précédent).
                     host = board.locator(".stats-block[data-block=ajouts] .chart-host")
                     host.focus()
@@ -356,6 +359,14 @@ class BrowserTests(unittest.TestCase):
                     sheet.get_by_role("button", name="Enregistrer").click()
                     page.locator(".stats-board .stats-block[data-block=series]").wait_for()
                     self.assertEqual(order(), before)
+                    if stats.get("by_demographic") is not None:
+                        # Filtre Démographie (une part de l'anneau y mène) : appliqué à /api/stats.
+                        with page.expect_response(lambda r: "/api/stats?" in r.url and "demographic=inconnu" in r.url) as hit:
+                            page.goto("/#/stats/genres?demographie=inconnu")
+                        self.assertTrue(hit.value.ok)
+                        self.settle(page)
+                        self.assertEqual(page.get_by_label("Démographie", exact=True).input_value(), "inconnu")
+                        self.assert_clean_view(page, f"stats-demographie-{width}")
                 finally:
                     context.close()
                 self.assertEqual(external, [])

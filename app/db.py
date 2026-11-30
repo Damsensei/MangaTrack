@@ -151,7 +151,7 @@ DEFAULT_SETTINGS = {
          "auto": True, "preview": "jsonld", "browser_ua": False,
          "search_url": "https://www.bdfugue.com/catalogsearch/result/?q={query}"},
         {"id": "amazon", "name": "Amazon", "condition": "neuf",
-         "url": "https://www.amazon.fr/s?k={isbn}", "buy_url": "https://www.amazon.fr/dp/{isbn10}",
+         "url": "https://www.amazon.fr/s?k={isbn}", "buy_url": "https://www.amazon.fr/dp/{asin}",
          "auto": False, "preview": "", "browser_ua": False},
         {"id": "fnac", "name": "FNAC", "condition": "neuf",
          "url": "https://www.fnac.com/SearchResult/ResultList.aspx?Search={isbn}",

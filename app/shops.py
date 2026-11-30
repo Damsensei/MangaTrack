@@ -36,9 +36,33 @@ def query_for(volume):
     return " ".join(parts).strip()
 
 
+_ASIN = re.compile(r"^[A-Z0-9]{10}$")
+
+
+def _buy_url(template, isbn, isbn10, asin):
+    """Fiche produit directe, ou None si un identifiant du gabarit manque (la recherche reste proposée).
+
+    {asin} = ASIN connu (MangaCollec le fournit, y compris « B0… » pour les ISBN 979), sinon
+    ISBN-10 (ISBN 978 seulement : un ISBN 979 n'a pas d'ISBN-10). Gabarit Amazon enregistré
+    avant l'ajout de {asin} (« /dp/{isbn10} ») : l'ASIN y est aussi prioritaire."""
+    if not template or not (isbn or asin):
+        return None
+    if "amazon." in urllib.parse.urlparse(template).netloc:
+        template = template.replace("{isbn10}", "{asin}")
+    values = {"{asin}": asin or isbn10, "{isbn10}": isbn10, "{isbn}": isbn or None}
+    for placeholder, value in values.items():
+        if placeholder in template:
+            if not value:
+                return None
+            template = template.replace(placeholder, urllib.parse.quote(value))
+    return template
+
+
 def links(volume, shops):
     isbn = volume.get("isbn") or ""
     query = volume.get("query") or query_for(volume)
+    asin = str(volume.get("asin") or "").strip().upper()
+    asin = asin if _ASIN.match(asin) else None
     result = []
     isbn10 = isbn10_of(isbn) if len(isbn) == 13 else (isbn if len(isbn) == 10 else None)
     for shop in shops:
@@ -47,11 +71,9 @@ def links(volume, shops):
             template = template.replace("{isbn10}", "{query}").replace("{isbn}", "{query}")
         url = (template.replace("{isbn10}", urllib.parse.quote(isbn10 or isbn)).replace("{isbn}", urllib.parse.quote(isbn))
                .replace("{query}", urllib.parse.quote_plus(query)))
-        # Achat direct : fiche produit par ISBN quand la boutique a une adresse stable (sinon recherche).
-        buy = shop.get("buy_url") or ""
-        buy_url = None
-        if buy and isbn and ("{isbn10}" not in buy or isbn10):
-            buy_url = buy.replace("{isbn10}", urllib.parse.quote(isbn10 or "")).replace("{isbn}", urllib.parse.quote(isbn))
+        # Achat direct : fiche produit (ASIN > ISBN-10 > ISBN) quand la boutique a une adresse stable ;
+        # sinon None et le lien de recherche par ISBN (`url`) reste proposé.
+        buy_url = _buy_url(shop.get("buy_url") or "", isbn, isbn10, asin)
         result.append({"id": shop["id"], "name": shop["name"], "condition": shop["condition"], "url": url,
                        "buy_url": buy_url, "auto": bool(shop.get("auto")), "preview": shop.get("preview") or "",
                        "browser_ua": bool(shop.get("browser_ua"))})

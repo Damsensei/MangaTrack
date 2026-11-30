@@ -19,6 +19,7 @@ export const ROUTES = [
   { pattern: /^\/parametres(?:\/([\w-]+))?$/, page: "parametres", nav: "parametres", title: "Paramètres", keys: ["section"] },
   { pattern: /^\/magasin$/, page: "magasin", nav: "ajout", title: "Mode magasin" },
   { pattern: /^\/ajout$/, page: "ajout", nav: "ajout", title: "Ajouter" },
+  { pattern: /^\/capture$/, page: "capture", nav: "ajout", title: "Confirmer un prix" },
 ];
 
 /** Anciennes ancres (3.x) → nouvelles routes. */

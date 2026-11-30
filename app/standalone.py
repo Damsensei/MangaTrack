@@ -147,9 +147,10 @@ def detailed_stats(start: Optional[str] = Query(default=None, alias="from", patt
                    end: Optional[str] = Query(default=None, alias="to", pattern=PERIOD),
                    publisher: Optional[str] = Query(default=None, max_length=120),
                    kind: Optional[str] = Query(default=None, max_length=120),
-                   series: Optional[str] = Query(default=None, max_length=80)):
-    """Statistiques filtrables (période, éditeur, genre, série) ; finances = registre."""
-    return _guard(stats.overview, start, end, publisher, kind, series)
+                   series: Optional[str] = Query(default=None, max_length=80),
+                   demographic: Optional[str] = Query(default=None, max_length=20)):
+    """Statistiques filtrables (période, éditeur, genre, série, démographie) ; finances = registre."""
+    return _guard(stats.overview, start, end, publisher, kind, series, demographic)
 
 
 @router.get("/api/prices/learn", dependencies=Auth)

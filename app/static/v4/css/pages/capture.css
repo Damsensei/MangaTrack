@@ -1,0 +1,18 @@
+/* Page #/capture et favori « Envoyer à MangaTrack » (pages/capture.js). Jetons uniquement. */
+.capture-page { max-width: 760px; }
+.capture-list { margin: 0; display: grid; gap: var(--sp-2); }
+.capture-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+@media (min-width: 768px) { .capture-field { grid-template-columns: 9rem minmax(0, 1fr); gap: var(--sp-3); } }
+.capture-field dt { color: var(--muted); font-size: var(--fs-s); }
+.capture-field dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.capture-mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--fs-s); }
+.capture-received { min-width: 0; }
+.capture-form { min-width: 0; }
+.capture-form > .h3 { margin: 0; }
+.capture-volume { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--r-m); background: var(--surface-2); min-width: 0; }
+.capture-volume > .ico { flex: 0 0 auto; }
+.capture-volume small { display: block; overflow-wrap: anywhere; }
+.capture-error[hidden] { display: none; }
+.bookmarklet { min-width: 0; }
+.bookmarklet-link { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-4); border: 2px dashed var(--brand); border-radius: var(--r-m); background: var(--brand-soft); color: var(--text); font-weight: var(--fw-semi); text-decoration: none; cursor: grab; }
+.bookmarklet-link:hover { background: var(--surface-2); }

@@ -2,6 +2,8 @@
 
 Légende : P0 bloquant · P1 important · P2 confort. Chaque élément a un critère vérifiable.
 
+> **Demandes 4.1 (30/11/2026)** : voir `docs/BESOINS-4.1.md` (prix et valeur, envies par priorité, démographie, fiche façon BetaSeries, couvertures par tome, sources externes) et l'étude `docs/RECHERCHE-SOURCES-4.1.md`.
+
 | Id | Prio | Élément | Critère d'acceptation | Motif du report |
 | --- | --- | --- | --- | --- |
 | ~~B-01~~ | ✅ | Mode magasin — livré en 3.1.0 / convention : scan ISBN en rafale, panier du jour, total et impact budget en direct | scanner 5 ISBN fictifs → panier avec « déjà possédé / commandé », total, reste du budget ; testé en 390 px | le scanner et la simulation de panier (`/api/plan` `cart`) existent ; reste l'écran dédié |

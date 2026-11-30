@@ -7,6 +7,7 @@ seule fois dans l'ordre ; la version courante est dans `meta.schema_version`.
 Règles : idempotente (vérifier avant ALTER), jamais de suppression de données utilisateur,
 jamais renuméroter une migration publiée.
 """
+import json
 import logging
 import os
 import sqlite3
@@ -212,7 +213,46 @@ def _v10(connection):
     """)
 
 
-MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9), (10, _v10)]
+def _v11(connection):
+    """Envies et démographie (4.1). `series_personal.wish` : série non possédée marquée « envie »
+    (want list des Achats, sans suivi ni possession). `series.demographic` : démographie saisie
+    pour une série locale (les séries de source externe passent par `overrides`) ; NULL = détection
+    automatique (app/demographics.py). Ajouts de colonnes seulement : aucune donnée modifiée."""
+    _add(connection, "series_personal", "wish", "INTEGER NOT NULL DEFAULT 0")
+    _add(connection, "series", "demographic", "TEXT")
+
+
+def _v12(connection):
+    """Provenance des relevés de prix (4.1) : `prices.source` = `releve` (relevé automatique de
+    l'application) ou `capture` (prix envoyé par le navigateur de l'utilisateur et confirmé,
+    app/capture.py) ; NULL pour les relevés antérieurs (provenance inconnue).
+    Reprise : le journal temporaire `meta.price_captures` (avant la v12) marque `capture` les
+    relevés encore identiques (même tome, boutique, état, prix et date), puis il est supprimé
+    (un relevé remplacé depuis par un autre n'est pas une capture). Aucun prix modifié."""
+    _add(connection, "prices", "source", "TEXT")
+    row = connection.execute("SELECT value FROM meta WHERE key='price_captures'").fetchone()
+    if row is None:
+        return
+    try:
+        entries = json.loads(row[0] or "[]")
+    except ValueError:
+        entries = []
+    marked = 0
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        marked += connection.execute(
+            """UPDATE prices SET source='capture' WHERE volume_id=? AND shop=? AND condition=? AND price=?
+               AND fetched_at=? AND status='ok'""",
+            (entry.get("volume_id"), entry.get("shop"), entry.get("condition"), entry.get("price"),
+             entry.get("at"))).rowcount
+    connection.execute("DELETE FROM meta WHERE key='price_captures'")
+    if marked:
+        log.info("Prix : %s relevé(s) repris comme captures", marked)
+
+
+MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9), (10, _v10),
+              (11, _v11), (12, _v12)]
 LATEST = MIGRATIONS[-1][0]
 
 

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from fastapi.exceptions import RequestValidationError
 
-from . import (api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading,
+from . import (api_sources, api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading,
                runtime, scheduler, shops, standalone, sync, timeutil, valuation)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -50,7 +50,7 @@ def _asset_version():
 
 
 ASSET_VERSION = _asset_version()
-APP_VERSION = "4.0"  # affichée (connexion, Réglages) : permet de vérifier ce qui tourne réellement
+APP_VERSION = "4.1"  # affichée (connexion, Réglages) : permet de vérifier ce qui tourne réellement
 _ASSET_URL = re.compile(r"(/assets/[\w./-]+)(?=[\"'])")
 
 
@@ -79,6 +79,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(features.router)  # fonctions collectionneur v2 (app/features.py)
 app.include_router(standalone.router)  # v3 : corrections, connecteurs, exemplaires, commandes, budget
 app.include_router(api_v4.router)  # 4.0 : registre, achat direct, fiche série, listes, préférences
+app.include_router(api_sources.router)  # 4.1 : notes, casting, liens, capture
 
 
 @app.exception_handler(RequestValidationError)
@@ -385,7 +386,8 @@ def check_prices(values: PriceCheckInput):
         with db.session() as connection:
             for item in found:
                 connection.execute(
-                    "INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at, source) "
+                    "VALUES(?,?,?,?,?,?,?,?,'releve')",
                     (volume_id, item["shop"], item["condition"], item["price"], item["in_stock"],
                      item["url"], item["status"], item["fetched_at"]))
                 record_price(connection, volume_id, item["shop"], item["condition"], item["price"],
@@ -453,7 +455,8 @@ def shop_search(values: ShopSearchInput):
             if (values.volume_id and isbn and link["preview"] == "jsonld" and item["status"] == "ok"
                     and len(item["results"]) == 1 and item["results"][0]["price"]):
                 found = item["results"][0]
-                connection.execute("INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?,?,?,?)",
+                connection.execute("INSERT OR REPLACE INTO prices(volume_id, shop, condition, price, in_stock, url, "
+                                   "status, fetched_at, source) VALUES(?,?,?,?,?,?,?,?,'releve')",
                                    (values.volume_id, link["id"], link["condition"], found["price"],
                                     found["in_stock"], found["url"], "ok", item["fetched_at"]))
                 if link["url"] in fresh:  # un résultat en cache n'est pas un nouveau relevé

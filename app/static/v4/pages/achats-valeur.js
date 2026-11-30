@@ -75,7 +75,8 @@ export function ValueCard() {
     if (!rows.length) { table.replaceChildren(h("p", { class: "muted small", text: "Aucun tome possédé ni achat enregistré." })); return; }
     const shown = all ? rows : rows.slice(0, SHOWN);
     const name = GROUPS.find((g) => g.value === res.group)?.label || "Groupe";
-    table.replaceChildren(
+    // replaceChildren écrirait « null » en texte : blocs absents filtrés.
+    table.replaceChildren(...[
       h("div", { class: "table-wrap" }, h("table", { class: "table value-table" },
         h("caption", { class: "sr-only", text: `Payé réel et valeur estimée par ${name.toLowerCase()}` }),
         h("thead", {}, h("tr", {}, h("th", { scope: "col", text: name }), h("th", { scope: "col", class: "num", text: "Tomes" }),
@@ -91,7 +92,7 @@ export function ValueCard() {
             h("td", { class: "num", text: eur(g.value || 0) }),
             h("td", { class: "num", text: observed === null ? "—" : `${observed} %` }));
         })))),
-      rows.length > SHOWN ? h("div", { class: "btn-row" }, Button({ label: all ? "Réduire" : `Tout afficher (${rows.length})`, size: "small", variant: "ghost", onClick: () => { all = !all; drawTable(res); } })) : null);
+      rows.length > SHOWN ? h("div", { class: "btn-row" }, Button({ label: all ? "Réduire" : `Tout afficher (${rows.length})`, size: "small", variant: "ghost", onClick: () => { all = !all; drawTable(res); } })) : null].filter(Boolean));
   }
 
   load(true);

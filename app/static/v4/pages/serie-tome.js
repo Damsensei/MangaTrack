@@ -8,9 +8,10 @@
    GET /api/volumes/{id}/copies, POST /api/copies, PATCH|DELETE /api/copies/{id},
    POST /api/volumes/{id}/buy, POST /api/todos, GET /api/volumes/{id}/shops, POST /api/prices/check,
    GET /api/volumes/{id}/prices?refresh=0|1 (bloc « Prix et valeur » : valeur retenue, boutiques, Google Books),
-   PUT /api/catalog/volume/{id} {field,value}, DELETE /api/catalog/volume/{id}/corrections. */
+   PUT /api/catalog/volume/{id} {field,value}, DELETE /api/catalog/volume/{id}/corrections,
+   couverture du tome : PUT …/volume/{id} {field:"image"}, POST|DELETE /api/volumes/{id}/cover (fichier brut). */
 import * as store from "../core/store.js";
-import { get, send } from "../core/api.js";
+import { get, request, send } from "../core/api.js";
 import { href } from "../core/router.js";
 import { Button, Check, Cover, append, Field, Modal, Notice, Skeleton, Tag, confirmDialog, guard, h, icon, input, select, textarea, toast, volumeLabel } from "../core/ui.js";
 import { date, dateTime, eur, ranges } from "../core/format.js";
@@ -133,6 +134,7 @@ export function VolumePanel(v, { open = null, refresh } = {}) {
     st.owned && !st.loaned && { key: "pret", label: "Prêter", icon: "arrow-out", build: () => loanPane(v, refresh) },
     st.owned && { key: "copies", label: "Exemplaires", icon: "copy", build: () => copiesPane(v, refresh) },
     { key: "acheter", label: "Où l'acheter", icon: "store", build: () => shopsPane(v) },
+    { key: "couverture", label: "Changer la couverture", icon: "upload", build: () => coverPane(v, refresh) },
     { key: "corriger", label: "Corriger", icon: "edit", build: () => fixPane(v, refresh) },
   ].filter(Boolean);
   const panes = h("div", { class: "stack tome-panes" });
@@ -158,14 +160,32 @@ export function VolumePanel(v, { open = null, refresh } = {}) {
 
   const st2 = st.loaned ? Tag(`Prêté à ${v.loaned_to}`, { tone: "loan", icon: "arrow-out" }) : null;
   return h("div", { class: "stack tome-panel", dataset: { volumeId: v.id, state: st.state } },
-    h("div", { class: "row tome-head" }, h("div", { class: "thumb thumb--m" }, Cover({ src: v.image, title: v.series, number: v.number })),
+    h("div", { class: "row tome-head" }, h("div", { class: "thumb thumb--m" }, Cover({ src: v.image || store.edition(v.edition_id)?.cover || null, title: v.series, number: v.number })),
       h("div", { class: "stack-s grow" }, h("div", { class: "row tome-state" }, stateTag(v, st)), h("p", { class: "muted small", text: `${v.edition} · ${v.publisher}` }),
         v.title ? h("p", { class: "small", text: v.title }) : null, st2)),
-    h("dl", { class: "kv" }, h("dt", { text: "Sortie" }), h("dd", { text: date(v.release_date) }), h("dt", { text: "ISBN" }), h("dd", { text: v.isbn || "—" }),
+    h("dl", { class: "kv" }, h("dt", { text: "Sortie" }), h("dd", { dataset: { testid: "tome-sortie" }, text: v.release_date ? date(v.release_date) : "date inconnue" }),
+      v.isbn ? [h("dt", { text: "ISBN" }), h("dd", { class: "tome-isbn" }, h("span", { class: "num", dataset: { testid: "tome-isbn" }, text: v.isbn }), copyButton(v.isbn, "ISBN"))] : null,
       h("dt", { text: "Prix neuf" }), h("dd", { text: v.price_new != null ? `${eur(v.price_new)} · ${sourceLabel(v.price_source)}` : "—" }),
       typeof v.paid === "number" ? [h("dt", { text: "Payé" }), h("dd", { text: eur(v.paid) })] : null),
     PriceValue(v),
     notices, primary.childElementCount ? primary : null, fill, tools, panes);
+}
+
+/** Bouton « Copier » (presse-papiers ; à défaut, sélection du texte voisin pour Ctrl+C). */
+function copyButton(value, label) {
+  return Button({ label: `Copier l'${label}`, icon: "copy", iconOnly: true, variant: "ghost", size: "small", onClick: async (event) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(`${label} copié.`, { tone: "success" });
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(event.currentTarget.previousElementSibling);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      toast(`${label} sélectionné : Ctrl+C pour copier.`);
+    }
+  } });
 }
 
 // ------------------------------------------------------------------ prix et valeur
@@ -177,7 +197,7 @@ function PriceValue(v) {
     h("h3", { class: "h3", text: "Prix et valeur" }), Skeleton({ kind: "lines", count: 3 }));
   const load = async (refresh = false) => {
     const data = await get(`/api/volumes/${enc(v.id)}/prices${refresh ? "?refresh=1" : ""}`, { noQueue: true });
-    if (host.isConnected || !refresh) draw(data);
+    draw(data);
     return data;
   };
   const draw = (data) => {
@@ -187,7 +207,7 @@ function PriceValue(v) {
       attrs: { disabled: !(on.shops || on.googlebooks), title: on.shops || on.googlebooks ? null : "Connecteurs « Boutiques » et « Google Books » désactivés" },
       onClick: (event) => guard(event.currentTarget, () => load(true), { success: "Prix relevés." }) });
     const shops = data.shops || [];
-    host.replaceChildren(
+    host.replaceChildren(...[
       h("h3", { class: "h3", text: "Prix et valeur" }),
       h("div", { class: "value-head" },
         h("span", { class: "value-amount num", dataset: { testid: "valeur-tome" }, text: val.price != null ? eur(val.price) : "—" }),
@@ -210,7 +230,7 @@ function PriceValue(v) {
       googleCard(data.googlebooks || {}),
       data.bareme ? h("p", { class: "muted xs", text: `Barème ${data.bareme.label} : ${eur(data.bareme.price)} (estimation${data.bareme.date ? ` du ${date(data.bareme.date)}` : ", modifiée"}), utilisé faute de prix observé.` }) : null,
       h("div", { class: "btn-row" }, relever,
-        on.shops || on.googlebooks ? null : h("small", { class: "muted" }, "Relevés coupés : ", h("a", { href: href("/parametres", "connecteurs"), text: "activer les connecteurs" }), ".")));
+        on.shops || on.googlebooks ? null : h("small", { class: "muted" }, "Relevés coupés : ", h("a", { href: href("/parametres", "connecteurs"), text: "activer les connecteurs" }), "."))].filter(Boolean));
   };
   load().catch((error) => host.replaceChildren(h("h3", { class: "h3", text: "Prix et valeur" }),
     Notice({ tone: "warn", text: `Prix indisponibles : ${error.message}` })));
@@ -434,6 +454,53 @@ async function shopsPane(v) {
   };
   draw(info);
   return host;
+}
+
+// ------------------------------------------------------------------ couverture du tome (besoin D5)
+const COVER_MAX = 2 * 1024 * 1024;
+const COVER_TYPES = ["image/png", "image/jpeg", "image/webp"];
+/** Adresse https ou fichier (PNG, JPEG, WebP ≤ 2 Mo) ; « Retirer » revient à la couverture de la source. */
+function coverPane(v, refresh) {
+  // Tome local : l'image est écrite directement (pas de surcouche), elle est donc toujours « choisie ».
+  const own = Boolean(v.image_custom) || (String(v.id).startsWith("local-") && Boolean(v.image));
+  const uploaded = String(v.image || "").startsWith("/api/covers/");
+  const url = input({ name: "image", type: "url", maxlength: "2000", placeholder: "https://…/couverture.jpg", autocomplete: "off", value: own && !uploaded ? v.image : "" });
+  const file = input({ name: "file", type: "file", accept: COVER_TYPES.join(",") });
+  const saveUrl = (event) => guard(event.currentTarget, async () => {
+    const value = url.value.trim();
+    if (!/^https:\/\/[^\s/]+\/?\S*$/.test(value)) { url.setAttribute("aria-invalid", "true"); throw new Error("Adresse : https://… sans espace."); }
+    url.removeAttribute("aria-invalid");
+    await send(`/api/catalog/volume/${enc(v.id)}`, "PUT", { field: "image", value }, { noQueue: true });
+    await refresh("couverture");
+  }, { success: "Couverture enregistrée." });
+  const upload = (event) => guard(event.currentTarget, async () => {
+    const chosen = file.files?.[0];
+    if (!chosen) throw new Error("Choisissez une image (PNG, JPEG ou WebP).");
+    if (chosen.size > COVER_MAX) throw new Error("Image trop lourde : 2 Mo au plus.");
+    if (chosen.type && !COVER_TYPES.includes(chosen.type)) throw new Error("Format refusé : PNG, JPEG ou WebP seulement.");
+    try {
+      await request(`/api/volumes/${enc(v.id)}/cover`, { method: "POST", body: chosen, headers: { "Content-Type": chosen.type || "application/octet-stream" }, noQueue: true });
+    } catch (error) {
+      if (error.status === 413) throw new Error("Image trop lourde : 2 Mo au plus.");
+      if (error.status === 415) throw new Error("Format refusé : PNG, JPEG ou WebP seulement (le contenu du fichier ne correspond pas).");
+      throw error;
+    }
+    await refresh("couverture");
+  }, { success: "Couverture importée." });
+  const remove = (event) => guard(event.currentTarget, async () => {
+    // Fichier ou adresse : le serveur retire la surcouche (source) ou vide l'image (tome local).
+    await send(`/api/volumes/${enc(v.id)}/cover`, "DELETE", {}, { noQueue: true });
+    await refresh("couverture");
+  }, { success: "Couverture retirée." });
+  return h("div", { class: "stack-s tome-cover-pane" },
+    h("div", { class: "row tome-cover-now" }, h("div", { class: "thumb thumb--m" }, Cover({ src: v.image || store.edition(v.edition_id)?.cover || null, title: v.series, number: v.number })),
+      h("p", { class: "muted small grow", text: own ? (uploaded ? "Couverture importée depuis un fichier." : "Couverture choisie par adresse.")
+        : v.image ? "Couverture de la source." : "Pas de couverture propre : celle de l'édition (ou une couverture typographique) est affichée." })),
+    Field({ label: "Adresse de l'image (https)", control: url }),
+    h("div", { class: "btn-row" }, Button({ label: "Utiliser cette adresse", icon: "check", size: "small", onClick: saveUrl })),
+    Field({ label: "Ou un fichier (PNG, JPEG, WebP, 2 Mo au plus)", control: file }),
+    h("div", { class: "btn-row" }, Button({ label: "Importer le fichier", icon: "upload", size: "small", onClick: upload }),
+      own ? Button({ label: "Retirer la couverture choisie", icon: "trash", size: "small", variant: "ghost", onClick: remove }) : null));
 }
 
 // ------------------------------------------------------------------ corrections du catalogue

@@ -390,7 +390,7 @@ class SettingsCompletionTests(Base):
             old[1]["name"] = "Amazon perso"
             db.set_setting(connection, "shops", old)
             shops_saved = {s["id"]: s for s in db.get_setting(connection, "shops")}
-        self.assertEqual(shops_saved["amazon"]["buy_url"], "https://www.amazon.fr/dp/{isbn10}")
+        self.assertEqual(shops_saved["amazon"]["buy_url"], "https://www.amazon.fr/dp/{asin}")
         self.assertEqual(shops_saved["amazon"]["name"], "Amazon perso")
 
 

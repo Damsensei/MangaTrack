@@ -67,9 +67,99 @@
 .tome-primary { flex-wrap: wrap; }
 .tome-panes:empty { display: none; }
 .tome-shops { min-width: 0; }
+.tome-isbn { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
 .tome-tools { border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .tome-tools .btn[aria-expanded="true"] { background: var(--brand-soft); color: var(--text); }
 .tome-pane { min-width: 0; }
 .tome-pane > .h3 { margin: 0; }
 .tome-copy .select { width: auto; }
 .tome-panel .form-grid--compact { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
+
+/* ---- couvertures des tomes (option « Couvertures des tomes », besoin D5) */
+.serie-covers-switch { display: flex; align-items: center; min-height: var(--tap); }
+.vol-grid--covers { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--sp-3) var(--sp-2); }
+@media (min-width: 768px) { .vol-grid--covers { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
+.vol-cover-cell { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.vol-cover-thumb { width: 100%; }
+.vol-cover-cell[data-own="0"] .vol-cover-thumb { opacity: .55; }
+.vol-cover-thumb .cover-title { display: none; }
+.vol-cover-cell > .vol { width: 100%; }
+.tome-cover-now { align-items: center; flex-wrap: nowrap; }
+.tome-cover-now > .grow { min-width: 0; margin: 0; }
+.tome-cover-pane input[type="file"] { min-height: var(--control-h); padding: var(--sp-2); }
+.wish-btn[aria-pressed="true"] { background: var(--brand-soft); color: var(--text); }
+
+/* ---- en-tête façon BetaSeries (serie-reference.js) : note de référence, statut VO, démographie */
+.serie-ref { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.ref-rating { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); min-width: 0; font-size: var(--fs-s); }
+.ref-skel { display: inline-block; width: 10rem; height: 1.2em; margin: 0; }
+.ref-score { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-2); border: 1px solid var(--st-gold); border-radius: var(--r-s); background: var(--st-gold-soft); color: var(--text); }
+.ref-score > .ico { color: var(--st-gold); fill: currentColor; }
+.ref-score strong { font-size: var(--fs-l); font-weight: var(--fw-bold); line-height: 1.1; }
+.ref-scale { color: var(--muted); font-size: var(--fs-xs); }
+.ref-meta { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ref-none { color: var(--muted); font-size: var(--fs-xs); }
+.ref-vo:empty, .concord-slot:empty, .serie-desc-slot:empty { display: none; }
+.ext-link { display: inline-flex; align-items: center; gap: 2px; }
+.demo-badge { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 32px; padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--r-s); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-semi); cursor: pointer; }
+.demo-badge:hover { background: var(--surface-2); }
+.demo-badge[data-demo="inconnu"] { border-style: dashed; color: var(--muted); }
+.demo-badge .ico { color: var(--muted); }
+.demo-badge-label { white-space: nowrap; }
+@media (pointer: coarse) { .demo-badge { min-height: var(--tap); } }
+.concord-link { display: inline-flex; text-decoration: none; }
+
+/* ---- description courte dépliable */
+.serie-desc { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); max-width: 72ch; }
+.serie-desc-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.serie-desc[data-open="0"] .serie-desc-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.serie-desc-toggle, .link-btn { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-s); font-weight: var(--fw-semi); cursor: pointer; }
+.link-btn { min-height: 0; font-size: inherit; text-decoration: underline; }
+.serie-desc-toggle:hover, .link-btn:hover { text-decoration: underline; }
+.serie-desc-src { margin: 0; }
+
+/* ---- où l'acheter : pastilles monogrammes (aucune image de marque) */
+.serie-buy { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.serie-buy-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.serie-buy-title { margin: 0; font-size: var(--fs-m); }
+.shop-strip { display: flex; gap: var(--sp-2); overflow-x: auto; padding-bottom: var(--sp-1); min-width: 0; scrollbar-width: thin; }
+.shop-strip > .ref-skel { width: 100%; max-width: 24rem; }
+@media (min-width: 768px) { .shop-strip { flex-wrap: wrap; overflow-x: visible; } }
+.shop-pill { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1); border: 1px solid var(--border); border-radius: var(--r-m); background: var(--surface); color: var(--text); text-decoration: none; }
+.shop-pill:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.shop-pill > .ico { color: var(--muted); }
+.shop-mono { flex: 0 0 auto; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-s); background: var(--surface-3); color: var(--text); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: .02em; }
+.shop-pill[data-condition="occasion"] .shop-mono { background: transparent; border: 1px dashed var(--border-strong); }
+.shop-pill-text { display: flex; flex-direction: column; line-height: 1.2; }
+.shop-pill-name { font-size: var(--fs-s); font-weight: var(--fw-semi); }
+.shop-pill-meta { color: var(--muted); font-size: var(--fs-xs); }
+
+/* ---- onglet Infos : concordance MangaCollec, autres sites */
+.serie-sources { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .serie-sources { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.concord { min-width: 0; }
+.concord-ok { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; }
+.concord-table td { overflow-wrap: anywhere; }
+.other-sites { min-width: 0; }
+.site-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.site-row { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.site-main { display: flex; flex-direction: column; min-width: 0; }
+.site-main > a { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; font-weight: var(--fw-semi); }
+.site-note { font-style: italic; }
+
+/* ---- onglet Casting : auteurs, équipe, personnages (portraits AniList ou initiales) */
+.serie-casting, .serie-universe { min-width: 0; }
+.person-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
+.person-grid--authors { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
+.person { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.person-photo { flex: 0 0 auto; width: 48px; height: 64px; border-radius: var(--r-s); overflow: hidden; background: var(--surface-3); display: grid; place-items: center; }
+.person-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.person-initials { color: var(--muted); font-weight: var(--fw-bold); font-size: var(--fs-s); }
+.person-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.person-name { font-weight: var(--fw-semi); font-size: var(--fs-s); overflow-wrap: anywhere; }
+.person-link { color: var(--text); }
+.person-native, .person-role { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.cast-credit { margin: 0; }
+
+/* ---- onglet Univers */
+.universe-row { align-items: center; }

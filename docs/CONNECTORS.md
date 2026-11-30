@@ -15,13 +15,21 @@ succès, dernière erreur). API : `GET /api/connectors`, `PUT /api/connectors/{i
 | Id | Capacités | Point d'appel gardé | Conditions |
 | --- | --- | --- | --- |
 | `mangacollec` | catalogue, import, sorties, recherche | `mangacollec.Client.page`, `sync.run` | pages publiques, 1 requête à la fois, pause, pas d'API privée ni de jeton |
-| `anilist` | recherche, infos, recommandations | `enrich._http_json`, `enrich_collection` | API GraphQL publique, lots limités |
+| `anilist` | recherche, infos, recommandations, note de référence (repli), casting | `enrich._http_json`, `enrich_collection` ; `references.anilist_details` (note `averageScore`/10, tags « Demographic » sans filtre de rang, `staff` et `characters` ≤ 25, cache 30 j `book_info` clé `anilist:<série>`) | API GraphQL publique, lots limités, crédit « Données : AniList » |
+| `mangaupdates` | note de référence, infos | `mangaupdates._call` (`references.series_reference`, `/api/series/{id}/reference`) | API publique officielle `api.mangaupdates.com/v1`, sans compte ; crédit « Données : MangaUpdates » affiché ; 1 requête/s ; cache 30 j (`book_info`, clé `mangaupdates:<série>`, introuvable 7 j) ; UA de l'application ; seul le titre de la série est envoyé |
 | `wikipedia` | infos | `enrich._http_json` | API REST Wikimedia |
 | `openlibrary`, `googlebooks` | ISBN | `library.isbn_lookup` ; `googlebooks` aussi `pricing.googlebooks` (résumé + prix catalogue EUR, cache `book_info` 30 j) | API publiques ; Google Books : API officielle seulement, clé facultative `GOOGLE_BOOKS_API_KEY` (sans clé : quota anonyme, 429 constaté) |
 | `shops` | prix, disponibilité | routes `/api/prices/check` (409 si inactif), `/api/search` (liens seuls si inactif) ; `pricing.shop_prices` (`/api/volumes/{id}/prices`, `/api/prices/refresh`) et `pricing.search` (`/api/shops/search`, liens seuls si inactif) | pages publiques, aucun contournement anti-robot ; `pricing` : robots.txt respecté, 2 s par domaine, délai court, jamais MangaCollec ni Google |
 | `brave` | prix (repli) | `main._engine_fallback` | API officielle, clé personnelle |
 | `discord` | notifications | `notify.post` | webhook fourni |
 | `smtp` | envoi d'exports | `exports.send_mail` | serveur de l'utilisateur |
+
+## Sources sans connecteur (liens seulement)
+Manga-Sanctuary (CGU : reproduction interdite), Bédéthèque, Manga-News : liens de **recherche**
+construits depuis le titre ou l'ISBN (`GET /api/series/{id}/external-links`), aucune page lue.
+Jikan (MyAnimeList non officiel) : **exclu** (contraire à la licence MAL).
+Capture de prix par le navigateur de l'utilisateur (favori, partage PWA) : pas un connecteur,
+aucune requête du serveur (voir `docs/utilisation.md`).
 
 ## Garanties vérifiées par les tests
 - Installation neuve : tous inactifs ; démarrage, création manuelle, données, budget, plan,

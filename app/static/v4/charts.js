@@ -124,9 +124,9 @@ export function BarChart({ title, data = [], format = num, valueLabel = "Valeur"
   const label = summary || `${title}. ${data.length} valeurs, maximum ${format(max)} (${peak.title || peak.label}), total ${format(total)}.`;
   const host = h("div", { class: "chart-host", role: "img", tabindex: "0", "aria-label": `${label} Flèches gauche et droite : détail par période.` });
   const hl = kind === "bar" && data.some((d) => d.highlight);
-  fig.append(host,
-    hl ? h("p", { class: "chart-note" }, h("span", { class: "chart-swatch chart-swatch--partial", "aria-hidden": "true" }), h("span", { text: `Hachuré : ${highlightLabel} (partiel)` })) : null,
-    dataTable(title, data, valueLabel, format));
+  fig.append(host);
+  if (hl) fig.append(h("p", { class: "chart-note" }, h("span", { class: "chart-swatch chart-swatch--partial", "aria-hidden": "true" }), h("span", { text: `Hachuré : ${highlightLabel} (partiel)` })));
+  fig.append(dataTable(title, data, valueLabel, format));
 
   const H = 200;
   const top = 18;

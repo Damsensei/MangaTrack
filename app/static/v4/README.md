@@ -35,14 +35,15 @@ les modules par `import` relatif (revalidés à chaque chargement, `Cache-Contro
 | --- | --- | --- |
 | `#/` | accueil | |
 | `#/collection`, `#/collection/<onglet>` (`idees`) | collection | `tab` |
-| `#/serie/<id>`, `#/serie/<id>/infos` | serie (onglets Tomes · Infos) | `id`, `tab` |
+| `#/serie/<id>`, `#/serie/<id>/<onglet>` (`casting`, `univers`, `infos`) | serie (onglets Tomes · Casting · Univers · Infos) | `id`, `tab` |
 | `#/serie/<id>/tome/<vid>` | serie (panneau tome) | `id`, `volumeId` |
-| `#/achats`, `#/achats/<onglet>` (`liste`, `budget`, `plan`, `calendrier`, `suivies`) | achats | `tab` |
+| `#/achats`, `#/achats/<onglet>` (`liste`, `envies`, `budget`, `plan`, `calendrier`, `suivies`) | achats | `tab` |
 | `#/stats`, `#/stats/<section>` | stats | `section` |
 | `#/parametres`, `#/parametres/<rubrique>` | parametres | `section` |
 | `#/decouverte/<anilist_id>` (`?q=`) | decouverte (fiche découverte en ligne) | `id` |
 | `#/magasin` (`?scan=1`, `?isbn=`) | magasin | |
 | `#/ajout` (`?q=`, `?creer=1` ouvre le formulaire de création) | ajout | |
+| `#/capture` (`?url=&title=&text=&isbn=&asin=&price=&currency=&shop=`, posés par `GET /capture`) | capture (confirmation d'un prix reçu du favori ou du partage mobile) | `query` |
 
 `params.query` contient la requête (`#/collection?q=lu:non` → `{ q: "lu:non" }`).
 Anciennes ancres redirigées (`router.LEGACY`) : `#collection`, `#lecture`, `#stats`, `#manquants`
@@ -165,6 +166,41 @@ frères : `collection-library.js` / `collection-tabs.js`, `serie.js` (fiche) + `
 (panneau tome) + `serie-editions.js` (éditions, coffrets, tomes locaux) + `serie-infos.js`
 (descriptif) + `serie-actions.js` (suivi / achats d'une série non possédée), `achats-*.js`,
 `stats-sections.js` (+ `stats-blocks.js` : blocs de la vue d'ensemble personnalisable, préférence `stats_blocks` ; `stats-common.js` : outils et blocs partagés), `accueil-widgets.js`. Feuilles propres à une page : `css/pages/<nom>.css`.
+
+**Prix et valeur** (`pages/prix-common.js` + `css/pages/prix.css`) : statuts de relevé (`StatusTag`, `statusHelp`),
+source et date d'une valeur, liens externes `rel=noopener`. Utilisés par le mode magasin (« En boutique » :
+`GET /api/shops/search`, chargé après le verdict), le panneau tome (« Prix et valeur » : `/api/volumes/{id}/prices`,
+cache seul, `?refresh=1` sur demande ; date de sortie et ISBN copiable dans le descriptif), la fiche série
+(« Valeur estimée » à côté de « Payé », relevé `POST|GET /api/prices/refresh`), Achats › Budget
+(`pages/achats-valeur.js`, `/api/valuation?group=`) et Paramètres (barème `price_reference`, `search_url` par
+boutique). Payé réel et valeur estimée ne sont jamais additionnés.
+
+**Envies** (`pages/achats-envies.js`, onglet Achats › Envies) : `GET /api/wishlist?sort=priority|release|cost`,
+`PriorityBadge` (chiffre + libellé + forme), priorité d'une série `PUT /api/wishlist/series/{id} {wish, priority}`
+(l'état d'envie est conservé), d'un tome `PATCH /api/todos/{id}`. `serie-actions.js › WishButton` (« Ajouter à mes
+envies ») sur la fiche d'une série non possédée : jamais de suivi ni de possession implicite.
+
+**Couverture par tome** (`serie-tome.js › coverPane`) : adresse https (`PUT /api/catalog/volume/{id} {field:"image"}`)
+ou fichier brut (`request(…/cover, {method:"POST", body: fichier})`, 413/415 traduits) ; « Retirer » =
+`DELETE /api/volumes/{id}/cover`. Grille de la fiche série : interrupteur « Couvertures des tomes » (`view.covers`).
+
+**Fiche série façon BetaSeries** (besoins D2-D4, D6, D7, C3) : `pages/serie-reference.js` — en-tête
+(`ReferenceHead` : note de référence `GET /api/series/{id}/reference` avec crédit « Données : MangaUpdates » et lien,
+jamais mêlée à la note personnelle ; statut VO ; badge démographie corrigeable `PUT /api/catalog/series/{id}
+{field:"demographic"}` par menu), `Description` (synopsis de la fiche, replié à 4 lignes), `WhereToBuy` (« Où l'acheter » :
+`GET /api/volumes/{id}/shops`, `buy_url` sinon recherche ISBN, monogrammes CSS locaux, aucune image de marque ; tome visé
+= premier manquant, sinon à paraître, sinon dernier), `ConcordanceBadge` / `Concordance` (`GET /api/series/{id}/concordance` :
+« Identique à MangaCollec » ou tableau des écarts ici / MangaCollec), `OtherSites` (`GET /api/series/{id}/external-links`,
+Manga-Sanctuary « lien seulement »). `pages/serie-casting.js` — `Casting` (auteurs locaux, équipe et personnages AniList
+avec portrait https ou initiales ; connecteur coupé → invitation à l'activer) et `Universe` (`sheet.universe` / `sheet.related`).
+Tous ces appels partent **après** le premier affichage (squelettes) : la grille des tomes n'attend rien ; réponses mémorisées 60 s
+(`cached`) pour que l'en-tête et l'onglet Infos partagent la même requête.
+
+**Capture de prix** (`pages/capture.js` + `css/pages/capture.css`, besoin B4) : `#/capture` affiche les paramètres reçus
+**en texte seulement** (jamais en HTML), reconnaît le tome par ISBN (`store.byIsbn`), sinon sélecteur série → tome (ou
+« tome du catalogue » par ISBN), boutique, prix, neuf/occasion ; « Enregistrer le prix » → `POST /api/prices/capture`
+(422/404 affichés dans le formulaire) ; rien n'est écrit sans clic. `BookmarkletCard()` (favori « Envoyer à MangaTrack »,
+`GET /api/capture/bookmarklet`, lien à glisser + copie du code) est affiché dans Paramètres › Budget, prix et boutiques.
 
 ## Collection = possession
 

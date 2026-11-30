@@ -150,9 +150,10 @@ class SearchBrowserTests(base.BrowserTests):
                 page.set_default_timeout(8000)
                 try:
                     page.goto(f"/#/serie/{self.lame_id}")
-                    page.get_by_role("link", name="Infos et résumé").click()
+                    page.get_by_role("navigation", name="Rubriques de la série").get_by_role("link", name="Infos", exact=True).click()
                     page.wait_for_url(f"**/#/serie/{self.lame_id}/infos")
-                    page.get_by_text("Un calligraphe découvre que son encre tranche le réel.").wait_for()
+                    # Synopsis en cache dans l'onglet Infos (l'en-tête en montre aussi une version courte dépliable).
+                    page.locator(".serie-infos").get_by_text("Un calligraphe découvre que son encre tranche le réel.").wait_for()
                     self.assertIn("Wikipédia FR", page.locator(".serie-synopsis").inner_text())
                     page.get_by_text("84 / 100").wait_for()
                     page.get_by_text("En cours au Japon").wait_for()
@@ -168,7 +169,7 @@ class SearchBrowserTests(base.BrowserTests):
                     # Correction manuelle de la correspondance (connecteur coupé : erreur lisible, cache conservé).
                     page.get_by_text("Sources et correction").click()
                     page.get_by_role("button", name="Actualiser").click()
-                    page.get_by_text("Un calligraphe découvre que son encre tranche le réel.").wait_for()
+                    page.locator(".serie-infos").get_by_text("Un calligraphe découvre que son encre tranche le réel.").wait_for()
                     page.get_by_role("link", name="Tomes", exact=True).click()
                     page.locator(".vol-grid .vol").first.wait_for()
                 finally:

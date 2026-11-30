@@ -12,7 +12,7 @@
 Lecture seule, sans réseau (les relevés sont faits par app/pricing.py)."""
 from collections import defaultdict
 
-from . import catalog as catalog_module, db, ledger, pricing
+from . import catalog as catalog_module, db, demographics, ledger, pricing
 
 CATEGORIES = {
     "poche": "Manga poche (shōnen, seinen, shōjo…)",
@@ -27,7 +27,7 @@ CATEGORIES = {
 }
 # Date des valeurs par défaut du barème (ordre de grandeur des prix publics constatés).
 REFERENCE_DATE = "2026-11-29"
-GROUPS = ("categorie", "serie", "editeur")
+GROUPS = ("categorie", "serie", "editeur", "demographie")
 SOURCES = ("boutique", "googlebooks", "bareme")
 
 # Mots-clés (normalisés : minuscules, sans accents) du titre d'édition, du plus spécifique au plus général.
@@ -142,6 +142,9 @@ def _group_key(cat, volume, group, value):
         name = cat.publishers.get(edition.get("publisher_id"), catalog_module.UNKNOWN_PUBLISHER)
         return name, name
     series_id = edition.get("series_id")
+    if group == "demographie":
+        code = cat.demographic(series_id)[0] if series_id else None
+        return code or "inconnu", demographics.LABELS.get(code, "Inconnu")
     return series_id, cat.series.get(series_id, {}).get("title") or "?"
 
 

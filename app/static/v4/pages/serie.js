@@ -1,5 +1,6 @@
 /* Page série — #/serie/<id>[/infos] : en-tête (Favori, Priorité, Manquants → liste), double jauge,
-   onglets Tomes · Infos. Tomes : grille aux 7 états ; mode Collection = toucher ouvre le panneau
+   onglets Tomes · Casting · Univers · Infos (façon BetaSeries : note de référence, statut VO, démographie,
+   description dépliable, « Où l'acheter » — serie-reference.js ; Casting et Univers — serie-casting.js). Tomes : grille aux 7 états ; mode Collection = toucher ouvre le panneau
    tome (Sheet, serie-tome.js) piloté par l'URL #/serie/<id>/tome/<vid> ; mode Lecture = toucher N
    marque lus 1→N (read-until). Outils d'édition et autres éditions : serie-editions.js. Infos : descriptif AniList/Wikipédia, note et avis (serie-infos.js).
    Règle : collection = possession. Une série suivie sans tome possédé est signalée comme telle
@@ -8,24 +9,28 @@ import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { getView, setView } from "../core/state.js";
 import { href, navigate } from "../core/router.js";
-import { Button, Cover, ErrorState, Field, Gauge, Legend, Menu, Notice, PageHead, Segmented, Sheet, Tabs, Tag, VolumeTile, confirmDialog, guard, h, icon, select, toast } from "../core/ui.js";
+import { Button, Cover, ErrorState, Field, Gauge, Legend, Menu, Notice, PageHead, Segmented, Sheet, Switch, Tabs, Tag, VolumeTile, confirmDialog, guard, h, icon, select, toast } from "../core/ui.js";
 import { eur, plural } from "../core/format.js";
 import { addTodos, cameFrom, isFavorite, loadLists, setFavorite, smartBack, useCss } from "./collection-shared.js";
 
 import { ShoppingSearch, ensureCss, isEstimated } from "./achats-common.js";
 import { coverageText, usePrixCss } from "./prix-common.js";
 import { SeriesInfo, Synopsis } from "./serie-infos.js";
-import { followKnown, ownedDialog, purchaseDialog } from "./serie-actions.js";
+import { WishButton, followKnown, ownedDialog, purchaseDialog } from "./serie-actions.js";
 import { EditionTools, SeriesEditions, deleteLocalSeries, isLocalSeries } from "./serie-editions.js";
 import { VolumePanel } from "./serie-tome.js";
+import { ConcordanceBadge, Description, ReferenceHead, SourcesBlock, WhereToBuy, buyTarget } from "./serie-reference.js";
+import { Casting, Universe } from "./serie-casting.js";
 
-const TABS = [{ id: "tomes", label: "Tomes", icon: "books" }, { id: "infos", label: "Infos et résumé", icon: "info" }];
+const TABS = [{ id: "tomes", label: "Tomes", icon: "books" }, { id: "casting", label: "Casting", icon: "user" },
+  { id: "univers", label: "Univers", icon: "shelf" }, { id: "infos", label: "Infos", icon: "info" }];
+const synopsisSource = (src) => (src === "Wikipédia" ? "Wikipédia FR" : src === "AniList" ? "AniList (anglais)" : src || null);
 
 function renderCatalog(root, params, ctx) {
   const host = h("div", { class: "page", "aria-live": "polite" }, h("p", { text: "Chargement de la fiche…" }));
   root.append(host);
   const controller = new AbortController();
-  get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { signal: controller.signal }).then(({ series, editions, removed, progress }) => {
+  get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { signal: controller.signal }).then(({ series, editions, removed, progress, personal }) => {
     if (controller.signal.aborted) return;
     const back = { href: "#/collection", label: "Collection" };
     const follow = removed
@@ -61,12 +66,14 @@ function renderCatalog(root, params, ctx) {
       h("div", { class: "row serie-catalog-head" }, h("div", { class: "thumb thumb--l" }, Cover({ src: series.cover, title: series.title })),
         h("div", { class: "stack-s grow" }, h("div", { class: "row" }, Tag(removed ? "Retirée de la collection" : "Hors collection", {}),
           progress?.owned ? Tag(`${progress.owned} possédé(s)`, { tone: "owned" }) : null),
-          h("div", { class: "btn-row" }, follow, buy, owned),
+          ReferenceHead(series.id, { demographic: series.demographic, demographicText: series.demographic_label }),
+          h("div", { class: "btn-row" }, follow, buy, progress?.owned ? null : WishButton(series.id, { wish: personal?.wish }), owned),
           h("p", { class: "muted xs", text: "Suivre ou acheter n'ajoute rien à la collection : elle ne contient que les tomes que vous possédez." }))),
       series.genres.length ? h("p", { class: "muted", text: series.genres.join(" · ") }) : null,
       h("section", { class: "card stack-s" }, h("h2", { class: "h3", text: "Résumé" }),
         Synopsis({ text: series.synopsis, source: series.synopsis_source === "Wikipédia" ? "Wikipédia FR" : "AniList (anglais)", lang: series.synopsis_source === "AniList" ? "en" : null })),
       h("details", { class: "card disclosure" }, h("summary", { text: "Infos détaillées, note et avis" }), SeriesInfo(series.id, { title: series.title })),
+      SourcesBlock(series.id),
       volumes.size ? Field({ label: "Tome et édition", control: choice }) : null,
       shopping,
     ].filter(Boolean));
@@ -110,13 +117,18 @@ export function render(root, params, ctx) {
   ctx.setTitle(s.title);
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab : "tomes";
   currentTab = tab;
-  const view = getView("serie", { mode: "collection" });
+  const view = getView("serie", { mode: "collection", covers: false });
   const grids = h("div", { class: "stack" });
   const gauge = h("div");
   const status = h("div", { class: "stack-s" });
   const legend = h("div", { class: "serie-legend" });
   const tags = h("div", { class: "row serie-tags" });
-  const missingSlot = h("span", { class: "serie-missing-slot" }); // « Manquants → liste d'achats » (barre d'actions)
+  const main0 = s.main || s.editions[0];
+  const refHead = ReferenceHead(s.id, { demographic: main0?.demographic ?? null });
+  const descSlot = h("div", { class: "serie-desc-slot" }); // description courte (fiche), dépliable
+  const universe = tab === "univers" ? Universe(() => info) : null;
+  const missingSlot = h("span", { class: "serie-missing-slot" });
+  const concordance = ConcordanceBadge(s.id, { infosHref: href("/serie", s.id, "infos") }); // « Identique à MangaCollec » / écarts // « Manquants → liste d'achats » (barre d'actions)
   const hint = h("p", { class: "muted small serie-hint", "aria-live": "polite" }); // mode Lecture seulement
   const spend = h("dl", { class: "serie-spend", hidden: true, "aria-label": "Dépenses de la série" });
   // Relevé des prix de la série (POST /api/prices/refresh {series_id}, suivi par GET jusqu'à running:false).
@@ -154,6 +166,11 @@ export function render(root, params, ctx) {
       info = await get(`/api/series/${encodeURIComponent(params.id)}/sheet`, { noQueue: true });
     } catch { /* fiche agrégée indisponible (hors ligne) : outils limités au store */ }
     if (!alive) return;
+    universe?.refresh(!info);
+    if (info?.series) {
+      refHead.setDemographic(info.series.demographic, info.series.demographic_label);
+      descSlot.replaceChildren(Description({ text: info.series.synopsis, source: synopsisSource(info.series.synopsis_source), lang: info.series.synopsis_source === "AniList" ? "en" : null }) || "");
+    }
     if (info?.personal) {
       favorite = Boolean(info.personal.favorite) || isFavorite(s.id);
       favButton.setAttribute("aria-pressed", String(favorite));
@@ -162,6 +179,7 @@ export function render(root, params, ctx) {
     editionsBlock.refresh();
     tools.forEach((el) => el.refresh());
     drawSpend();
+    drawStatus(); // « Ajouter à mes envies » reflète personal.wish
   }
 
   async function loadWorth() {
@@ -219,9 +237,10 @@ export function render(root, params, ctx) {
     spend.replaceChildren(...[
       paid ? item("Payé", eur(paid.paid || 0), paid.lines ? plural(paid.lines, "ligne au registre", "lignes au registre") : "aucun achat enregistré", "paid") : null,
       worth?.count ? item("Valeur estimée", eur(worth.value || 0), `estimation · ${coverageText(worth.count ? (100 * observed) / worth.count : 0)}`, "value") : null,
-      pubN ? item("Prix public", eur(pub), `${plural(pubN, "tome")} sans achat`, "public") : null,
-      estN ? item("Estimé", eur(est), `${plural(estN, "tome")} sans achat`, "estimated") : null,
-      unknown ? item("Prix inconnu", plural(unknown, "tome"), null, "unknown") : null,
+      // Tomes possédés sans ligne au registre : leur prix catalogue n'entre ni dans « Payé » ni dans la valeur.
+      unpaid.length ? item("Possédés sans achat enregistré", plural(unpaid.length, "tome"),
+        [pubN || estN ? `prix catalogue ${eur(pub + est)}${estN ? ` (dont ${plural(estN, "estimé", "estimés")})` : ""}` : null,
+          unknown ? `${plural(unknown, "prix inconnu", "prix inconnus")}` : null].filter(Boolean).join(" · ") || null, "unpaid") : null,
     ].filter(Boolean));
     spend.hidden = !(paid?.lines || pubN || estN || worth?.count);
   }
@@ -232,6 +251,7 @@ export function render(root, params, ctx) {
       text: "Série suivie, aucun tome possédé : elle n'est pas dans votre collection. Vous la retrouvez dans Achats › Suivies, le calendrier et les alertes de sortie.",
     }, h("div", { class: "btn-row" },
       Button({ label: "Ajouter à mes achats", icon: "cart", variant: "primary", onClick: () => purchaseDialog(s.id, s.title, { editionId: main?.id }) }),
+      WishButton(s.id, { wish: info?.personal?.wish }),
       main ? Button({ label: "Je possède déjà des tomes", variant: "ghost", onClick: () => ownedDialog(main.id, s.title) }) : null,
       Button({ label: "Voir mes séries suivies", variant: "ghost", href: href("/achats", "suivies") })))]));
   }
@@ -240,6 +260,7 @@ export function render(root, params, ctx) {
     tags.replaceChildren(...[
       s.statusLabel ? Tag(s.statusLabel, { icon: "info" }) : null,
       s.missing ? Tag(`Manque ${s.missing}`, { tone: "missing", icon: "plus" }) : null,
+      concordance,
     ].filter(Boolean));
     missingSlot.replaceChildren(...[
       missing.length ? Button({ label: `Manquants → liste d'achats (${missing.length})`, icon: "cart", size: "small", onClick: (event) => guard(event.currentTarget, async () => {
@@ -247,6 +268,14 @@ export function render(root, params, ctx) {
         toast(`${result.added} tome(s) ajouté(s) à la liste d'achats.`, { tone: "success", action: { label: "Voir mes achats", onClick: () => navigate("#/achats") } });
       }) }) : null,
     ].filter(Boolean));
+  }
+  /** Case « couverture » : image propre au tome (choisie, ou différente de la couverture d'édition) ;
+   *  sinon couverture typographique numérotée, pour ne pas répéter la couverture d'édition. */
+  function coverCell(v, e) {
+    const own = v.image && (v.image_custom || v.image !== e.cover) ? v.image : null;
+    return h("div", { class: "vol-cover-cell", dataset: { own: own ? "1" : "0" } },
+      h("span", { class: "thumb vol-cover-thumb", "aria-hidden": "true" }, Cover({ src: own, title: s.title, number: v.number })),
+      VolumeTile(v, { mode: "collection", href: href("/serie", s.id, "tome", v.id) }));
   }
   function draw() {
     s = store.series(params.id) || s;
@@ -264,9 +293,10 @@ export function render(root, params, ctx) {
       el.refresh();
       return h("section", { class: "card stack-s", dataset: { editionId: e.id } },
         h("div", { class: "row-between" }, h("h3", { text: e.edition }), h("span", { class: "muted small", text: e.publisher })),
-        h("div", { class: "vol-grid" }, store.volumesOf(e.id).map((v) => (reading
+        h("div", { class: ["vol-grid", !reading && view.covers && "vol-grid--covers"] }, store.volumesOf(e.id).map((v) => (reading
           ? VolumeTile(v, { mode: "lecture", state: v.read && !store.volumeState(v).owned ? "lu" : undefined, onClick: (vol, event) => toggleRead(vol, event.currentTarget) })
-          : VolumeTile(v, { mode: "collection", href: href("/serie", s.id, "tome", v.id) })))),
+          : view.covers ? coverCell(v, e)
+            : VolumeTile(v, { mode: "collection", href: href("/serie", s.id, "tome", v.id) })))),
         el);
     }), editionsBlock);
     legend.replaceChildren(Legend({ mode: view.mode }));
@@ -302,11 +332,15 @@ export function render(root, params, ctx) {
   }
   const back = owning ? { href: "#/collection", label: "Collection" } : { href: href("/achats", "suivies"), label: "Séries suivies" };
   const body = tab === "infos"
-    ? SeriesInfo(s.id, { title: s.title })
+    ? h("div", { class: "stack" }, SourcesBlock(s.id), SeriesInfo(s.id, { title: s.title }))
+    : tab === "casting" ? Casting(s.id)
+    : tab === "univers" ? universe
     : h("div", { class: "stack" },
       h("div", { class: "serie-toolbar" },
         Segmented({ label: "Affichage des tomes", value: view.mode, options: [{ value: "collection", label: "Collection", icon: "books" }, { value: "lecture", label: "Lecture", icon: "book-open" }],
           onChange: (mode) => { view.mode = mode; setView("serie", { mode }); draw(); } }),
+        // Couvertures propres à chaque tome (option : la grille compacte reste le défaut, plus légère).
+        h("div", { class: "serie-covers-switch" }, Switch({ label: "Couvertures des tomes", checked: Boolean(view.covers), onChange: (on) => { view.covers = on; setView("serie", { covers: on }); draw(); } })),
         // Légende repliée par défaut sur mobile (< 768 px) : la grille passe avant.
         h("details", { class: "disclosure serie-legend-box", open: matchMedia("(min-width: 768px)").matches }, h("summary", { text: "Légende" }), legend)),
       hint,
@@ -319,9 +353,12 @@ export function render(root, params, ctx) {
       h("div", { class: "serie-hero-main" },
         h("h1", { class: "serie-title", text: s.title, tabindex: "-1" }),
         subtitle ? h("p", { class: "serie-sub", text: subtitle }) : null,
+        refHead,
         gauge, tags, spend, priceTools),
       h("div", { class: "serie-actions" }, missingSlot, favButton, priority, moreBtn)),
     status,
+    descSlot,
+    WhereToBuy(buyTarget(s)),
     Tabs({ label: "Rubriques de la série", current: tab, items: TABS.map((t) => ({ ...t, href: t.id === "tomes" ? href("/serie", s.id) : href("/serie", s.id, t.id) })) }),
     body));
   smartBack(root.querySelector(".back-link"), owning ? "collection" : "achats");
