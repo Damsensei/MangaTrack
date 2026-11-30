@@ -110,3 +110,13 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - **Prochaine action** : CI verte sur le commit poussé, puis déploiement Semaphore par l'utilisateur avec les
   précautions de `docs/audit-4.0/validation-qa.md` §7 ; confirmer avec l'utilisateur ce que désigne « mangatech /
   bdtech ».
+
+## Audit Codex de la 4.1 du 30 novembre 2026
+
+- Audit avec deux agents sur main (d0ac7bc). Suite Python : 217 réussis, 62 ignorés par défaut. Suite Chromium avec E2E=1 : 62 réussis.
+- Prochaine itération : traiter d’abord l’écriture d’un prix estimé dans le registre et la restauration des couvertures locales. Ajouter des tests de régression à partir des cas décrits dans [HANDOVER-CODEX.md](HANDOVER-CODEX.md) et des critères de [BACKLOG.md](BACKLOG.md).
+
+## Audit par profils du 30 novembre 2026
+
+- Trois profils ont testé la 4.1 à f995770 sur bases fictives : collectionneur expert, graphiste et lecteur geek. Les preuves et critères sont dans HANDOVER-CODEX.md et BACKLOG.md.
+- Points nouveaux à traiter au lot 4.2 : doublons dans une même édition, disparition du débit d’un coffret au retrait de possession, accès à la pile sans réseau, découverte des onglets mobiles et compacité de la fiche. Maintenir les priorités déjà identifiées sur le prix payé et les sauvegardes.

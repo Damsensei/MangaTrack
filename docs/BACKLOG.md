@@ -42,3 +42,35 @@ Réalisé dans ce lot : voir `CHANGELOG.md` 3.0.0 et `docs/PROGRESS.md`.
 | « La recherche ne prend en compte que ma collection… suivi ou achats, pas collection » | ✅ Livré (Claude, non commité) | Recherche de l'en-tête groupée : *Dans ma collection* · *Suivies ou connues, non possédées* · *Trouvées en ligne* (AniList, lien MangaCollec si actifs ; ISBN inconnu → catalogue puis identification). Aucun connecteur → message + lien Paramètres › Connecteurs + « Créer à la main ». Fiche découverte `#/decouverte/<id>` (recherche, Collection › Idées) : « Suivre cette série », « Ajouter à mes achats » (tomes « 1-3 »), « Je possède déjà des tomes ». Règle collection = possession : Collection › Mes séries ne montre que les séries possédées ; les séries suivies non possédées sont dans **Achats › Suivies**. E2E `test_follow_then_buy_an_online_series_never_enters_the_collection`, `test_disabled_connectors_explain_and_offer_manual_creation`, `test_ideas_open_the_discovery_page_with_actions`. |
 
 Suites possibles : choix de l'édition dans « Ajouter à mes achats » quand une série en a plusieurs (l'API accepte `edition_id`, l'interface prend l'édition principale) ; auteurs et éditeur français non fournis par AniList (saisis à la main dans le formulaire prérempli) ; un vrai test réseau AniList reste manuel (connecteur activé par l'utilisateur).
+
+## Régressions 4.1 confirmées le 30 novembre 2026
+
+À reprendre au début du lot 4.2. Les preuves et périmètres figurent dans [HANDOVER-CODEX.md](HANDOVER-CODEX.md).
+
+| Priorité | Sujet | Critère de correction |
+| --- | --- | --- |
+| P1 | Magasin : prix payé prérempli depuis un prix moyen, catalogue ou offre | Un achat direct ou en panier sans montant payé explicite ne crée aucun débit estimé. Un montant réellement saisi est enregistré une seule fois. L’estimation reste disponible pour la simulation. |
+| P1 | Sauvegarde : couvertures téléversées absentes après restauration | Un export applicatif annoncé comme complet permet de retrouver la couverture sur un DATA_DIR vierge. Couvrir SQLite, JSON, sauvegarde automatique et compatibilité avec les anciens fichiers. |
+| P2 | Recherche : tome manquant ou ISBN inconnu classé dans la collection | Un tome non possédé apparaît hors collection même si la série est possédée. Un ISBN inconnu reste hors collection. |
+| P2 | Recherche : tome perdu à l’ouverture via ISBN hors collection | Le lien vers la fiche conserve l’identifiant du tome et l’édition correspondante est présélectionnée. |
+| P2 | Magasin : une ancienne réponse ISBN écrase le dernier verdict | Retarder la réponse A, rechercher B et vérifier que seul B détermine l’affichage après arrivée des deux réponses. |
+| P2 | Valorisation : exemplaires supplémentaires omis | Un exemplaire encore marqué possédé reste valorisé quand le tome principal est décoché. |
+| P2 | Statistiques : écart entre payé et estimé incohérent après filtre | Pour une période sans dépense, le montant payé et l’écart affichés utilisent le même périmètre. |
+| P3 | Envies : tome compté une seconde fois via sa série | Une série de deux tomes et le tome 1 également listé totalisent deux tomes, en cohérence avec le coût déjà dédoublonné. |
+| P3 | Panier : échec partiel d’un achat groupé | Si une ligne réussit puis la suivante échoue, l’état du panier et le registre reflètent les réussites. Relancer ne double aucun achat. |
+
+## Audit par profils du 30 novembre 2026
+
+| Priorité | Profil | Critère de correction |
+| --- | --- | --- |
+| P1 | Collectionneur | Refuser un second tome portant le même numéro dans la même édition, y compris si deux ajouts se chevauchent. Autoriser le même numéro dans deux éditions. Définir le traitement des doublons déjà en base sans perdre leurs données. |
+| P1 | Collectionneur | Séparer le retrait de possession du coffret de la correction financière. Décocher un coffret payé 20 € conserve le débit tant qu’aucune correction, revente ou opération de remboursement explicite ne le modifie. |
+| P2 | Collectionneur | Garder le numéro 0 lorsqu’il est explicitement saisi. Calculer le prochain numéro seulement si le champ est vide. |
+| P2 | Collectionneur | Accepter la plage « 1 - 3 » et signaler les tomes inconnus dans un coffret avant de valider sa composition ou sa possession. |
+| P1 | Lecteur geek | Consulter la pile à lire hors ligne après synchronisation, avec la date de la dernière copie et un état explicite si elle est indisponible. Retrouver la version serveur à la reconnexion. |
+| P1 | Lecteur geek | Répéter « Marquer lu » sans date conserve la date de lecture existante. Une date explicite peut la modifier. Tester les appels répétés et le rejeu hors ligne. |
+| P2 | Lecteur geek | Garder les filtres avancés de bibliothèque dans la recherche locale. Ne proposer ni création de série à partir de « tome:11 », ni envoi de l’expression brute à un connecteur. |
+| P2 | Graphiste | Rendre une action de lecture ou un premier tome visible sans défilement aux formats 390 × 844 et 1440 × 900. Revoir la priorité des liens marchands et la composition des chiffres dans le haut de fiche. |
+| P2 | Graphiste | À 390 px, signaler que les onglets débordent et faire défiler le conteneur pour rendre tout onglet focalisé entièrement visible. Vérifier Collection, Achats et Statistiques. |
+| P3 | Graphiste | Réduire les blancs du tableau de bord desktop et garder le numéro de tome lisible quand le titre d’une sortie est tronqué. |
+| P3 | Validation | Rendre chaque test de lecture indépendant de l’état laissé par le précédent. Exécuter simple puis masse, masse puis simple et chaque test seul. |
