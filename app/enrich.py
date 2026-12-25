@@ -190,6 +190,36 @@ def _fresh(stamp):
     return stamp and datetime.fromisoformat(stamp) > timeutil.now() - timedelta(days=CACHE_DAYS)
 
 
+# ---- langue des résumés ----------------------------------------------------------------------------
+LANGUAGES = ("fr", "en")
+
+
+def content_language(connection=None):
+    """Langue choisie pour les résumés (Paramètres › Apparence) : « fr » par défaut."""
+    if connection is None:
+        with db.session() as own:
+            return content_language(own)
+    value = db.get_setting(connection, "content_language")
+    return value if value in LANGUAGES else "fr"
+
+
+def synopsis(wiki, anilist, language="fr"):
+    """Résumé dans la langue choisie, sans jamais basculer sur une autre langue.
+
+    Français : Wikipédia FR. Anglais : AniList. Sans texte dans la langue choisie, `text` est None
+    et `other` nomme la langue où un résumé existe (pour l'indiquer, pas pour l'afficher)."""
+    candidates = {
+        "fr": ((wiki or {}).get("extract"), "Wikipédia", (wiki or {}).get("url")),
+        "en": ((anilist or {}).get("description_en"), "AniList", (anilist or {}).get("url")),
+    }
+    language = language if language in candidates else "fr"
+    text, source, url = candidates[language]
+    if text:
+        return {"text": text, "source": source, "url": url, "lang": language, "other": None}
+    other = next((code for code, (value, _, _) in candidates.items() if code != language and value), None)
+    return {"text": None, "source": None, "url": None, "lang": language, "other": other}
+
+
 def series_info(series_id, refresh=False, opener=None, with_wiki=True):
     """Infos enrichies d'une série (cache 30 j). Ne lève pas : les erreurs sont rapportées.
 
@@ -228,8 +258,9 @@ def series_info(series_id, refresh=False, opener=None, with_wiki=True):
                VALUES(?,?,?,?,?,?,?)""",
             (series_id, row.get("anilist_id"), row.get("anilist_json"), row.get("anilist_at"),
              row.get("anilist_manual") or 0, row.get("wiki_json"), row.get("wiki_at")))
-    return {"anilist": json.loads(row["anilist_json"]) if row.get("anilist_json") else None,
-            "wiki": json.loads(row["wiki_json"]) if row.get("wiki_json") else None,
+    anilist = json.loads(row["anilist_json"]) if row.get("anilist_json") else None
+    wiki = json.loads(row["wiki_json"]) if row.get("wiki_json") else None
+    return {"anilist": anilist, "wiki": wiki, "synopsis": synopsis(wiki, anilist, content_language()),
             "manual": bool(row.get("anilist_manual")), "errors": errors}
 
 
@@ -353,7 +384,7 @@ def discover(anilist_id):
     anglais), infos, où l'acheter (boutiques des Réglages), liens. Sans réseau si les
     connecteurs sont coupés : renvoie seulement ce qui est connu."""
     if anilist_id in _discover_cache:
-        return _discover_cache[anilist_id]
+        return _with_summary(_discover_cache[anilist_id])
     from . import shops
     info = {"anilist_id": anilist_id, "errors": []}
     try:
@@ -378,11 +409,20 @@ def discover(anilist_id):
         "title": title, "native": media.get("native"), "cover": media.get("cover"), "score": media.get("score"),
         "status": media.get("status"), "volumes_jp": media.get("volumes"), "genres": media.get("genres") or [],
         "tags": media.get("tags") or [], "years": [y for y in media.get("years") or [] if y],
-        "summary": (wiki or {}).get("extract") or media.get("description_en") or "",
-        "summary_source": "Wikipédia" if wiki and wiki.get("extract") else ("AniList (anglais)" if media.get("description_en") else None),
+        "_texts": {"wiki": wiki, "anilist": media},
         "links": [link for link in ({"name": "Wikipédia", "url": (wiki or {}).get("url")}, {"name": "AniList", "url": media.get("url")}) if link["url"]],
         "shops": shops.links({"isbn": None, "query": f"{title} tome 1"}, shop_list),
         "series_id": known, "in_collection": known in cat.collection_series if known else False,
     })
     _discover_cache[anilist_id] = info
-    return info
+    return _with_summary(info)
+
+
+def _with_summary(info):
+    """Fiche découverte avec le résumé dans la langue choisie (calculé à chaque appel)."""
+    texts = info["_texts"]
+    chosen = synopsis(texts["wiki"], texts["anilist"], content_language())
+    result = {k: v for k, v in info.items() if k != "_texts"}
+    result.update(summary=chosen["text"] or "", summary_source=chosen["source"], summary_lang=chosen["lang"],
+                  summary_other=chosen["other"])
+    return result

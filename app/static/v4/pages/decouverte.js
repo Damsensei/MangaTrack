@@ -53,7 +53,7 @@ export function render(root, params, ctx) {
             d.years?.length ? Tag(d.years.join(" – "), { icon: "calendar" }) : null),
           ...actions)),
       h("section", { class: "card stack-s" }, h("h2", { class: "h3", text: "Résumé" }),
-        Synopsis({ text: d.summary, source: d.summary_source || "AniList", lang: d.summary_source === "Wikipédia" ? null : "en" })),
+        Synopsis({ text: d.summary, source: d.summary_source, lang: d.summary_lang, other: d.summary_other })),
       [...(d.genres || []), ...(d.tags || []).slice(0, 8)].length
         ? h("div", { class: "chip-row lib-wrap" }, [...(d.genres || []), ...(d.tags || []).slice(0, 8)].map((g) => Tag(g))) : null,
       links.length ? h("section", { class: "stack-s" }, h("h2", { class: "h3", text: "Liens" }), h("ul", { class: "list card" }, links.map((l) => h("li", { class: "list-row" },

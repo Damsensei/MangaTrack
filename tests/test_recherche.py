@@ -108,3 +108,48 @@ class CachedInfoTests(Base):
         saved = self.client.put(f"/api/series/{series_id}/personal", json={"rating": 8, "note": "Très bien"}, headers=H).json()
         self.assertEqual((saved["personal"]["rating"], saved["personal"]["note"]), (8, "Très bien"))
         self.assertIsNotNone(timeutil.now_iso())
+
+
+class SynopsisLanguageTests(Base):
+    """Langue des résumés (Paramètres › Apparence) : français par défaut, jamais l'autre langue."""
+    ANILIST = {"anilist_id": 77, "url": "https://anilist.co/manga/77", "description_en": "A demo story.", "genres": []}
+    WIKI = {"title": "Brume", "extract": "Résumé en français.", "url": "https://fr.wikipedia.org/wiki/Brume"}
+
+    def cache(self, wiki, anilist):
+        series_id = self.client.post("/api/local/series/create", json={"title": "Brume Démo", "released": 1}, headers=H).json()["series_id"]
+        with db.session() as connection:
+            connection.execute("INSERT INTO series_info(series_id, anilist_id, anilist_json, anilist_at, anilist_manual, wiki_json, wiki_at) "
+                               "VALUES(?,?,?,?,0,?,?)", (series_id, 77, json.dumps(anilist) if anilist else None, timeutil.now_iso(),
+                                                         json.dumps(wiki) if wiki else None, timeutil.now_iso()))
+        return series_id
+
+    def synopsis(self, series_id):
+        return self.client.get(f"/api/series/{series_id}/sheet").json()["series"]
+
+    def test_function_never_falls_back_to_another_language(self):
+        from app import enrich
+        self.assertEqual(enrich.synopsis(self.WIKI, self.ANILIST, "fr")["text"], "Résumé en français.")
+        self.assertEqual(enrich.synopsis(self.WIKI, self.ANILIST, "en")["text"], "A demo story.")
+        missing = enrich.synopsis(None, self.ANILIST, "fr")
+        self.assertEqual((missing["text"], missing["lang"], missing["other"]), (None, "fr", "en"))
+        self.assertEqual(enrich.synopsis(None, None, "fr")["other"], None)
+        self.assertEqual(enrich.synopsis(self.WIKI, None, "xx")["lang"], "fr")  # valeur inconnue → français
+
+    def test_french_by_default_then_english_after_setting(self):
+        self.assertEqual(self.client.get("/api/settings").json()["content_language"], "fr")
+        series_id = self.cache(None, self.ANILIST)
+        series = self.synopsis(series_id)
+        self.assertEqual((series["synopsis"], series["synopsis_lang"], series["synopsis_other"]), (None, "fr", "en"))
+        info = self.client.get(f"/api/series/{series_id}/info").json()
+        self.assertIsNone(info["synopsis"]["text"])
+        self.assertEqual(self.client.put("/api/settings", json={"content_language": "en"}, headers=H).status_code, 200)
+        series = self.synopsis(series_id)
+        self.assertEqual((series["synopsis"], series["synopsis_source"], series["synopsis_lang"]), ("A demo story.", "AniList", "en"))
+
+    def test_english_setting_hides_french_text(self):
+        self.client.put("/api/settings", json={"content_language": "en"}, headers=H)
+        series = self.synopsis(self.cache(self.WIKI, None))
+        self.assertEqual((series["synopsis"], series["synopsis_other"]), (None, "fr"))
+
+    def test_invalid_language_is_rejected(self):
+        self.assertEqual(self.client.put("/api/settings", json={"content_language": "de"}, headers=H).status_code, 422)

@@ -1,4 +1,5 @@
-/* Onglet « Infos » de la fiche série : descriptif (Wikipédia FR, sinon AniList), note et statut
+/* Onglet « Infos » de la fiche série : descriptif dans la langue choisie (Paramètres › Apparence :
+   Wikipédia FR en français, AniList en anglais, jamais l'autre langue), note et statut
    au Japon, genres et tags, source ; correction de la correspondance AniList ; ma note et mon avis.
    Contrats : GET /api/series/{id}/info[?refresh=true] (cache serveur 30 j ; connecteurs coupés →
    `errors`, le cache reste affiché), PUT /api/series/{id}/anilist {url|anilist_id},
@@ -17,9 +18,30 @@ export const JP_STATUS = {
 const external = (url, label) => (/^https:\/\//.test(url || "")
   ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label, " ", icon("external", "ico-s")) : null);
 
-/** Bloc descriptif (résumé + source), réutilisé par la fiche découverte. */
-export function Synopsis({ text, source, url, lang }) {
-  if (!text) return h("p", { class: "muted", text: "Pas de résumé disponible pour l'instant." });
+const LANG_NAMES = { fr: "français", en: "anglais" };
+
+/** Libellé de la source d'un résumé : « Wikipédia FR », « AniList (anglais) ». */
+export function synopsisSource(source, lang) {
+  if (!source) return null;
+  if (source === "Wikipédia") return "Wikipédia FR";
+  return lang && lang !== "fr" ? `${source} (${LANG_NAMES[lang] || lang})` : source;
+}
+
+/** Message sans résumé dans la langue choisie ; signale qu'il en existe un dans l'autre langue. */
+export function missingSynopsis(lang, other) {
+  return other
+    ? `Pas de résumé en ${LANG_NAMES[lang] || lang}. Un résumé existe en ${LANG_NAMES[other] || other} : la langue se règle dans Paramètres › Apparence.`
+    : "Pas de résumé disponible pour l'instant.";
+}
+
+/** Bloc descriptif (résumé + source), réutilisé par la fiche découverte.
+    Reçoit le résumé déjà choisi par le serveur ({text, source, url, lang, other}). */
+export function Synopsis({ text, source, url, lang, other } = {}) {
+  if (!text) {
+    const message = h("p", { class: "muted", text: missingSynopsis(lang, other) });
+    return other ? h("div", { class: "stack-s" }, message, h("p", {}, h("a", { href: href("/parametres", "apparence"), text: "Changer la langue des résumés" }))) : message;
+  }
+  source = synopsisSource(source, lang);
   ensureCss("decouverte");
   return h("div", { class: "stack-s serie-synopsis", dataset: { synopsis: "" } },
     h("p", { class: "synopsis-text", lang: lang || null, text }),
@@ -48,14 +70,13 @@ export function SeriesInfo(seriesId, { title = "" } = {}) {
 
   function draw(info) {
     const a = info.anilist;
-    const w = info.wiki;
     const p = info.personal || {};
     const errors = info.errors || [];
     const disabled = errors.some((e) => /désactivé/i.test(e));
     const parts = [];
 
     if (disabled) {
-      parts.push(Notice({ tone: "warn", text: a || w?.extract
+      parts.push(Notice({ tone: "warn", text: a || info.synopsis?.text
         ? "Connecteurs AniList / Wikipédia désactivés : le descriptif déjà en cache reste affiché, mais il n'est pas actualisé."
         : "Aucun descriptif en cache et les connecteurs AniList / Wikipédia sont désactivés." },
       h("p", {}, h("a", { href: href("/parametres", "connecteurs"), text: "Activer un connecteur (Paramètres › Connecteurs)" }))));
@@ -63,11 +84,8 @@ export function SeriesInfo(seriesId, { title = "" } = {}) {
       parts.push(Notice({ tone: "warn", text: `Certaines sources n'ont pas répondu : ${errors.join(" · ")}` }));
     }
 
-    // Résumé : Wikipédia FR, sinon AniList (anglais).
-    const summary = w?.extract
-      ? Synopsis({ text: w.extract, source: "Wikipédia FR", url: w.url })
-      : a?.description_en ? Synopsis({ text: a.description_en, source: "AniList (anglais)", url: a.url, lang: "en" })
-        : Synopsis({});
+    // Résumé dans la langue choisie, sélectionné par le serveur (enrich.synopsis).
+    const summary = Synopsis(info.synopsis || {});
     parts.push(h("section", { class: "card stack-s" }, h("h2", { class: "h3", text: "Résumé" }), summary));
 
     if (a) {

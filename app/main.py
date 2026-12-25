@@ -718,6 +718,7 @@ class SettingsInput(BaseModel):
     budget_strict: Optional[bool] = None
     budget_carry_over: Optional[bool] = None
     notify_days_before: Optional[list[int]] = Field(default=None, max_length=10)
+    content_language: Optional[Literal["fr", "en"]] = None
     notify_new_volumes: Optional[bool] = None
     notify_enabled: Optional[bool] = None
     upcoming_days: Optional[int] = Field(default=None, ge=1, le=730)

@@ -127,3 +127,15 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - Tests exécutés (Python 3.14.3, venv jetable hors dépôt avec `requirements.txt` + httpx) : `python -m unittest tests.test_sources_diff` → 12 réussis (dont reprise v12 → v13 sans perte, idempotente) ; `python -m unittest discover -s tests -t .` → 293 tests, 0 échec, 62 ignorés (navigateur) — référence avant le lot : 281 réussis ; `MigrationV12Tests` attend désormais les migrations jusqu'à `LATEST` ; `tests.test_css_classes` → OK ; `node --input-type=module --check` sur `parametres.js` → OK.
 - Non testé : rubrique dans un navigateur (E2E non lancés, Chromium absent), MangaCollec réel.
 - Prochaine action : essai manuel de la rubrique avec `tools/devserver.py` sur profil fictif, puis favori « Envoyer à MangaCollec » (BACKLOG).
+
+## Langue des résumés — 26 décembre 2026 (Claude)
+
+- Livré : résumés en français par défaut, réglage Français/Anglais, plus de repli silencieux sur l'anglais.
+- Tests : `python -m unittest discover -s tests -t .` → 297 tests, 0 échec, 62 ignorés (navigateur) ; `node --input-type=module --check` sur les 4 pages modifiées → OK.
+- Non testé : affichage dans un navigateur.
+
+## Recherche « titre + tome » et aide du mode magasin — 26 décembre 2026 (Claude)
+
+- Livré : numéro de tome décodé dans la recherche (en-tête, filtres, mode magasin), réponse directe en magasin, encadré « Comment ça marche ? ».
+- Tests : harnais Node sur 17 saisies (« Boruto Tome 4 », « Kaiju n°8 », « Mob Psycho 100 », « t4 »…) → résultats attendus ; `node --check` sur search.js, main.js, magasin.js ; `python -m unittest discover -s tests -t .` → 297 tests, 0 échec, 62 ignorés.
+- Non testé : navigateur (E2E non lancés). Prochaine action : E2E magasin « Boruto tome 4 » et recherche de l'en-tête.

@@ -128,6 +128,8 @@ DEFAULT_SETTINGS = {
         {"id": "manganews", "name": "Manga-news", "url": "https://www.google.com/search?q=site%3Amanga-news.com+{query}", "active": False},
     ],
     "notify_days_before": [7, 0],
+    # Langue des résumés de séries : « fr » (défaut) ou « en ». Jamais de texte d'une autre langue.
+    "content_language": "fr",
     "notify_new_volumes": True,
     "notify_enabled": True,
     "upcoming_days": 90,

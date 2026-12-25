@@ -83,3 +83,5 @@ Suites possibles : choix de l'édition dans « Ajouter à mes achats » quand un
 | P2 | Deuxième source comparable (ex. un autre site de suivi) | une entrée de `sources_diff.SOURCES` avec `snapshot` et `url` ; écarts affichés par source | aucun autre site lu à ce jour |
 | P2 | Indicateur d'écarts à arbitrer sur l'Accueil ou dans la navigation | compteur `to_decide` visible sans ouvrir Paramètres | interface à concevoir |
 | P2 | Rapprocher l'outbox « ⇄ À reporter » (outil MangaCollec) de la liste vérifiée | un seul endroit pour les reports MangaCollec | l'outbox couvre aussi les outils sans synchro (Nautiljon, Manga-news) |
+
+| P2 | Résumé français quand Wikipédia FR n'a pas de page : traduction (connecteur à clé, ex. DeepL) ou résumé saisi à la main | une série sans page Wikipédia FR affiche un résumé français, marqué « traduit » ou « saisi » | service externe et clé à choisir par l'utilisateur |

@@ -668,7 +668,13 @@ async function learnPrices(button, redraw) {
 // ------------------------------------------------------------------ Apparence
 async function renderAppearance() {
   const current = window.Theme?.get?.() || "auto";
-  return [card("Thème", "Mémorisé sur cet appareil.",
+  const language = store.settings().content_language || "fr";
+  const languageCard = card("Langue des résumés", "Résumés des séries et des œuvres découvertes. Seule la langue choisie est affichée : sans résumé dans cette langue, la fiche l'indique.",
+    Segmented({ label: "Langue des résumés", value: language, options: [
+      { value: "fr", label: "Français" }, { value: "en", label: "Anglais" },
+    ], onChange: (lang) => saveSettings({ content_language: lang }, null, `Résumés en ${lang === "fr" ? "français" : "anglais"}.`) }),
+    h("p", { class: "muted small", text: "Français : Wikipédia FR (connecteur Wikipédia). Anglais : AniList (connecteur AniList)." }));
+  return [languageCard, card("Thème", "Mémorisé sur cet appareil.",
     Segmented({ label: "Thème", value: current, options: [
       { value: "auto", label: "Automatique", icon: "refresh" }, { value: "light", label: "Clair", icon: "palette" }, { value: "dark", label: "Sombre", icon: "palette" },
     ], onChange: (mode) => { window.Theme?.set?.(mode); toast(`Thème : ${{ auto: "automatique (système)", light: "clair", dark: "sombre" }[mode]}.`); } }),

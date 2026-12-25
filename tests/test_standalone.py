@@ -441,7 +441,12 @@ class DiscoverTests(Base):
                  "startDate": {"year": 1999}, "endDate": {"year": 2014}, "genres": ["Action"], "tags": [], "coverImage": {"large": "https://img/c.jpg"}}
         with mock.patch.object(enrich, "anilist_fetch", return_value=media):
             sheet = self.client.get("/api/discover/42").json()
-        self.assertEqual((sheet["title"], sheet["summary"], sheet["summary_source"]), ("Naruto", "A ninja story.", "AniList (anglais)"))
+        # Résumés en français par défaut : sans Wikipédia FR, aucun texte anglais n'est affiché.
+        self.assertEqual((sheet["title"], sheet["summary"], sheet["summary_source"]), ("Naruto", "", None))
+        self.assertEqual((sheet["summary_lang"], sheet["summary_other"]), ("fr", "en"))
+        self.client.put("/api/settings", json={"content_language": "en"}, headers=H)
+        english = self.client.get("/api/discover/42").json()  # même cache, résumé selon la langue choisie
+        self.assertEqual((english["summary"], english["summary_source"], english["summary_lang"]), ("A ninja story.", "AniList", "en"))
         self.assertEqual(sheet["years"], [1999, 2014])
         self.assertTrue(sheet["in_collection"])  # Naruto est dans la collection fictive
         self.assertIn("Naruto+tome+1", {s["id"]: s["url"] for s in sheet["shops"]}["vinted"])

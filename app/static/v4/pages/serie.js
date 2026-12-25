@@ -15,7 +15,7 @@ import { addTodos, cameFrom, isFavorite, loadLists, setFavorite, smartBack, useC
 
 import { ShoppingSearch, ensureCss, isEstimated } from "./achats-common.js";
 import { coverageText, usePrixCss } from "./prix-common.js";
-import { SeriesInfo, Synopsis } from "./serie-infos.js";
+import { SeriesInfo, Synopsis, synopsisSource } from "./serie-infos.js";
 import { WishButton, followKnown, ownedDialog, purchaseDialog } from "./serie-actions.js";
 import { EditionTools, SeriesEditions, deleteLocalSeries, isLocalSeries } from "./serie-editions.js";
 import { VolumePanel } from "./serie-tome.js";
@@ -24,7 +24,6 @@ import { Casting, Universe } from "./serie-casting.js";
 
 const TABS = [{ id: "tomes", label: "Tomes", icon: "books" }, { id: "casting", label: "Casting", icon: "user" },
   { id: "univers", label: "Univers", icon: "shelf" }, { id: "infos", label: "Infos", icon: "info" }];
-const synopsisSource = (src) => (src === "Wikipédia" ? "Wikipédia FR" : src === "AniList" ? "AniList (anglais)" : src || null);
 
 function renderCatalog(root, params, ctx) {
   const host = h("div", { class: "page", "aria-live": "polite" }, h("p", { text: "Chargement de la fiche…" }));
@@ -71,7 +70,7 @@ function renderCatalog(root, params, ctx) {
           h("p", { class: "muted xs", text: "Suivre ou acheter n'ajoute rien à la collection : elle ne contient que les tomes que vous possédez." }))),
       series.genres.length ? h("p", { class: "muted", text: series.genres.join(" · ") }) : null,
       h("section", { class: "card stack-s" }, h("h2", { class: "h3", text: "Résumé" }),
-        Synopsis({ text: series.synopsis, source: series.synopsis_source === "Wikipédia" ? "Wikipédia FR" : "AniList (anglais)", lang: series.synopsis_source === "AniList" ? "en" : null })),
+        Synopsis({ text: series.synopsis, source: series.synopsis_source, url: series.synopsis_url, lang: series.synopsis_lang, other: series.synopsis_other })),
       h("details", { class: "card disclosure" }, h("summary", { text: "Infos détaillées, note et avis" }), SeriesInfo(series.id, { title: series.title })),
       SourcesBlock(series.id),
       volumes.size ? Field({ label: "Tome et édition", control: choice }) : null,
@@ -169,7 +168,7 @@ export function render(root, params, ctx) {
     universe?.refresh(!info);
     if (info?.series) {
       refHead.setDemographic(info.series.demographic, info.series.demographic_label);
-      descSlot.replaceChildren(Description({ text: info.series.synopsis, source: synopsisSource(info.series.synopsis_source), lang: info.series.synopsis_source === "AniList" ? "en" : null }) || "");
+      descSlot.replaceChildren(Description({ text: info.series.synopsis, source: synopsisSource(info.series.synopsis_source, info.series.synopsis_lang), lang: info.series.synopsis_lang }) || "");
     }
     if (info?.personal) {
       favorite = Boolean(info.personal.favorite) || isFavorite(s.id);

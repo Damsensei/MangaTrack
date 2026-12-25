@@ -1,5 +1,20 @@
 # Journal des versions
 
+## Non publié — recherche « Boruto tome 4 » et aide du mode magasin
+
+- La recherche comprend un numéro de tome écrit naturellement : « Boruto tome 4 », « Naruto t12 », « vol. 4 »,
+  « n°4 », « #4 », « Boruto 4 ». Un titre qui contient lui-même un numéro (« Kaiju n°8 », « Mob Psycho 100 »)
+  reste un titre. Les recherches en ligne ne reçoivent que le titre.
+- Mode magasin : « Boruto tome 4 » donne directement la réponse pour ce tome (choix si plusieurs éditions) ;
+  encadré « Comment ça marche ? » en haut de la page.
+
+## Non publié — résumés en français
+
+- Les résumés de séries et d'œuvres découvertes s'affichent **en français** (Wikipédia FR). Le résumé anglais
+  d'AniList n'apparaît plus en repli : sans page Wikipédia FR, la fiche indique qu'il n'y a pas de résumé en
+  français et qu'il en existe un en anglais.
+- Nouveau réglage **Paramètres › Apparence › Langue des résumés** (Français / Anglais), réglage `content_language`.
+
 ## Non publié — écarts entre sources
 
 - **Paramètres › Écarts entre sources** : MangaTrack compare votre collection (tomes possédés, éditions suivies,

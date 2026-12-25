@@ -50,6 +50,12 @@ La syntaxe ci-dessous reste disponible pour aller plus vite (bouton « ? »).
 | `prix>` / `prix<` | prix neuf (tome) ou coût (suggestion) | `prix>10` |
 | `tome>` / `tome<` | numéro de tome (ou nombre de tomes) | `tome<4` |
 
+**Un tome précis en langage courant** : `boruto tome 4`, `naruto t12`, `t.4`, `vol. 4`, `volume 4`,
+`n°4`, `#4`, ou un nombre en fin de saisie quand le reste désigne une de vos séries (`boruto 4`).
+Le numéro n'est décodé que si la saisie entière n'est pas déjà un titre : `Kaiju n°8` ou
+`Mob Psycho 100` restent des titres, `Kaiju n°8 tome 3` vise le tome 3. La recherche de l'en-tête
+affiche « Tome 4 de « boruto » » et n'envoie que le titre aux recherches en ligne.
+
 ## Accueil
 
 Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa valeur.
@@ -228,6 +234,22 @@ d'une même série sont regroupés. Outils et liens se règlent dans Réglages �
 (`{query}` = titre, `{mangacollec}` = page MangaCollec de la série).
 Écrire automatiquement chez eux demanderait leurs API privées et vos identifiants :
 la propagation reste donc assistée, en un clic par outil.
+
+## Mode magasin
+
+Pour la librairie, une convention ou un salon (menu ＋ › Mode magasin) : savoir en quelques
+secondes si vous avez déjà un tome et si l'achat rentre dans le budget. L'encadré « Comment ça
+marche ? » le rappelle en haut de la page (ouvert jusqu'à ce que vous le refermiez).
+
+1. **Cherchez** : scannez le code-barres (ISBN) ou tapez le titre, avec le numéro pour un tome
+   précis (« Boruto tome 4 » donne directement la réponse pour ce tome ; plusieurs éditions → choix).
+2. **Lisez la réponse** : Déjà possédé, Il vous manque, Déjà commandé ou Pas encore paru ; pour une
+   série, la liste des tomes manquants.
+3. **Ajoutez au panier** : total, port et reste du budget du mois.
+4. **« J'ai acheté »** : le tome entre dans la collection avec le prix payé (compté dans le budget).
+
+« En boutique » montre les prix des sites configurés. Le panier reste sur l'appareil, même sans
+réseau, et il est effacé à la déconnexion.
 
 ## Scanner un tome
 

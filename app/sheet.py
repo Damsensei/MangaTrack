@@ -4,7 +4,7 @@ en une requête et sans réseau (l'enrichissement AniList/Wikipédia n'est lu qu
 Séries liées et univers sont calculés ici, à la demande, et non plus dans /api/data."""
 import json
 
-from . import catalog as catalog_module, db, demographics, ledger
+from . import catalog as catalog_module, db, demographics, enrich, ledger
 
 
 def _todo_view(todo):
@@ -27,12 +27,14 @@ def build(series_id):
                  if r["ref_id"] in volume_ids]
         lines = [line for line in ledger.rows(connection)
                  if line["volume_id"] in volume_ids or (line["box_id"] and line["box_id"] in box_ids)]
+        language = enrich.content_language(connection)
         lists = [dict(r) for r in connection.execute(
             """SELECT l.id, l.kind, l.name FROM list_items i JOIN lists l ON l.id = i.list_id
                WHERE i.ref_kind='series' AND i.ref_id=? ORDER BY l.position, l.id""", (series_id,))]
     meta = cat.series_meta(series_id)
     anilist = json.loads(info["anilist_json"]) if info and info["anilist_json"] else None
     wiki = json.loads(info["wiki_json"]) if info and info["wiki_json"] else None
+    chosen = enrich.synopsis(wiki, anilist, language)
     authors = []
     for author_id, job in cat.series_authors.get(series_id, []):
         name = cat.authors.get(author_id)
@@ -68,8 +70,9 @@ def build(series_id):
             "authors": authors,
             "alt_titles": [t for t in dict.fromkeys(filter(None, [(anilist or {}).get("title"), (anilist or {}).get("title_en"),
                                                                    (anilist or {}).get("native")])) if t != meta["series"]],
-            "synopsis": (wiki or {}).get("extract") or (anilist or {}).get("description_en"),
-            "synopsis_source": "Wikipédia" if (wiki or {}).get("extract") else ("AniList" if (anilist or {}).get("description_en") else None),
+            # Résumé dans la langue choisie (Paramètres › Apparence), jamais dans une autre.
+            "synopsis": chosen["text"], "synopsis_source": chosen["source"], "synopsis_url": chosen["url"],
+            "synopsis_lang": chosen["lang"], "synopsis_other": chosen["other"],
             "status": editions[0]["status"] if editions else None,
             "status_label": editions[0]["status_label"] if editions else None,
             "cover": next((e["cover"] for e in editions if e["cover"]), None) or (anilist or {}).get("cover"),

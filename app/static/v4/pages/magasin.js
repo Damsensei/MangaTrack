@@ -3,6 +3,8 @@
    (Déjà possédé · Il vous manque · Déjà commandé · Pas encore paru).
    « Ça rentre dans mon budget ? » : panier du jour, total, port, budget restant (POST /api/plan {cart}).
    « J'ai acheté » : POST /api/volumes/{id}/buy avec le prix réellement payé (registre + possession).
+   Titre avec numéro (« Boruto tome 4 », core/search.js › parse) : réponse directe pour ce tome ;
+   plusieurs éditions → choix du tome. Encadré « Comment ça marche ? » ouvert à la première visite.
    « En boutique » : GET /api/shops/search (recherche directe sur les sites configurés, aussi hors
    collection), chargée après le verdict sans le bloquer ; un refus du site = lien « Voir sur le site ».
    Le panier est gardé sur l'appareil dans IndexedDB « manga-offline-panier » : la déconnexion
@@ -57,6 +59,29 @@ async function cartWrite(cart) {
   } catch { /* stockage indisponible : panier gardé en mémoire seulement */ }
 }
 
+// ------------------------------------------------------------------ aide
+const HELP_SEEN = "mt4:magasin-aide-vue";
+function helpSeen() { try { return localStorage.getItem(HELP_SEEN) === "1"; } catch { return true; } }
+
+/** « Comment ça marche ? » : repliable, ouvert tant que l'utilisateur ne l'a pas refermé une fois. */
+function HelpCard() {
+  const steps = [
+    ["Cherchez le livre", "scannez le code-barres au dos (ISBN) ou tapez le titre, avec le numéro si vous voulez un tome précis : « Boruto tome 4 », « Naruto t12 »."],
+    ["Lisez la réponse", "Déjà possédé, Il vous manque, Déjà commandé ou Pas encore paru. Pour une série, la liste des tomes manquants."],
+    ["Ajoutez au panier", "le total, le port et ce qu'il reste de votre budget du mois s'affichent au fur et à mesure."],
+    ["À la caisse, « J'ai acheté »", "le tome entre dans votre collection avec le prix payé, et la dépense est comptée dans le budget."],
+  ];
+  const box = h("details", { class: "card disclosure", open: !helpSeen(), on: { toggle: (e) => {
+    if (!e.target.open) { try { localStorage.setItem(HELP_SEEN, "1"); } catch { /* indisponible */ } }
+  } } },
+  h("summary", { text: "Comment ça marche ?" }),
+  h("div", { class: "stack-s" },
+    h("p", { class: "small", text: "À utiliser en librairie, en convention ou sur un salon : savoir en quelques secondes si vous avez déjà un tome, et si l'achat rentre dans votre budget." }),
+    h("ol", { class: "stack-s" }, steps.map(([title, text]) => h("li", { class: "small" }, h("strong", { text: `${title} : ` }), text))),
+    h("p", { class: "muted xs", text: "« En boutique » montre les prix trouvés sur les sites configurés (Paramètres › Budget, prix et boutiques). Le panier reste sur ce téléphone, même sans réseau, et il est effacé à la déconnexion." })));
+  return box;
+}
+
 // ------------------------------------------------------------------ verdict
 const VERDICT = {
   lu: { label: "Déjà possédé", sub: "et lu", tone: "read", icon: "check" },
@@ -77,7 +102,7 @@ export async function render(root, params, ctx) {
   let planToken = 0;
   let monthOverview = null; // « disponible ce mois », affiché même panier vide
 
-  const field = input({ name: "q", type: "search", maxlength: 200, placeholder: "ISBN ou titre", autocomplete: "off", enterkeyhint: "search", "aria-label": "ISBN ou titre", value: params.query?.isbn || params.query?.q || "" });
+  const field = input({ name: "q", type: "search", maxlength: 200, placeholder: "ISBN ou titre (ex. Boruto tome 4)", autocomplete: "off", enterkeyhint: "search", "aria-label": "ISBN ou titre", value: params.query?.isbn || params.query?.q || "" });
   const canScan = "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia);
   const form = h("form", { class: "shop-search", role: "search" },
     icon("search", "shop-search-ico"), field,
@@ -97,6 +122,7 @@ export async function render(root, params, ctx) {
 
   root.append(h("div", { class: "page magasin" },
     PageHead({ title: "Mode magasin", subtitle: "« Je l'ai déjà ? » et « ça rentre dans mon budget ? »" }),
+    HelpCard(),
     form,
     canScan ? null : h("p", { class: "muted xs", text: "Le scan caméra n'est pas pris en charge par ce navigateur : saisissez l'ISBN (13 chiffres sous le code-barres) ou le titre." }),
     h("div", { class: "shop-main" }, answer, online), cartBar, cartEl));
@@ -121,13 +147,16 @@ export async function render(root, params, ctx) {
       return;
     }
     const res = globalSearch(q, { limit: 6 });
-    searchShops({ q: q.slice(0, 200) });
+    const wanted = res.parsed.volume;
+    if (wanted != null && res.volumes.length === 1) { showVolume(res.volumes[0]); return; } // « Boruto tome 4 »
+    searchShops({ q: (wanted != null ? `${res.parsed.title} ${wanted}` : q).slice(0, 200) });
+    if (wanted != null && res.volumes.length > 1) { pickVolume(res.volumes, wanted); return; }
     if (!res.series.length) {
       answer.replaceChildren(EmptyState({ icon: "search", title: "Pas dans votre collection", action: { label: "Ajouter cette série", icon: "plus", href: href("/ajout", { q }) } }),
         ShoppingSearch({ query: q.slice(0, 200), compare: false }));
       return;
     }
-    if (res.series.length === 1) { showSeries(res.series[0]); return; }
+    if (res.series.length === 1) { showSeries(res.series[0], { missingNumber: wanted }); return; }
     answer.replaceChildren(h("div", { class: "card stack-s" }, h("h2", { text: "Quelle série ?" }),
       h("ul", { class: "list" }, res.series.map((s) => h("li", {}, h("button", { class: "list-row shop-pick", type: "button", on: { click: () => showSeries(s) } },
         h("span", { class: "thumb" }, Cover({ src: s.cover, title: s.title })),
@@ -140,10 +169,21 @@ export async function render(root, params, ctx) {
     return owned.length ? `Vous avez t. ${ranges(owned)} (${owned.length}/${s.total})` : "Vous n'avez encore aucun tome.";
   }
 
-  function showSeries(s) {
+  /** Même numéro dans plusieurs éditions ou séries : choisir le bon tome. */
+  function pickVolume(volumes, number) {
+    answer.replaceChildren(h("div", { class: "card stack-s" }, h("h2", { text: `Quel tome ${number} ?` }),
+      h("ul", { class: "list" }, volumes.map((v) => h("li", {}, h("button", { class: "list-row shop-pick", type: "button", on: { click: () => showVolume(v) } },
+        h("span", { class: "thumb" }, Cover({ src: v.image, title: v.series, number: v.number })),
+        h("span", { class: "list-row-main" }, h("span", { text: `${v.series} — tome ${v.number}` }),
+          h("small", { text: `${v.edition || "Édition simple"} · ${store.STATE_LABELS[store.volumeState(v).state] || ""}` })),
+        icon("chevron-right")))))));
+  }
+
+  function showSeries(s, { missingNumber = null } = {}) {
     const vols = s.editions.flatMap((e) => store.volumesOf(e.id));
     const missing = vols.filter((v) => store.volumeState(v).state === "manquant");
     answer.replaceChildren(h("div", { class: "card stack-s" },
+      missingNumber != null ? Notice({ tone: "warn", text: `Pas de tome ${missingNumber} connu pour cette série : voici ses tomes.` }) : null,
       h("div", { class: "row" }, h("span", { class: "thumb" }, Cover({ src: s.cover, title: s.title })),
         h("div", { class: "grow" }, h("h2", { text: s.title }), h("p", { class: "shop-owned", text: ownedText(s) }),
           missing.length ? Tag(`Il vous manque ${plural(missing.length, "tome")} : t. ${ranges(missing.map((v) => Number(v.number)))}`, { tone: "missing", icon: "plus" }) : Tag("Aucun tome paru ne manque", { tone: "read", icon: "check" }))),

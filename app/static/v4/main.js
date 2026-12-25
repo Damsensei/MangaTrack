@@ -103,14 +103,20 @@ function renderResults() {
   const controller = new AbortController();
   catalogRequest = controller;
   const res = globalSearch(query, { limit: 7 });
+  // « Boruto tome 4 » : numéro de tome décodé ; seules les recherches locales l'utilisent,
+  // les recherches en ligne et la création reçoivent le titre seul.
+  const decoded = res.parsed.volume != null;
+  const title = decoded ? res.parsed.title : query;
   // Collection = possession : une série suivie sans tome possédé n'est pas « dans ma collection ».
   const mine = group("Dans ma collection", "collection");
   const known = group("Suivies ou connues, non possédées", "connues");
   const online = group("Trouvées en ligne", "en-ligne");
-  const footer = h("a", { class: "search-footer", href: href("/ajout", { q: query }), on: { click: closeResults } }, "Voir tous les résultats et créer une série");
+  const footer = h("a", { class: "search-footer", href: href("/ajout", { q: title }), on: { click: closeResults } }, "Voir tous les résultats et créer une série");
   const empty = h("p", { class: "search-footer muted search-empty", text: "Aucun résultat dans votre collection." });
   const unknownMsg = unknownFieldsMessage(res.parsed);
-  panel.replaceChildren(unknownMsg ? h("p", { class: "search-note", role: "note", text: unknownMsg }) : "", mine.el, known.el, online.el, empty, footer);
+  const decodedMsg = decoded ? `Tome ${res.parsed.volume} de « ${title} »` : null;
+  panel.replaceChildren(unknownMsg ? h("p", { class: "search-note", role: "note", text: unknownMsg }) : "",
+    decodedMsg ? h("p", { class: "search-note", role: "note", text: decodedMsg }) : "", mine.el, known.el, online.el, empty, footer);
   const refreshEmpty = () => { empty.hidden = !mine.el.hidden || !known.el.hidden || !online.el.hidden; };
 
   if (res.isbn) {
@@ -134,14 +140,14 @@ function renderResults() {
   }
   for (const v of res.volumes) {
     const s = store.seriesOfVolume(v);
-    mine.add(option(href("/serie", s?.id || "", "tome", v.id), { cover: v.image, title: `${v.series} — tome ${v.number}`, sub: `${store.STATE_LABELS[store.volumeState(v).state]}${v.release_date ? ` · ${date(v.release_date)}` : ""}` }));
+    (store.volumeState(v).owned ? mine : known).add(option(href("/serie", s?.id || "", "tome", v.id), { cover: v.image, title: `${v.series} — tome ${v.number}`, sub: `${store.STATE_LABELS[store.volumeState(v).state]}${v.release_date ? ` · ${date(v.release_date)}` : ""}` }));
   }
   refreshEmpty();
   showPanel();
-  if (query.length < 2) return;
+  if (title.length < 2) return;
 
   const shown = new Set(res.series.map((s) => s.id));
-  get(`/api/catalog/search?q=${encodeURIComponent(query)}`, { signal: controller.signal, noQueue: true }).then(({ local }) => {
+  get(`/api/catalog/search?q=${encodeURIComponent(title)}`, { signal: controller.signal, noQueue: true }).then(({ local }) => {
     if (!stillShown(query, controller)) return;
     const other = (local || []).filter((s) => !shown.has(s.series_id) && !(s.owned > 0)).slice(0, 7);
     if (!other.length) return;
@@ -149,24 +155,24 @@ function renderResults() {
     refreshEmpty();
   }).catch(() => {});
 
-  if (query.length < 3) return;
+  if (title.length < 3) return;
   activeConnectors().then((c) => {
     if (!stillShown(query, controller)) return;
     if (!c.online) {
       online.note("Recherche en ligne désactivée : aucun connecteur actif (AniList, MangaCollec).",
         option(href("/parametres", "connecteurs"), { isbnIcon: "plug", title: "Activer un connecteur", sub: "Paramètres › Connecteurs" }),
-        option(href("/ajout", { q: query, creer: 1 }), { isbnIcon: "plus", title: `Créer « ${query} » à la main`, sub: "La série sera suivie, sans entrer dans la collection" }));
+        option(href("/ajout", { q: title, creer: 1 }), { isbnIcon: "plus", title: `Créer « ${title} » à la main`, sub: "La série sera suivie, sans entrer dans la collection" }));
       refreshEmpty();
       return;
     }
     if (c.mangacollec) {
-      online.add(option(mangacollecSearchUrl(query), { isbnIcon: "external", title: `Chercher « ${query} » sur MangaCollec`, sub: "Puis coller le lien dans Ajouter › lien MangaCollec", external: true }));
+      online.add(option(mangacollecSearchUrl(title), { isbnIcon: "external", title: `Chercher « ${title} » sur MangaCollec`, sub: "Puis coller le lien dans Ajouter › lien MangaCollec", external: true }));
     }
     if (c.anilist) {
       online.note("Recherche sur AniList…");
       setTimeout(() => {
         if (!stillShown(query, controller)) return;
-        get(`/api/catalog/anilist?q=${encodeURIComponent(query)}`, { signal: controller.signal, noQueue: true }).then(({ result }) => {
+        get(`/api/catalog/anilist?q=${encodeURIComponent(title)}`, { signal: controller.signal, noQueue: true }).then(({ result }) => {
           if (!stillShown(query, controller)) return;
           online.clearNote();
           if (!result) { online.note("Aucun résultat sur AniList."); refreshEmpty(); return; }

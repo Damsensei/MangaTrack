@@ -7,6 +7,11 @@
    Champs : editeur (ed), auteur (a), genre (g), type (t), statut (s), suivi, serie, edition,
      etat, lu, lecture, pret, coffret, note, prix, tome, annee (an), isbn, categorie (cat).
    Un ISBN seul (10 ou 13 chiffres, tirets admis) est reconnu automatiquement.
+   Numéro de tome en langage courant : « boruto tome 4 », « t4 », « t. 4 », « vol. 4 », « volume 4 »,
+   « n°4 », « #4 » ou un nombre en fin de saisie (« boruto 4 »). Il n'est décodé que si la saisie
+   entière n'est pas déjà un titre connu (« Kaiju n°8 », « Mob Psycho 100 » restent des titres) ;
+   le nombre seul exige en plus que le reste désigne une série. parse(q).volume = numéro décodé,
+   parse(q).title = reste de la saisie (à envoyer aux recherches en ligne).
    Valeurs communes à toutes les vues (séries, éditions, tomes) : etat:manquant|possede|lu|commande|
    precommande|non paru|complete, lu:oui|non|lue, lecture:en_cours, suivi:oui|non, coffret:oui|non.
    Un champ inconnu (« foo:bar ») reste cherché comme texte (ex. « Re:Zero ») et est signalé
@@ -33,6 +38,7 @@ export const HELP = [
   ["lu:oui · lu:non · pret:oui", "lecture et prêts"],
   ["edition:collector · coffret:oui", "éditions et coffrets"],
   ["note>7 · prix<8 · tome<5 · annee:2025", "comparaisons"],
+  ["boruto tome 4 · naruto t12 · vol. 3", "un tome précis d'une série"],
 ];
 
 const READING = { lu: "lue oui", en_cours: "en cours non", non_commence: "pas commencee non" };
@@ -61,15 +67,54 @@ export function asIsbn(value) {
   return /^(\d{9}[\dX]|\d{13})$/.test(digits) ? digits : null;
 }
 
+// ------------------------------------------------------------------ numéro de tome en langage courant
+const VOLUME_WORDS = new Set(["t", "t.", "tome", "tomes", "vol", "vol.", "volume", "volumes", "n°", "no", "no.", "numero", "num", "num.", "#"]);
+const VOLUME_JOINED = /^(?:t|tome|vol|volume|n°|no|#)\.?(\d{1,4})$/; // t4, t.4, tome4, vol.4, n°4, #4
+const NUMBER = /^\d{1,4}$/;
+const isFree = (token) => !/^-|"|[:<>]/.test(token);
+
+/** Titres normalisés des séries connues (vide si les données ne sont pas encore chargées). */
+function knownTitles() {
+  try { return store.seriesList().map((s) => indexOf(s, "series").title); } catch { return []; }
+}
+
 /**
- * Analyse une requête. Renvoie { tokens, isbn, empty } où chaque jeton vaut
- * { neg, field|null, op: ":"|"<"|">", value }.
+ * Repère un numéro de tome dans les jetons bruts (le dernier trouvé) : { number, start, count } ou null.
+ * Rien n'est décodé si la saisie entière figure déjà dans un titre connu.
+ */
+function findVolume(raw) {
+  const free = raw.map((t) => normalize(t));
+  if (raw.filter(isFree).length < 2) return null; // il faut un titre en plus du numéro (« t4 » seul reste tel quel)
+  const plain = free.join(" ");
+  const titles = knownTitles();
+  if (titles.some((title) => title.includes(plain))) return null;
+  for (let i = raw.length - 1; i >= 0; i -= 1) {
+    if (!isFree(raw[i])) continue;
+    if (i + 1 < raw.length && VOLUME_WORDS.has(free[i]) && NUMBER.test(free[i + 1])) return { number: Number(free[i + 1]), start: i, count: 2 };
+    const joined = free[i].match(VOLUME_JOINED);
+    if (joined) return { number: Number(joined[1]), start: i, count: 1 };
+  }
+  // Nombre seul en fin de saisie : seulement si le reste désigne une série connue.
+  const last = raw.length - 1;
+  if (last >= 1 && isFree(raw[last]) && NUMBER.test(free[last]) && !VOLUME_WORDS.has(free[last - 1])) {
+    const rest = free.slice(0, last).join(" ");
+    if (rest && titles.some((title) => title.includes(rest))) return { number: Number(free[last]), start: last, count: 1 };
+  }
+  return null;
+}
+
+/**
+ * Analyse une requête. Renvoie { tokens, isbn, empty, unknown, volume, title } où chaque jeton vaut
+ * { neg, field|null, op: ":"|"<"|">"|"=", value }. volume : numéro de tome décodé (ou null) ;
+ * title : saisie sans ce numéro.
  */
 export function parse(query) {
   const text = String(query ?? "").trim();
   const isbn = asIsbn(text);
-  if (isbn) return { tokens: [{ neg: false, field: "isbn", op: ":", value: isbn.toLowerCase() }], isbn, empty: false, unknown: [] };
-  const raw = text.match(/-?[\p{L}]+[:<>]"[^"]*"|-?"[^"]*"|\S+/gu) || [];
+  if (isbn) return { tokens: [{ neg: false, field: "isbn", op: ":", value: isbn.toLowerCase() }], isbn, empty: false, unknown: [], volume: null, title: "" };
+  let raw = text.match(/-?[\p{L}]+[:<>]"[^"]*"|-?"[^"]*"|\S+/gu) || [];
+  const found = findVolume(raw);
+  if (found) raw = [...raw.slice(0, found.start), ...raw.slice(found.start + found.count)];
   const unknown = [];
   const tokens = raw.map((token) => {
     let neg = false;
@@ -85,7 +130,10 @@ export function parse(query) {
     if (m && m[2] === ":" && m[3] && !/^\/\//.test(m[3])) unknown.push(normalize(m[1]));
     return { neg, field: null, op: ":", value: normalize(token.replace(/"/g, "")) };
   }).filter((t) => t.value !== "");
-  return { tokens, isbn: null, empty: tokens.length === 0, unknown: [...new Set(unknown)] };
+  // Tome décodé : filtre exact sur le numéro des tomes ; sans effet sur les séries et éditions.
+  if (found) tokens.push({ neg: false, field: "volume", op: "=", value: String(found.number) });
+  return { tokens, isbn: null, empty: tokens.length === 0, unknown: [...new Set(unknown)],
+    volume: found ? found.number : null, title: raw.join(" ").replace(/"/g, "").trim() };
 }
 
 // ------------------------------------------------------------------ index (mis en cache, invalidé à chaque changement du store)
@@ -127,7 +175,7 @@ function volumeIndex(v) {
   return {
     series: v.series, edition: v.edition, publisher: v.publisher, authors: e.authors || [], kinds: e.kinds || [], type: v.type,
     status: e.status_label, following: e.following, year: (v.release_date || "").slice(0, 4),
-    isbn: String(v.isbn || "").replace(/[\s-]/g, "").toLowerCase(), price: v.price_new, number: v.number,
+    isbn: String(v.isbn || "").replace(/[\s-]/g, "").toLowerCase(), price: v.price_new, number: v.number, volume: v.number,
     state: stateWords(v),
     // lu:non ne concerne que les tomes possédés (un tome manquant n'est ni lu ni « à lire »)
     read: v.read ? "oui lu lue" : st.owned ? "non" : "", reading: v.read ? "lu lue" : st.owned ? "non lu" : "",
@@ -195,6 +243,7 @@ export function indexOf(item, kind) {
 
 function tokenMatches(index, t) {
   if (!t.field) return index.text.includes(t.value);
+  if (t.field === "volume") return index.volume === undefined || Number(index.volume) === Number(t.value);
   const v = index[t.field];
   if (v === undefined || v === null || v === "") return false;
   if (t.op === ":") {
@@ -237,7 +286,8 @@ export function globalSearch(query, { limit = 8 } = {}) {
     if (out.volume) out.volumes = [out.volume];
     return out;
   }
-  const plain = parsed.tokens.every((t) => !t.field && !t.neg) ? normalize(query.replace(/"/g, "")) : null;
+  const free = parsed.tokens.filter((t) => t.field !== "volume");
+  const plain = free.length && free.every((t) => !t.field && !t.neg) ? normalize(parsed.title) : null;
   const scored = [];
   for (const s of store.seriesList()) {
     if (!matches(s, parsed, "series")) continue;
@@ -248,7 +298,12 @@ export function globalSearch(query, { limit = 8 } = {}) {
   scored.sort((a, b) => a[0] - b[0] || collator.compare(a[1].title, b[1].title));
   out.series = scored.slice(0, limit).map(([, s]) => s);
   // Tomes : seulement si la requête vise un tome (champ isbn/tome ou « t12 »).
-  const wantsVolume = parsed.tokens.some((t) => t.field === "isbn" || t.field === "number" || /^t\d+$/.test(t.value));
-  if (wantsVolume) out.volumes = filter(store.volumes(), parsed, "volume").slice(0, limit);
+  const wantsVolume = parsed.tokens.some((t) => t.field === "isbn" || t.field === "number" || t.field === "volume" || /^t\d+$/.test(t.value));
+  if (wantsVolume) {
+    // Tomes rangés dans l'ordre des séries trouvées (« naruto 4 » : Naruto avant Boruto).
+    const rank = new Map(scored.map(([, s], i) => [s.title, i]));
+    out.volumes = filter(store.volumes(), parsed, "volume")
+      .sort((a, b) => (rank.get(a.series) ?? Infinity) - (rank.get(b.series) ?? Infinity)).slice(0, limit);
+  }
   return out;
 }
