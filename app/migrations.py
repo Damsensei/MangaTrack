@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import timeutil
 
-log = logging.getLogger("mangacollec_addon.migrations")
+log = logging.getLogger("mangatrack.migrations")
 
 
 def _columns(connection, table):

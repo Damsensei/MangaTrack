@@ -14,11 +14,13 @@ from pathlib import Path
 
 from . import db, ledger, timeutil
 
-log = logging.getLogger("mangacollec_addon.backup")
-FORMAT = "mangacollec-addon/personal-v3"
+log = logging.getLogger("mangatrack.backup")
+FORMAT = "mangatrack/personal-v3"
 # v1 omettait les séries créées dans l'application ; v2 le registre des dépenses et les
-# listes (reconstruit à la restauration) : relus pour compatibilité.
-ACCEPTED = ("mangacollec-addon/personal-v1", "mangacollec-addon/personal-v2", FORMAT)
+# listes (reconstruit à la restauration) : relus pour compatibilité, y compris sous
+# l'ancien nom du projet (mangacollec-addon, avant le renommage en MangaTrack).
+LEGACY = ("mangacollec-addon/personal-v1", "mangacollec-addon/personal-v2", "mangacollec-addon/personal-v3")
+ACCEPTED = LEGACY + ("mangatrack/personal-v1", "mangatrack/personal-v2", FORMAT)
 PERSONAL_TABLES = ["todos", "series_personal", "volume_notes", "loans", "local_follows", "local_possessions",
                    "edition_prices", "reading", "dismissed", "settings", "prices", "price_history", "series_info",
                    "outbox", "imports", "overrides", "external_ids", "local_box_possessions", "copies",
@@ -139,12 +141,12 @@ def run_scheduled():
     stamp = timeutil.now().strftime("%Y%m%d-%H%M")
     target = Path(directory)
     try:
-        (target / f"mangacollec-addon-{stamp}.db").write_bytes(sqlite_bytes())
-        (target / f"mangacollec-addon-{stamp}.json").write_text(json.dumps(personal_json(), ensure_ascii=False), encoding="utf-8")
+        (target / f"mangatrack-{stamp}.db").write_bytes(sqlite_bytes())
+        (target / f"mangatrack-{stamp}.json").write_text(json.dumps(personal_json(), ensure_ascii=False), encoding="utf-8")
     except OSError:
         log.exception("Sauvegarde vers %s impossible", directory)
         return None
-    for pattern in ("mangacollec-addon-*.db", "mangacollec-addon-*.json"):
+    for pattern in ("mangatrack-*.db", "mangatrack-*.json"):
         for old in sorted(target.glob(pattern))[:-KEEP]:
             old.unlink(missing_ok=True)
     with db.session() as connection:

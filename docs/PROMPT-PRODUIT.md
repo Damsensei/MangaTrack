@@ -1,4 +1,4 @@
-# Prompt produit — MangaCollec Addon
+# Prompt produit — MangaTrack
 
 > Document vivant. À donner en début de session à l'assistant (Claude, Codex…) avant
 > toute évolution, puis à mettre à jour en fin de session : nouvelles demandes, statut,
@@ -35,7 +35,7 @@ planning, budget, comparateur de prix, alertes Discord, exports Excel à partage
 - **Stack** : Python 3.13 / FastAPI / SQLite / openpyxl ; front **sans build ni
   dépendance**, CSP stricte (`script-src 'self'`, pas de `style=` inline : largeurs via
   `data-w` + `Charts.applyWidths`).
-- **Déploiement sans intervention** : Semaphore → `ANSIBLE/playbooks/docker/projects/mangacollec-addon`,
+- **Déploiement sans intervention** : Semaphore → `ANSIBLE/playbooks/docker/projects/mangatrack`,
   assistant de première installation, secrets facultatifs via l'environnement Semaphore.
 - **Qualité** : `python -m unittest discover -s tests -t .` vert ; tests hors ligne ;
   doc (`docs/*.md`, `CHANGELOG.md`) mise à jour à chaque évolution ; pas de commit/push

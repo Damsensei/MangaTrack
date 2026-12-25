@@ -5,7 +5,7 @@
 | Variable | Défaut | Rôle |
 | --- | --- | --- |
 | `MANGACOLLEC_USER` | vide | pseudo MangaCollec ; vide = saisi dans l'assistant (et modifiable dans Réglages) |
-| `MANGACOLLEC_ADDON_SECRETS_DIR` | `./secrets` | répertoire des secrets facultatifs, monté en lecture seule |
+| `MANGATRACK_SECRETS_DIR` | `./secrets` | répertoire des secrets facultatifs, monté en lecture seule |
 | `SITE_ADDRESS` | `192.168.1.162` | adresse servie par Caddy (certificat interne) |
 | `HTTPS_PORT` | `10020` | port publié |
 | `BIND_ADDRESS` | `0.0.0.0` | interface d'écoute |
@@ -17,15 +17,15 @@
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_FROM`, `SMTP_STARTTLS` | vide, `587`, vide, vide, `true` | envoi d'e-mails |
 | `MAIL_DEFAULT_TO` | vide | destinataire(s) proposé(s) par défaut |
 
-| `BACKUP_HOST_DIR` | `./backups` | dossier de l'hôte recevant la sauvegarde nocturne (monté sur `/backups`, inscriptible par l'UID 10001) ; Ansible : `mangacollec_backup_dir` |
-| `BACKUP_KEEP` | `14` | nombre de sauvegardes conservées ; Ansible : `mangacollec_backup_keep` |
+| `BACKUP_HOST_DIR` | `./backups` | dossier de l'hôte recevant la sauvegarde nocturne (monté sur `/backups`, inscriptible par l'UID 10001) ; Ansible : `mangatrack_backup_dir` |
+| `BACKUP_KEEP` | `14` | nombre de sauvegardes conservées ; Ansible : `mangatrack_backup_keep` |
 
 Variables avancées (lues par l'application, non exposées dans `compose.yml`) :
 `SERIES_REFRESH_HOURS` (20 : séries suivies en cours), `FINISHED_REFRESH_DAYS` (7),
 `AUTHOR_REFRESH_DAYS` (14), `SESSION_HOURS` (336), `COOKIE_SECURE` (`true`),
 `SCHEDULER_ENABLED` (`true`), `HTTP_USER_AGENT`.
 
-## Secrets (`MANGACOLLEC_ADDON_SECRETS_DIR`) — tous facultatifs
+## Secrets (`MANGATRACK_SECRETS_DIR`) — tous facultatifs
 
 Sans aucun secret, l'assistant de première installation crée le compte ; la clé de
 session est alors générée et conservée dans la base (volume de données). Un secret

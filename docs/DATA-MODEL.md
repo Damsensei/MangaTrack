@@ -1,6 +1,6 @@
 # Modèle de données (schéma v12)
 
-SQLite, fichier `DATA_DIR/mangacollec-addon.db`. Version courante : `meta.schema_version`
+SQLite, fichier `DATA_DIR/mangatrack.db`. Version courante : `meta.schema_version`
 (voir `app/migrations.py`). Montants en euros décimaux (centimes arrondis).
 
 ## Identifiants

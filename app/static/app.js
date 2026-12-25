@@ -1490,7 +1490,7 @@ VIEWS.reglages = (root) => {
     <div class="grid two">
       <section class="card wide" id="sources-card"><h2>Import et export</h2><p class="muted">Chargement…</p></section>
       <section class="card"><h2>Compte et intégrations</h2>
-        <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGACOLLEC_ADMIN_PASSWORD)" : ""}</p>
+        <p class="muted">Connecté : <strong>${esc(account.username || "")}</strong>${account.source === "secret" ? " · mot de passe géré par le déploiement (MANGATRACK_ADMIN_PASSWORD)" : ""}</p>
         ${account.source === "assistant" ? `<form id="password-form" class="form-grid">
           <label>Mot de passe actuel<input name="current" type="password" autocomplete="current-password" required></label>
           <label>Nouveau (10 caractères min.)<input name="new" type="password" autocomplete="new-password" minlength="10" required></label>

@@ -1,6 +1,5 @@
-# Actif uniquement si ce dossier est publié comme dépôt GitHub autonome.
-# Dans DMS-PROD, le job « mangacollec-addon » de .github/workflows/ci.yml fait la même chose
-# (tests en Python 3.13, version de l'image, puis construction et démarrage de l'image).
+# Tests en Python 3.13 (version de l'image), puis construction et démarrage de l'image.
+# Le déploiement (Ansible/Semaphore) est maintenu dans DMS-PROD et clone ce dépôt.
 name: Tests
 
 on:
@@ -29,11 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Construction de l'image
-        run: docker build -t mangacollec-addon:ci .
+        run: docker build -t mangatrack:ci .
       - name: Démarrage (lecture seule, comme en production) et /health
         run: |
           docker run -d --name manga-ci --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-            --mount type=volume,dst=/data -e SCHEDULER_ENABLED=false -p 8000:8000 mangacollec-addon:ci
+            --mount type=volume,dst=/data -e SCHEDULER_ENABLED=false -p 8000:8000 mangatrack:ci
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8000/health; then echo; exit 0; fi
             sleep 1

@@ -14,24 +14,27 @@ port HTTPS **10020**. Toute autre machine Docker convient.
 
 | Élément | Chemin |
 | --- | --- |
-| Fichiers de déploiement | `/opt/apps/mangacollec-addon` |
-| Variables non secrètes | `/opt/apps/mangacollec-addon/.env` |
-| Secrets | `/etc/mangacollec-addon` (hors Git, mode 700) |
-| Données (SQLite) | volume Docker `mangacollec-addon_manga_data` |
-| CA locale Caddy | volume `mangacollec-addon_caddy_data` |
+| Fichiers de déploiement | `/opt/apps/mangatrack` |
+| Variables non secrètes | `/opt/apps/mangatrack/.env` |
+| Secrets | `/etc/mangatrack` (hors Git, mode 700) |
+| Données (SQLite) | volume Docker `mangatrack_manga_data` |
+| CA locale Caddy | volume `mangatrack_caddy_data` |
 
 ## Option A — Ansible / Semaphore (homelab DMS-PROD)
 
 **Aucune intervention sur le serveur.** Le projet est déclaré dans le catalogue sous
-l'identifiant `mangacollec-addon` (type *project*, cible `docker_media`). La tâche
+l'identifiant `mangatrack` (type *project*, cible `docker_media`). La tâche
 Semaphore des projets :
 
-1. crée `/etc/mangacollec-addon` (fichiers de secrets facultatifs, vides par défaut :
+1. crée `/etc/mangatrack` (fichiers de secrets facultatifs, vides par défaut :
    aucun mot de passe n'est généré, c'est l'assistant qui crée le compte) ;
-2. écrit `/opt/apps/mangacollec-addon/settings.env` (réglages non secrets, réécrit à
+2. écrit `/opt/apps/mangatrack/settings.env` (réglages non secrets, réécrit à
    chaque déploiement depuis l'inventaire) — il remplace le `.env` du mode manuel ;
-3. copie les sources, construit l'image, lance `docker compose up` ;
-4. redémarre l'application si un secret a changé, vérifie `https://<hôte>:10020/health`
+3. clone ce dépôt dans `/opt/apps/mangatrack/src` (branche `main` par défaut,
+   variables `mangatrack_git_repo` / `mangatrack_git_version`), construit l'image et
+   lance `docker compose up` (le `compose.yml` de déploiement est maintenu dans DMS-PROD,
+   `ANSIBLE/playbooks/docker/projects/mangatrack`) ;
+4. reconstruit l'image après un nouveau commit, redémarre l'application si un secret a changé, vérifie `https://<hôte>:10020/health`
    et affiche l'adresse d'accès dans le log (jamais de secret).
 
 ### Première installation (assistant)
@@ -48,7 +51,7 @@ compte peut être créé (le second essai reçoit 409). Faire la première visit
 le déploiement. Le mot de passe, le pseudo et le webhook se modifient ensuite dans
 **Réglages → Compte et intégrations**.
 
-Pour réinstaller de zéro (rare) : supprimer le volume `mangacollec-addon_manga_data`, ce
+Pour réinstaller de zéro (rare) : supprimer le volume `mangatrack_manga_data`, ce
 qui efface aussi la liste d'achats et les réglages.
 
 ### Secrets dans l'environnement Semaphore (facultatif)
@@ -58,10 +61,10 @@ l'assistant et les Réglages, et y apparaissent comme « défini par le déploie
 
 | Variable (secret) | Effet |
 | --- | --- |
-| `MANGACOLLEC_ADMIN_PASSWORD` | mot de passe imposé (l'assistant ne s'affiche pas ; utilisateur `mangacollec_admin_user`) |
-| `MANGACOLLEC_DISCORD_WEBHOOK` | webhook Discord imposé |
-| `MANGACOLLEC_SMTP_PASSWORD` | mot de passe SMTP (seul moyen de le fournir) |
-| `MANGACOLLEC_BRAVE_API_KEY` | clé Brave Search imposée (repli de recherche des boutiques bloquées ; sinon saisie dans Réglages) |
+| `MANGATRACK_ADMIN_PASSWORD` | mot de passe imposé (l'assistant ne s'affiche pas ; utilisateur `mangatrack_admin_user`) |
+| `MANGATRACK_DISCORD_WEBHOOK` | webhook Discord imposé |
+| `MANGATRACK_SMTP_PASSWORD` | mot de passe SMTP (seul moyen de le fournir) |
+| `MANGATRACK_BRAVE_API_KEY` | clé Brave Search imposée (repli de recherche des boutiques bloquées ; sinon saisie dans Réglages) |
 
 Une valeur définie est réécrite à chaque déploiement et l'application redémarre. Retirer
 une variable de Semaphore ne vide pas le fichier déjà écrit sur l'hôte.
@@ -70,12 +73,12 @@ une variable de Semaphore ne vide pas le fichier déjà écrit sur l'hôte.
 
 | Variable | Défaut |
 | --- | --- |
-| `mangacollec_user` | `dams93` (vide = saisi dans l'assistant) |
-| `mangacollec_https_port` | `10020` |
-| `mangacollec_admin_user` | `admin` |
-| `mangacollec_sync_hour` / `mangacollec_notify_hour` | `4` / `9` |
-| `mangacollec_smtp_host`, `mangacollec_smtp_port`, `mangacollec_smtp_user`, `mangacollec_smtp_from` | vide, `587`, vide, vide |
-| `mangacollec_mail_default_to` | vide |
+| `mangatrack_mangacollec_user` | `dams93` (vide = saisi dans l'assistant) |
+| `mangatrack_https_port` | `10020` |
+| `mangatrack_admin_user` | `admin` |
+| `mangatrack_sync_hour` / `mangatrack_notify_hour` | `4` / `9` |
+| `mangatrack_smtp_host`, `mangatrack_smtp_port`, `mangatrack_smtp_user`, `mangatrack_smtp_from` | vide, `587`, vide, vide |
+| `mangatrack_mail_default_to` | vide |
 
 `SITE_ADDRESS` (adresse du certificat) prend automatiquement l'`ansible_host` de la VM.
 Le déploiement s'arrête si le port HTTPS est déjà pris par un autre service.
@@ -83,14 +86,14 @@ Le déploiement s'arrête si le port HTTPS est déjà pris par un autre service.
 En ligne de commande depuis `ANSIBLE/` :
 
 ```sh
-ansible-playbook playbooks/docker/projects/mangacollec-addon/install.yml
+ansible-playbook playbooks/docker/projects/mangatrack/install.yml
 ```
 
 ## Option B — Docker Compose manuel (hors homelab, ou publication GitHub)
 
 ```sh
 sudo -i
-cd /opt/apps/mangacollec-addon          # copie de ce dossier (sans .venv, data, secrets)
+cd /opt/apps/mangatrack          # copie de ce dossier (sans .venv, data, secrets)
 
 # 1. Variables non secrètes
 cp .env.example .env
@@ -109,8 +112,8 @@ Facultatif, pour imposer un mot de passe sans assistant : `init_secrets.py` cré
 (`discord_webhook`, `smtp_password`), sans rien afficher :
 
 ```sh
-install -d -m 700 /etc/mangacollec-addon
-docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
+install -d -m 700 /etc/mangatrack
+docker run --rm --user root -v /etc/mangatrack:/bootstrap mangatrack:local \
   python init_secrets.py --directory /bootstrap --owner 10001
 ```
 
@@ -128,7 +131,7 @@ Caddy utilise une CA locale. Pour supprimer l'avertissement du navigateur, impor
 racine sur les postes et téléphones :
 
 ```sh
-docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./mangacollec-addon-root.crt
+docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./mangatrack-root.crt
 ```
 
 Ne jamais exporter la clé privée de cette CA.
@@ -136,10 +139,10 @@ Ne jamais exporter la clé privée de cette CA.
 ### Changer le mot de passe
 
 Compte créé par l'assistant : **Réglages → Compte et intégrations**. Mot de passe imposé
-par Semaphore : modifier `MANGACOLLEC_ADMIN_PASSWORD` et redéployer. Mode manuel :
+par Semaphore : modifier `MANGATRACK_ADMIN_PASSWORD` et redéployer. Mode manuel :
 
 ```sh
-docker run --rm --user root -v /etc/mangacollec-addon:/bootstrap mangacollec-addon:local \
+docker run --rm --user root -v /etc/mangatrack:/bootstrap mangatrack:local \
   python init_secrets.py --directory /bootstrap --owner 10001 --reset-password
 docker compose restart app
 ```
@@ -151,7 +154,7 @@ remplacer aussi `session_secret` par une nouvelle valeur aléatoire.
 
 1. Discord → salon → *Modifier le salon* → *Intégrations* → *Webhooks* → *Nouveau webhook* → copier l'URL.
 2. La coller dans l'assistant, ou plus tard dans **Réglages → Compte et intégrations**
-   (ou la définir dans Semaphore : `MANGACOLLEC_DISCORD_WEBHOOK`).
+   (ou la définir dans Semaphore : `MANGATRACK_DISCORD_WEBHOOK`).
 3. **Réglages → Alertes Discord → Tester**.
 
 Envois automatiques, chaque jour à partir de `NOTIFY_HOUR` (9 h par défaut) :
@@ -167,7 +170,7 @@ Chaque alerte n'est envoyée qu'une fois.
 
 Renseigner dans `.env` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_FROM`,
 `MAIL_DEFAULT_TO` (destinataire proposé par défaut) ; mettre le mot de passe SMTP dans
-`/etc/mangacollec-addon/smtp_password`, puis `docker compose up -d`.
+`/etc/mangatrack/smtp_password`, puis `docker compose up -d`.
 
 Pour Gmail : mot de passe d'application, `smtp.gmail.com`, port 587, STARTTLS.
 Sans SMTP, les boutons « E-mail » téléchargent le fichier Excel pour un envoi manuel.
@@ -183,14 +186,14 @@ avec `CREATE TABLE IF NOT EXISTS` : les données existantes sont conservées.
 
 ## Sauvegarde et restauration
 
-À sauvegarder ensemble : le volume `mangacollec-addon_manga_data` (compte, clé de
+À sauvegarder ensemble : le volume `mangatrack_manga_data` (compte, clé de
 session, webhook, liste d'achats, prix relevés, réglages, historique des alertes) et
-`/etc/mangacollec-addon`. Les données
+`/etc/mangatrack`. Les données
 MangaCollec elles-mêmes se reconstruisent par une synchronisation.
 
 ```sh
-docker run --rm -v mangacollec-addon_manga_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/mangacollec-addon-data.tgz -C /data .
+docker run --rm -v mangatrack_manga_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/mangatrack-data.tgz -C /data .
 ```
 
 Les scripts `DOCKER/backup_docker_volumes.sh` / `restore_docker_volumes.sh` du dépôt

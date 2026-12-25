@@ -35,7 +35,7 @@ def ics(volumes):
         details = [f'Éditeur : {volume["publisher"]}', f'Prix estimé : {volume["price_new"]:.2f} €']
         if volume.get("isbn"):
             details.append(f'ISBN : {volume["isbn"]}')
-        lines += ["BEGIN:VEVENT", f'UID:{volume["id"]}@mangacollec-addon', f"DTSTAMP:{stamp}",
+        lines += ["BEGIN:VEVENT", f'UID:{volume["id"]}@mangatrack', f"DTSTAMP:{stamp}",
                   f"DTSTART;VALUE=DATE:{day:%Y%m%d}", f"DTEND;VALUE=DATE:{day + timedelta(days=1):%Y%m%d}",
                   f"SUMMARY:{_escape('📚 ' + title)}", f"DESCRIPTION:{_escape(chr(10).join(details))}",
                   "TRANSP:TRANSPARENT", "END:VEVENT"]

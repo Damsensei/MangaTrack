@@ -361,10 +361,10 @@ class BackupTests(Base):
     def test_restore_snapshots_first_and_rebuilds_ledger_of_old_backups(self):
         self.client.put("/api/volumes/v-n1/personal", headers=H, json={"paid_price": 5.5, "purchase_date": "2026-01-02"})
         saved = self.client.get("/api/backup/personal.json").json()
-        self.assertEqual(saved["format"], "mangacollec-addon/personal-v3")
+        self.assertEqual(saved["format"], "mangatrack/personal-v3")
         self.assertEqual(len(saved["tables"]["ledger"]), 1)
         old = json.loads(json.dumps(saved))
-        old["format"] = "mangacollec-addon/personal-v2"
+        old["format"] = "mangacollec-addon/personal-v2"  # ancien nom du projet
         for table in ("ledger", "lists", "list_items"):
             old["tables"].pop(table)
         with db.session() as connection:

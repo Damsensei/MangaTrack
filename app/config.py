@@ -26,7 +26,9 @@ def _float(name, default):
 
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
-DB_PATH = DATA_DIR / "mangacollec-addon.db"
+DB_PATH = DATA_DIR / "mangatrack.db"
+# Nom du fichier avant le renommage en MangaTrack : repris par db.connect().
+LEGACY_DB_NAME = "mangacollec-addon.db"
 
 # Vide = saisi dans l'assistant de première installation.
 MANGACOLLEC_USER = os.getenv("MANGACOLLEC_USER", "")

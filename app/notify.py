@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from . import catalog as catalog_module, config, connectors, db, runtime, shops, timeutil
 
-log = logging.getLogger("mangacollec_addon.notify")
+log = logging.getLogger("mangatrack.notify")
 COLOR = 0xE4572E
 
 

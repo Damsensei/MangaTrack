@@ -178,7 +178,7 @@ class PreMigrationBackupDirTests(unittest.TestCase):
     def test_falls_back_to_data_dir_with_a_log_when_backup_dir_is_unusable(self):
         missing = Path(self.tmp.name) / "absent"
         with mock.patch.dict(os.environ, {"BACKUP_DIR": str(missing)}), \
-                self.assertLogs("mangacollec_addon.migrations", logging.WARNING) as logs:
+                self.assertLogs("mangatrack.migrations", logging.WARNING) as logs:
             target = migrations.backup_before(self.connection, self.db_path, 8)
         self.assertEqual(target.parent, self.data / "backups")
         self.assertIn("BACKUP_DIR", logs.output[0])
@@ -196,7 +196,7 @@ class PreMigrationBackupDirTests(unittest.TestCase):
 
         with mock.patch.dict(os.environ, {"BACKUP_DIR": str(target_dir)}), \
                 mock.patch("app.migrations.sqlite3.connect", side_effect=connect), \
-                self.assertLogs("mangacollec_addon.migrations", logging.WARNING):
+                self.assertLogs("mangatrack.migrations", logging.WARNING):
             target = migrations.backup_before(self.connection, self.db_path, 8)
         self.assertEqual(target.parent, self.data / "backups")
 

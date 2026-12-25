@@ -1,5 +1,17 @@
 # Journal des versions
 
+## Non publié — renommage complet en MangaTrack
+
+- Dépôt autonome `MangaTrack` (sorti de DMS-PROD, historique conservé).
+- Identifiants techniques renommés : projet compose et image `mangatrack`, secrets `MANGATRACK_SECRETS_DIR`
+  (`/etc/mangatrack`), variables Semaphore `MANGATRACK_*`, base `mangatrack.db`, sauvegardes `mangatrack-*`.
+- Compatibilité : `mangacollec-addon.db` est renommée au démarrage si `mangatrack.db` n'existe pas ; les exports
+  `mangacollec-addon/personal-v1` à `v3` restent importables. Les anciennes sauvegardes `mangacollec-addon-*` ne sont
+  plus concernées par la rotation (à supprimer à la main).
+- Déploiement Semaphore : migration automatique des volumes, secrets et sauvegardes (DMS-PROD,
+  `ANSIBLE/playbooks/docker/projects/mangatrack`). Mode manuel : le projet compose s'appelle désormais
+  `mangatrack` ; copier les volumes `mangacollec-addon_*` vers `mangatrack_*` avant `docker compose up`.
+
 ## 4.1.0 — 2026-11-30 (branche main) — prix, valeur, envies, fiche façon BetaSeries
 
 Demandes recueillies dans `docs/BESOINS-4.1.md` ; étude des sources dans `docs/RECHERCHE-SOURCES-4.1.md`.

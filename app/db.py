@@ -4,6 +4,7 @@ import secrets
 import sqlite3
 import threading
 from contextlib import contextmanager
+from pathlib import Path
 
 from . import config, migrations
 
@@ -176,8 +177,24 @@ DEFAULT_SETTINGS = {
 _lock = threading.RLock()
 
 
+def adopt_legacy_db(path):
+    """Renomme la base de l'ancien nom du projet (mangacollec-addon.db, avec ses fichiers
+    -wal et -shm) si la nouvelle n'existe pas encore : aucune donnée perdue au renommage."""
+    path = Path(path)
+    legacy = path.with_name(config.LEGACY_DB_NAME)
+    if path.exists() or path.name == legacy.name or not legacy.exists():
+        return False
+    for suffix in ("-wal", "-shm"):
+        side = legacy.with_name(legacy.name + suffix)
+        if side.exists():
+            side.replace(path.with_name(path.name + suffix))
+    legacy.replace(path)
+    return True
+
+
 def connect():
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    adopt_legacy_db(config.DB_PATH)
     connection = sqlite3.connect(config.DB_PATH, timeout=30, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA journal_mode=WAL")

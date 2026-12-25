@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 from . import config, connectors, db, mangacollec, runtime, timeutil
 
-log = logging.getLogger("mangacollec_addon.sync")
+log = logging.getLogger("mangatrack.sync")
 
 state = {"running": False, "mode": None, "step": "", "done": 0, "total": 0,
          "started_at": None, "finished_at": None, "error": None, "new_volumes": 0}

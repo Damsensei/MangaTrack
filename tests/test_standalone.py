@@ -37,6 +37,26 @@ class MigrationTests(unittest.TestCase):
         db.reset_for_tests()
         self.tmp.cleanup()
 
+    def test_database_under_former_project_name_is_adopted(self):
+        """Base mangacollec-addon.db (avant le renommage en MangaTrack) reprise telle quelle."""
+        config.DB_PATH = config.DATA_DIR / "mangatrack.db"
+        legacy = config.DATA_DIR / config.LEGACY_DB_NAME
+        with closing(sqlite3.connect(legacy)) as connection, connection:
+            connection.execute("CREATE TABLE marker (value TEXT)")
+            connection.execute("INSERT INTO marker VALUES ('conservé')")
+        with db.session() as connection:
+            self.assertEqual(connection.execute("SELECT value FROM marker").fetchone()[0], "conservé")
+        self.assertFalse(legacy.exists())
+        self.assertTrue(config.DB_PATH.exists())
+
+    def test_former_database_is_ignored_when_new_one_exists(self):
+        config.DB_PATH = config.DATA_DIR / "mangatrack.db"
+        config.DB_PATH.write_bytes(b"")
+        legacy = config.DATA_DIR / config.LEGACY_DB_NAME
+        legacy.write_bytes(b"ancien")
+        self.assertFalse(db.adopt_legacy_db(config.DB_PATH))
+        self.assertEqual(legacy.read_bytes(), b"ancien")
+
     def test_legacy_database_migrates_without_loss_and_with_backup(self):
         legacy = sqlite3.connect(config.DB_PATH)
         legacy.executescript(LEGACY_SCHEMA)
@@ -174,7 +194,7 @@ class StandaloneTests(Base):
 
     def test_old_v1_backup_still_restores(self):
         saved = self.client.get("/api/backup/personal.json").json()
-        saved["format"] = "mangacollec-addon/personal-v1"
+        saved["format"] = "mangacollec-addon/personal-v1"  # ancien nom du projet
         self.assertEqual(self.client.post("/api/backup/restore", headers=H, content=json.dumps(saved)).status_code, 200)
 
     def test_order_receive_refund_without_double_counting(self):

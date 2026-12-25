@@ -1,6 +1,6 @@
 # Comparatif des gestionnaires de collection manga
 
-Analyse menée le 28/11/2026 pour positionner MangaCollec Addon. Sources publiques
+Analyse menée le 28/11/2026 pour positionner MangaTrack. Sources publiques
 (pages des éditeurs, fiches App Store, articles) ; certaines fonctionnalités de
 BDGest' Online et Himiko n'ont pas pu être confirmées et sont signalées comme telles.
 
@@ -18,7 +18,7 @@ BDGest' Online et Himiko n'ont pas pu être confirmées et sont signalées comme
 
 ## Matrice : ce qui existe ailleurs et notre réponse
 
-| Fonctionnalité | Vu chez | MangaCollec Addon |
+| Fonctionnalité | Vu chez | MangaTrack |
 | --- | --- | --- |
 | Collection, éditions, tomes | tous | ✅ (+ fiche série avec grilles) |
 | Liste d'achats distincte | Nautiljon, MangaCollec | ✅ Budget → liste d'achats, plan d'achat automatique |

@@ -82,7 +82,7 @@ figure dans l'extrait (« prix sur le site » sinon).
 
 ### Option « UA navigateur »
 
-Par défaut, l'application s'annonce honnêtement (`MangaCollec-Addon/1.0`). Une boutique
+Par défaut, l'application s'annonce honnêtement (`MangaTrack/1.0`). Une boutique
 peut être réglée pour utiliser un User-Agent de navigateur (case « UA navigateur »,
 désactivée par défaut) : c'est **votre choix**, à faire en connaissance de cause et dans
 le respect des conditions du site. Aucun autre mécanisme de protection n'est contourné.

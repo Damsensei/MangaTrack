@@ -33,7 +33,7 @@ from datetime import timedelta
 
 from . import catalog as catalog_module, config, connectors, db, runtime, shops, timeutil
 
-log = logging.getLogger("mangacollec_addon.pricing")
+log = logging.getLogger("mangatrack.pricing")
 
 TIMEOUT = 8               # secondes par requête (relevés en tâche de fond)
 SEARCH_TIMEOUT = 4        # secondes par requête en mode magasin

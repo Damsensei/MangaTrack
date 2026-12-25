@@ -316,7 +316,7 @@ const Features = (() => {
       <label class="mt">Restaurer une sauvegarde personnelle<input type="file" accept="application/json,.json" data-restore-file></label>`;
     backupCard.querySelectorAll("[data-bk]").forEach((b) => b.addEventListener("click", () => guarded(b, async () => {
       const path = b.dataset.bk === "full" ? "/api/backup/full.sqlite" : "/api/backup/personal.json";
-      await download(await api(path), b.dataset.bk === "full" ? "mangacollec-addon.db" : "mangacollec-addon-perso.json");
+      await download(await api(path), b.dataset.bk === "full" ? "mangatrack.db" : "mangatrack-perso.json");
     })));
     $("[data-restore-file]", backupCard).addEventListener("change", (e) => guarded(null, async () => {
       const file = e.target.files[0];

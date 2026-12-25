@@ -41,7 +41,7 @@ class SearchBrowserTests(base.BrowserTests):
         cls.lame_id = next(e["series_id"] for e in api.get("/api/data").json()["editions"] if e["series"] == "Lame d'Encre")
         context.close()
         # Descriptif déjà en cache (ancien : l'actualisation échouera, connecteurs coupés).
-        with closing(sqlite3.connect(f"{cls.tmp.name}/mangacollec-addon.db")) as connection, connection:
+        with closing(sqlite3.connect(f"{cls.tmp.name}/mangatrack.db")) as connection, connection:
             connection.execute(
                 "INSERT OR REPLACE INTO series_info(series_id, anilist_id, anilist_json, anilist_at, anilist_manual, wiki_json, wiki_at) "
                 "VALUES(?,?,?,?,0,?,?)", (cls.lame_id, 99, json.dumps(CACHED_ANILIST), "2000-01-01T00:00:00+00:00",

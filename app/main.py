@@ -308,7 +308,7 @@ class PasswordInput(BaseModel):
 def account_password(values: PasswordInput):
     found = auth.credentials()
     if found[2] != "assistant":
-        raise HTTPException(status_code=400, detail="Mot de passe géré par un secret de déploiement (MANGACOLLEC_ADMIN_PASSWORD).")
+        raise HTTPException(status_code=400, detail="Mot de passe géré par un secret de déploiement (MANGATRACK_ADMIN_PASSWORD).")
     if not auth.verify_password(found[0], values.current):
         raise HTTPException(status_code=403, detail="Mot de passe actuel incorrect.")
     auth.change_password(values.new)  # révoque toutes les sessions existantes

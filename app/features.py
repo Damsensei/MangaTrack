@@ -360,7 +360,7 @@ def backup_full(secrets: bool = False):
     `?secrets=1` : copie intégrale, à conserver comme un mot de passe."""
     suffix = "" if secrets else "-sans-secrets"
     return Response(backup.sqlite_bytes(include_secrets=secrets), media_type="application/vnd.sqlite3",
-                    headers={"Content-Disposition": f'attachment; filename="mangacollec-addon-{timeutil.today()}{suffix}.db"',
+                    headers={"Content-Disposition": f'attachment; filename="mangatrack-{timeutil.today()}{suffix}.db"',
                              "X-Backup-Secrets": "inclus" if secrets else "exclus"})
 
 
@@ -368,7 +368,7 @@ def backup_full(secrets: bool = False):
 def backup_personal():
     content = json.dumps(backup.personal_json(), ensure_ascii=False, indent=1)
     return Response(content, media_type="application/json",
-                    headers={"Content-Disposition": f'attachment; filename="mangacollec-addon-perso-{timeutil.today()}.json"'})
+                    headers={"Content-Disposition": f'attachment; filename="mangatrack-perso-{timeutil.today()}.json"'})
 
 
 @router.post("/api/backup/restore", dependencies=Auth)

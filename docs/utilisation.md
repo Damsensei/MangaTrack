@@ -248,7 +248,7 @@ prix indicatif, ISBN et liens boutiques. « Nouvelle adresse » révoque l'ancie
 Réglages → **Sauvegardes** : « Sauvegarde personnelle (.json) » (liste, notes,
 exemplaires, prêts, mode local, réglages, prix), « Base complète (.db) », et restauration
 d'une sauvegarde personnelle. Sauvegarde automatique chaque nuit dans le dossier
-`mangacollec_backup_dir` (NAS possible), 14 conservées.
+`mangatrack_backup_dir` (NAS possible), 14 conservées.
 
 ## Prix (comparateur de boutiques)
 

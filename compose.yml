@@ -1,7 +1,7 @@
-name: mangacollec-addon
+name: mangatrack
 services:
   app:
-    image: mangacollec-addon:local
+    image: mangatrack:local
     build: .
     restart: unless-stopped
     environment:
@@ -31,7 +31,7 @@ services:
     volumes:
       - manga_data:/data
       # Secrets facultatifs (vides ou absents = assistant de première installation).
-      - ${MANGACOLLEC_ADDON_SECRETS_DIR:-./secrets}:/run/secrets:ro
+      - ${MANGATRACK_SECRETS_DIR:-./secrets}:/run/secrets:ro
       # Doit être inscriptible par l'UID 10001 (créé ainsi par Ansible).
       - ${BACKUP_HOST_DIR:-./backups}:/backups
     read_only: true

@@ -4,7 +4,7 @@ import threading
 
 from . import backup, config, db, enrich, notify, runtime, sync, timeutil
 
-log = logging.getLogger("mangacollec_addon.scheduler")
+log = logging.getLogger("mangatrack.scheduler")
 _stop = threading.Event()
 
 

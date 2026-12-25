@@ -198,7 +198,7 @@ class GiftAndBackupTests(Base):
         self.assertTrue(self.client.get("/api/backup/full.sqlite").content.startswith(b"SQLite format 3"))
         with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, {"BACKUP_DIR": directory}):
             self.assertIsNotNone(backup.run_scheduled())
-            self.assertEqual(len(list(Path(directory).glob("mangacollec-addon-*"))), 2)
+            self.assertEqual(len(list(Path(directory).glob("mangatrack-*"))), 2)
 
 
 if __name__ == "__main__":
