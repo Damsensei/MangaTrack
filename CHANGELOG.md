@@ -1,5 +1,18 @@
 # Journal des versions
 
+## Non publié — écarts entre sources
+
+- **Paramètres › Écarts entre sources** : MangaTrack compare votre collection (tomes possédés, éditions suivies,
+  coffrets) à la dernière lecture de chaque site synchronisé (MangaCollec pour l'instant) et liste chaque différence
+  avec les deux valeurs.
+- Arbitrage écart par écart ou en lot : **Garder MangaTrack** (le changement passe dans « À reporter sur MangaCollec »,
+  avec un lien vers la page de la série), **Reprendre MangaCollec** (MangaTrack prend la valeur du site, après
+  confirmation si des tomes sortent de la collection), **Ignorer**. Rien n'est écrit sur MangaCollec.
+- La synchronisation suivante vérifie les reports : un changement fait sur MangaCollec sort de la liste tout seul
+  (« N report(s) vérifié(s) » dans le journal de synchro). Une décision devient caduque si l'élément change dans MangaTrack.
+- Migration v13 : table `source_decisions` (sauvegardée dans l'export personnel). API : `GET /api/sources/diff`,
+  `POST /api/sources/diff/decisions`.
+
 ## Non publié — renommage complet en MangaTrack
 
 - Dépôt autonome `MangaTrack` (sorti de DMS-PROD, historique conservé).

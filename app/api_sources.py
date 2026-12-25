@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
 
-from . import auth, capture, db, references
+from . import auth, capture, db, references, sources_diff
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -43,6 +43,34 @@ def series_external_links(series_id: str):
 @router.get("/api/series/{series_id}/concordance", dependencies=Auth)
 def series_concordance(series_id: str):
     return {"series_id": series_id, **_series(references.concordance, series_id)}
+
+
+# ---- écarts entre sources ------------------------------------------------------------------------
+@router.get("/api/sources/diff", dependencies=Auth)
+def sources_diff_report():
+    """Écarts entre MangaTrack et chaque source synchronisée, décisions et changements à reporter."""
+    return sources_diff.report()
+
+
+class DiffRef(BaseModel):
+    kind: Literal["volume", "edition", "box"]
+    ref_id: str = Field(min_length=1, max_length=80)
+
+
+class DiffDecisionInput(BaseModel):
+    source: str = Field(pattern=r"^[a-z0-9_-]{1,40}$")
+    choice: Literal["push", "source", "ignore", "reset"]
+    items: list[DiffRef] = Field(min_length=1, max_length=5000)
+
+
+@router.post("/api/sources/diff/decisions", dependencies=Auth)
+def sources_diff_decide(values: DiffDecisionInput):
+    """push : MangaTrack fait foi (à reporter) ; source : reprendre la source dans MangaTrack ;
+    ignore : écart assumé ; reset : annuler la décision."""
+    try:
+        return sources_diff.decide(values.source, values.choice, [(i.kind, i.ref_id) for i in values.items])
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 # ---- capture de prix -----------------------------------------------------------------------------

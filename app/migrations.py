@@ -251,8 +251,19 @@ def _v12(connection):
         log.info("Prix : %s relevé(s) repris comme captures", marked)
 
 
+def _v13(connection):
+    """Arbitrage des écarts entre MangaTrack et les sources synchronisées (app/sources_diff.py).
+    choice : push (à reporter sur la source) | ignore ; expected : valeur MangaTrack au moment du choix (JSON)."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS source_decisions (
+        source TEXT NOT NULL, kind TEXT NOT NULL, ref_id TEXT NOT NULL, choice TEXT NOT NULL,
+        expected TEXT NOT NULL, decided_at TEXT NOT NULL, PRIMARY KEY (source, kind, ref_id)
+    )
+    """)
+
+
 MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9), (10, _v10),
-              (11, _v11), (12, _v12)]
+              (11, _v11), (12, _v12), (13, _v13)]
 LATEST = MIGRATIONS[-1][0]
 
 

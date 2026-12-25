@@ -74,3 +74,12 @@ Suites possibles : choix de l'édition dans « Ajouter à mes achats » quand un
 | P2 | Graphiste | À 390 px, signaler que les onglets débordent et faire défiler le conteneur pour rendre tout onglet focalisé entièrement visible. Vérifier Collection, Achats et Statistiques. |
 | P3 | Graphiste | Réduire les blancs du tableau de bord desktop et garder le numéro de tome lisible quand le titre d’une sortie est tronqué. |
 | P3 | Validation | Rendre chaque test de lecture indépendant de l’état laissé par le précédent. Exécuter simple puis masse, masse puis simple et chaque test seul. |
+
+## Écarts entre sources (26 décembre 2026)
+
+| Prio | Élément | Critère d'acceptation | Motif du report |
+| --- | --- | --- | --- |
+| P1 | Favori « Envoyer à MangaCollec » : exécuté par l'utilisateur sur mangacollec.com, dans sa session, il applique la liste « À reporter » via le client du site | depuis la liste, un clic sur le favori coche les tomes ; la synchro suivante vide la liste | relever d'abord, avec l'utilisateur, les appels faits par le site quand il coche un tome (sans transmettre de jeton) ; aucune écriture depuis le serveur, aucun contournement |
+| P2 | Deuxième source comparable (ex. un autre site de suivi) | une entrée de `sources_diff.SOURCES` avec `snapshot` et `url` ; écarts affichés par source | aucun autre site lu à ce jour |
+| P2 | Indicateur d'écarts à arbitrer sur l'Accueil ou dans la navigation | compteur `to_decide` visible sans ouvrir Paramètres | interface à concevoir |
+| P2 | Rapprocher l'outbox « ⇄ À reporter » (outil MangaCollec) de la liste vérifiée | un seul endroit pour les reports MangaCollec | l'outbox couvre aussi les outils sans synchro (Nautiljon, Manga-news) |

@@ -24,7 +24,8 @@ ACCEPTED = LEGACY + ("mangatrack/personal-v1", "mangatrack/personal-v2", FORMAT)
 PERSONAL_TABLES = ["todos", "series_personal", "volume_notes", "loans", "local_follows", "local_possessions",
                    "edition_prices", "reading", "dismissed", "settings", "prices", "price_history", "series_info",
                    "outbox", "imports", "overrides", "external_ids", "local_box_possessions", "copies",
-                   "connectors", "budgets", "reads", "reading_queue", "ledger", "lists", "list_items"]
+                   "connectors", "budgets", "reads", "reading_queue", "ledger", "lists", "list_items",
+                   "source_decisions"]
 # Secrets retirés de la copie .db téléchargée par défaut : qui détient le fichier ne peut ni
 # forger une session ni utiliser le webhook, les clés ou les adresses secrètes.
 SECRET_META = ("session_secret", "session_version", "discord_webhook", "brave_api_key", "calendar_token", "gift_token")

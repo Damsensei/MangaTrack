@@ -22,6 +22,18 @@ précédentes restent consultables. L'adaptation se fait dans `app/mangacollec.p
 Usage strictement personnel : respecter les conditions d'utilisation de MangaCollec et
 ne pas réduire `SYNC_DELAY_SECONDS`.
 
+### Écarts et report vers MangaCollec
+
+Paramètres › Écarts entre sources compare la collection MangaTrack à la dernière copie lue de
+MangaCollec (`app/sources_diff.py`) ; aucune requête n'est faite pour cela. **MangaTrack n'écrit
+jamais sur MangaCollec** : le site n'a pas d'API d'écriture officielle, et l'API de son application
+refuse les clients tiers (en-têtes d'application signés, jeton et épreuve de calcul anti-robot,
+constat du projet Librarius en décembre 2026). La reproduire reviendrait à contourner cette
+protection, ce que le projet exclut. Les changements « à reporter » sont donc faits par
+l'utilisateur sur le site, guidé par la liste et ses liens ; la synchronisation suivante les vérifie.
+Piste étudiée ensuite : un favori exécuté par l'utilisateur sur mangacollec.com, dans sa propre
+session, qui appliquerait la liste via le client du site (voir `docs/BACKLOG.md`).
+
 ## Valeur de la collection
 
 MangaCollec ne publie **aucun prix**. La valeur est une **estimation** :

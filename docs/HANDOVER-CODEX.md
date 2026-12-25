@@ -145,3 +145,11 @@ Référence : main à f995770. Ce commit ajoute le brief du lot 4.2 ; l’applic
 Contrôle CSS : python tools/check_css_classes.py → 0 classe sans règle. Les connecteurs réels, la production, les coffrets importés réels et l’exécution sur appareil mobile physique ne font pas partie de cette validation.
 
 - **Lecture : rejeu et date.** Avec la fixture API, POST /api/volumes/v-n1/read avec date 2020-03-01, puis POST avec read=true sans date. Deux réponses 200, date finale 2026-11-30. Le défaut d’idempotence peut déplacer l’activité à la date du rejeu (app/reading.py). Les trois tests API Lecture existants passent.
+
+## Écarts entre sources — 26 décembre 2026 (Claude)
+
+Demande : comparer MangaTrack et MangaCollec (puis d'autres sites), indiquer les différences, et qu'un ajout dans MangaTrack arrive sur MangaCollec. L'écriture serveur vers MangaCollec est écartée : l'API de l'application est protégée contre les clients tiers (jeton, en-têtes signés, épreuve anti-robot), la reproduire serait un contournement. L'utilisateur a validé l'arbitrage écart par écart et le report assisté vérifié par la synchro.
+
+- **Fichiers** : `app/sources_diff.py` (nouveau : état effectif via `catalog.Catalog`, comparaison, décisions, `reconcile`), `app/api_sources.py` (2 routes), `app/sync.py` (appel de `reconcile` après lecture de la collection, erreurs isolées), `app/migrations.py` (v13 `source_decisions`), `app/backup.py` (table dans l'export personnel), `app/static/v4/pages/parametres.js` (rubrique `#/parametres/ecarts`, bouton « Voir les écarts » sur la carte MangaCollec), `tests/test_sources_diff.py` (12 tests), `tests/test_sources.py` (le test v12 attend les migrations jusqu'à `LATEST`).
+- **Contrat** : voir `docs/API-V4.md` § Écarts entre sources. Ajouter une source = une entrée de `SOURCES` (`snapshot`, `last_sync`, `url`). « Reprendre la source » écrit une saisie locale, supprimée si elle égale la copie MangaCollec (couche de base).
+- **Limites** : la rubrique n'a pas été testée dans un navigateur (pas de Chromium/Playwright dans l'environnement) ; seuls la syntaxe JS et le contrôle CSS ont été exécutés. Les écarts ne portent pas sur les lectures (absentes de la page publique MangaCollec). Le favori d'envoi reste à faire (BACKLOG).

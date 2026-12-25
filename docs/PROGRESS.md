@@ -120,3 +120,10 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 
 - Trois profils ont testé la 4.1 à f995770 sur bases fictives : collectionneur expert, graphiste et lecteur geek. Les preuves et critères sont dans HANDOVER-CODEX.md et BACKLOG.md.
 - Points nouveaux à traiter au lot 4.2 : doublons dans une même édition, disparition du débit d’un coffret au retrait de possession, accès à la pile sans réseau, découverte des onglets mobiles et compacité de la fiche. Maintenir les priorités déjà identifiées sur le prix payé et les sauvegardes.
+
+## Écarts entre sources — 26 décembre 2026 (Claude)
+
+- Livré : comparaison MangaTrack ↔ MangaCollec (tomes, éditions suivies, coffrets), arbitrage par écart ou en lot (garder MangaTrack / reprendre la source / ignorer), liste « À reporter » avec liens, vérification automatique à la synchro suivante. Migration v13.
+- Tests exécutés (Python 3.14.3, venv jetable hors dépôt avec `requirements.txt` + httpx) : `python -m unittest tests.test_sources_diff` → 12 réussis (dont reprise v12 → v13 sans perte, idempotente) ; `python -m unittest discover -s tests -t .` → 293 tests, 0 échec, 62 ignorés (navigateur) — référence avant le lot : 281 réussis ; `MigrationV12Tests` attend désormais les migrations jusqu'à `LATEST` ; `tests.test_css_classes` → OK ; `node --input-type=module --check` sur `parametres.js` → OK.
+- Non testé : rubrique dans un navigateur (E2E non lancés, Chromium absent), MangaCollec réel.
+- Prochaine action : essai manuel de la rubrique avec `tools/devserver.py` sur profil fictif, puis favori « Envoyer à MangaCollec » (BACKLOG).

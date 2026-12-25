@@ -10,7 +10,7 @@ import logging
 import threading
 from datetime import datetime, timedelta
 
-from . import config, connectors, db, mangacollec, runtime, timeutil
+from . import config, connectors, db, mangacollec, runtime, sources_diff, timeutil
 
 log = logging.getLogger("mangatrack.sync")
 
@@ -153,6 +153,7 @@ def run(mode="complet", client=None, notifier=None):
                  finished_at=None, error=None, new_volumes=0)
     new_volumes = []
     errors = []
+    reported = 0
     try:
         with db.session() as connection:
             initial = db.get_meta(connection, "initial_sync_done") != "1"
@@ -168,6 +169,12 @@ def run(mode="complet", client=None, notifier=None):
                 store_collection(connection, collection)
                 db.set_meta(connection, "user", json.dumps(collection["user"], ensure_ascii=False))
                 db.set_meta(connection, "last_collection_sync", timeutil.now_iso())
+            try:
+                with db.session() as connection:
+                    # Écarts « à reporter » désormais présents sur MangaCollec : fermés d'eux-mêmes.
+                    reported = sources_diff.reconcile(connection)
+            except Exception:  # noqa: BLE001 - la vérification ne doit jamais faire échouer la synchro
+                log.exception("Vérification des écarts entre sources en échec")
         else:
             # Mode 100 % local : pas de profil MangaCollec, seules les pages série publiques
             # des éditions suivies localement sont relues (tomes, dates, ISBN).
@@ -215,6 +222,8 @@ def run(mode="complet", client=None, notifier=None):
             notifier(followed_new)
         status = "ok" if not errors else "partiel"
         detail = f"{client.requests} pages lues, {len(followed_new)} nouveaux tomes suivis"
+        if reported:
+            detail += f", {reported} report(s) vérifié(s) sur MangaCollec"
         if errors:
             detail += f", {len(errors)} erreurs : " + " ; ".join(errors[:5])
     except Exception as error:  # noqa: BLE001 - le journal de synchro doit tout capturer

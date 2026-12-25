@@ -37,6 +37,7 @@ dossier avec `DATA_DIR`.
 | `local_follows` | suivi local : 1 suivi, 0 abandonné, −1 retiré — **prioritaire** |
 | `local_possessions` | possession locale : 1 / 0 — **prioritaire** |
 | `local_box_possessions` | possession locale d'un coffret — **prioritaire** |
+| `source_decisions` | arbitrage d'un écart avec une source (v13) : `source`, `kind` (`volume`/`edition`/`box`), `ref_id`, `choice` (`push` à reporter, `ignore`), `expected` (valeur MangaTrack au moment du choix, JSON), `decided_at` |
 | `volume_notes` | premier exemplaire : prix payé, date d'achat, boutique, état, particularités, emplacement |
 | `copies` | exemplaires supplémentaires : état, emplacement, prix, statut `possede`/`a_vendre`/`vendu`, prix et date de revente |
 | `loans`, `series_personal` | prêts ; note, avis, priorité (1-3) et favori d'une série (v8) ; `wish` : série non possédée en envie (v11, `GET /api/wishlist`) |
@@ -97,6 +98,7 @@ l'interface, `GET/PUT /api/preferences`, 20 000 caractères et 6 niveaux au maxi
 | 10 | `book_info(isbn, source, status, price, currency, payload, fetched_at)` : fiches Google Books en cache (résumé, prix catalogue en euros) pour la valeur estimée |
 | 11 | `series_personal.wish` (envies, défaut 0) ; `series.demographic` (démographie saisie d'une série locale ; NULL = détection). Ajouts de colonnes seulement, aucune donnée modifiée |
 | 12 | `prices.source` (provenance du relevé, NULL pour l'existant). Reprise du journal temporaire `meta.price_captures` (captures enregistrées avant la v12) : les relevés encore identiques (tome, boutique, état, prix, date) passent en `capture`, puis la clé est supprimée. Aucun prix modifié |
+| 13 | `source_decisions` (arbitrage des écarts entre MangaTrack et les sources). Création de table seulement |
 | 9 | `ledger.booked_on` renseigné pour les lignes sans date (prix saisi sans date d'achat : compté dans Stats mais dans aucun mois du Budget) : date d'achat de la source, sinon sa date de saisie, sinon création de la ligne, sinon jour de la reprise. Seule la date change (mêmes lignes, mêmes montants) |
 
 Procédure : sauvegarde `pre-migration-vN-*.db` dans `BACKUP_DIR` (volume `/backups`, hors du volume

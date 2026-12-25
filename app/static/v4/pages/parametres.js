@@ -1,5 +1,5 @@
 /* Paramètres — chaque réglage existe à un seul endroit (R-12).
-   Rubriques : Ma collection et données · Budget, prix et boutiques · Notifications · Connecteurs ·
+   Rubriques : Ma collection et données · Budget, prix et boutiques · Notifications · Connecteurs · Écarts entre sources ·
    Apparence · Compte · Avancé (interrupteur : système, journal, connecteurs détaillés, report ⇄).
    Routes : #/parametres (liste sur mobile, 1re rubrique sur grand écran), #/parametres/<rubrique>.
    N'utilise que des routes API existantes. */
@@ -20,6 +20,7 @@ const SECTIONS = [
   { id: "prix", label: "Budget, prix et boutiques", hint: "Budget du mois, prix par défaut, boutiques", icon: "euro", render: renderPrices },
   { id: "notifications", label: "Notifications", hint: "Discord, e-mail", icon: "bell", render: renderNotifications },
   { id: "connecteurs", label: "Connecteurs", hint: "Sites et services externes, tous facultatifs", icon: "plug", render: renderConnectors },
+  { id: "ecarts", label: "Écarts entre sources", hint: "Comparer MangaTrack et les sites synchronisés", icon: "sync", render: renderDiffs },
   { id: "apparence", label: "Apparence", hint: "Thème clair, sombre ou automatique", icon: "palette", render: renderAppearance },
   { id: "compte", label: "Compte", hint: "Mot de passe, application, déconnexion", icon: "user", render: renderAccount },
   { id: "avance", label: "Avancé", hint: "Système, journal, intégrations", icon: "terminal", render: renderAdvanced },
@@ -515,10 +516,109 @@ async function renderConnectors(redraw) {
         Button({ label: "Adopter en local", icon: "download", variant: "primary", title: "Copie suivis et possessions dans votre collection : vous pourrez ensuite désactiver MangaCollec sans rien perdre.",
           onClick: (e) => guard(e.currentTarget, async () => { const r = await send("/api/sources/mangacollec/adopt", "POST", {}); toast(`Adopté : ${r.summary}.`, { tone: "success" }); await store.load({ force: true }); redraw(); }) }),
         mc.enabled ? Button({ label: "Synchroniser…", icon: "sync", attrs: { "aria-haspopup": "menu" }, onClick: (e) => syncMenu(e.currentTarget) }) : null,
+        mc.enabled ? Button({ label: "Voir les écarts", icon: "list", href: "#/parametres/ecarts" }) : null,
         Button({ label: mc.enabled ? "Désactiver la source" : "Réactiver la source", variant: mc.enabled ? "danger" : "secondary", onClick: async (e) => {
           if (mc.enabled && !await confirmDialog({ title: "Désactiver MangaCollec ?", text: "Sans « Adopter en local » au préalable, ses tomes disparaissent de la collection (réversible en réactivant).", confirmLabel: "Désactiver", danger: true })) return;
           await guard(e.currentTarget, async () => { await send("/api/sources/mangacollec", "PUT", { enabled: !mc.enabled }); await store.load({ force: true }); redraw(); });
         } }))));
+  }
+  return parts;
+}
+
+// ------------------------------------------------------------------ Écarts entre sources
+// GET /api/sources/diff, POST /api/sources/diff/decisions (app/sources_diff.py). Rien n'est écrit
+// sur les sites : « Garder MangaTrack » met l'écart dans la liste à reporter, que la synchronisation
+// suivante vérifie et ferme d'elle-même.
+function diffLabel(item) {
+  const where = [item.series_title, item.edition_title].filter(Boolean).join(" — ");
+  if (item.kind === "volume") return `${where} — t. ${item.number ?? "?"}`;
+  if (item.kind === "box") return `${where} — ${item.box_title}`;
+  return `${where} — suivi de l'édition`;
+}
+
+const refOf = (item) => ({ kind: item.kind, ref_id: item.ref_id });
+
+async function decideDiffs(button, source, choice, items, redraw) {
+  const r = await guard(button, () => send("/api/sources/diff/decisions", "POST", { source: source.id, choice, items: items.map(refOf) }));
+  if (!r) return;
+  const notes = [];
+  if (r.not_pushable) notes.push(`${plural(r.not_pushable, "élément créé", "éléments créés")} dans MangaTrack, absent${r.not_pushable > 1 ? "s" : ""} de ${source.name}`);
+  if (r.skipped) notes.push(`${plural(r.skipped, "écart déjà résolu", "écarts déjà résolus")}`);
+  toast(`${plural(r.applied, "écart traité", "écarts traités")}${notes.length ? ` (${notes.join(", ")})` : ""}.`, { tone: "success" });
+  if (choice === "source") await store.load({ force: true });
+  redraw();
+}
+
+async function renderDiffs(redraw) {
+  const data = await get("/api/sources/diff");
+  const parts = [Notice({ text: "MangaTrack compare votre collection à la dernière lecture de chaque site synchronisé. Rien n'est écrit sur les sites : les changements à reporter sont listés avec un lien, puis la synchronisation suivante vérifie qu'ils sont faits." })];
+  for (const source of data.sources) {
+    if (!source.available) {
+      parts.push(card(source.name, source.reason, h("div", {}, Button({ label: "Gérer les connecteurs", icon: "plug", href: "#/parametres/connecteurs" }))));
+      continue;
+    }
+    const synced = source.last_sync ? `Dernière lecture ${dateTime(source.last_sync)}.` : "Jamais lu.";
+    const verify = Button({ label: "Synchroniser pour vérifier", icon: "sync", onClick: (e) => guard(e.currentTarget, async () => {
+      await send("/api/sync", "POST", { mode: "rapide" });
+      window.dispatchEvent(new CustomEvent("mt4:sync"));
+      toast("Synchronisation lancée : rouvrez cette page à la fin pour voir les reports vérifiés.");
+    }) });
+
+    if (!source.counts.total) {
+      parts.push(card(source.name, synced, h("div", { class: "row" }, Tag("Identique à MangaTrack", { tone: "read", icon: "check" })), h("div", {}, verify)));
+      continue;
+    }
+
+    // À reporter sur le site : une ligne par série, lien direct vers sa page.
+    if (source.outgoing.length) {
+      const pushed = source.items.filter((i) => i.decision === "push");
+      parts.push(card(`À reporter sur ${source.name} (${source.counts.push})`,
+        `Faites ces changements sur ${source.name}, puis synchronisez : MangaTrack retire de la liste ce qui est fait.`,
+        h("ul", { class: "list" }, source.outgoing.map((group) => h("li", { class: "list-row outbox-row" },
+          h("span", { class: "list-row-main" }, h("strong", { text: group.series_title }), ...group.lines.map((line) => h("small", { text: line }))),
+          h("div", { class: "btn-row" },
+            group.url ? Button({ label: `Ouvrir sur ${source.name}`, icon: "external", size: "small", href: group.url, attrs: { target: "_blank", rel: "noopener noreferrer" } }) : null,
+            Button({ label: "Annuler", variant: "ghost", size: "small", onClick: (e) => decideDiffs(e.currentTarget, source, "reset", pushed.filter((i) => (i.series_id || "") === (group.series_id || "")), redraw) }))))),
+        h("div", {}, verify)));
+    }
+
+    // Écarts à arbitrer : sélection puis choix commun.
+    const open = source.items.filter((i) => !i.decision);
+    if (open.length) {
+      const checks = open.map((item) => ({ item, box: h("input", { type: "checkbox" }) }));
+      const selected = () => checks.filter((c) => c.box.checked).map((c) => c.item);
+      const act = (choice) => async (e) => {
+        const items = selected();
+        if (!items.length) { toast("Cochez au moins un écart."); return; }
+        if (choice === "source") {
+          const lost = items.filter((i) => i.mangatrack && !i.source).length;
+          if (lost && !await confirmDialog({ title: `Reprendre ${source.name} ?`, text: `${plural(lost, "élément sera retiré", "éléments seront retirés")} de MangaTrack pour correspondre à ${source.name}.`, confirmLabel: "Reprendre", danger: true })) return;
+        }
+        decideDiffs(e.currentTarget, source, choice, items, redraw);
+      };
+      const all = Check({ label: "Tout sélectionner", onChange: (checked) => { for (const c of checks) c.box.checked = checked; } });
+      parts.push(card(`Écarts à arbitrer avec ${source.name} (${open.length})`, synced,
+        h("div", { class: "btn-row" }, all),
+        h("ul", { class: "list" }, checks.map(({ item, box }) => h("li", { class: "list-row" },
+          h("label", { class: "check" }, box, h("span", { class: "list-row-main" },
+            h("strong", { text: diffLabel(item) }),
+            h("small", { text: `MangaTrack : ${item.mangatrack_label} · ${source.name} : ${item.source_label}` }))),
+          item.series_removed ? Tag("Série retirée", { tone: "unreleased", title: "Série retirée de votre collection MangaTrack" }) : null,
+          item.pushable ? null : Tag(`Absent de ${source.name}`, { tone: "missing", title: "Créé dans MangaTrack : ne peut pas être reporté" })))),
+        h("div", { class: "btn-row" },
+          Button({ label: "Garder MangaTrack", icon: "check", variant: "primary", title: `Ajoute à la liste « À reporter sur ${source.name} »`, onClick: act("push") }),
+          Button({ label: `Reprendre ${source.name}`, icon: "download", title: `MangaTrack prend la valeur de ${source.name}`, onClick: act("source") }),
+          Button({ label: "Ignorer", variant: "ghost", title: "Écart assumé : il n'est plus proposé", onClick: act("ignore") }))));
+    }
+
+    const ignored = source.items.filter((i) => i.decision === "ignore");
+    if (ignored.length) {
+      parts.push(card(`Écarts ignorés (${ignored.length})`, null,
+        h("ul", { class: "list" }, ignored.map((item) => h("li", { class: "list-row" },
+          h("span", { class: "list-row-main" }, h("span", { text: diffLabel(item) }),
+            h("small", { text: `MangaTrack : ${item.mangatrack_label} · ${source.name} : ${item.source_label}` })),
+          Button({ label: "Ne plus ignorer", variant: "ghost", size: "small", onClick: (e) => decideDiffs(e.currentTarget, source, "reset", [item], redraw) }))))));
+    }
   }
   return parts;
 }
