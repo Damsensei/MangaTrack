@@ -85,7 +85,7 @@ a.todo-title:hover, button.todo-title:hover { color: var(--brand); text-decorati
 .budget-hero.is-over { border-color: var(--st-missing); }
 .budget-hero .stat-value { font-size: var(--fs-3xl); }
 .budget-hero .budget-small-value { font-size: var(--fs-xl); }
-.budget-stats { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
+.budget-stats { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
 .budget-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .card.budget-stat { padding: var(--sp-3) var(--sp-4); }
 .budget-stat .stat-value { font-size: var(--fs-xl); }

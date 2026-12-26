@@ -2,6 +2,13 @@
 
 ## Non publié — interface ordinateur, accueil, mises à jour, préparation mobile
 
+- **Budget recentré** : Achats › Budget ne parle plus que de ce que vous mettez de côté. La carte « Payé
+  réel et valeur estimée » (et sa répartition par source) en est retirée ; son tableau par catégorie,
+  série ou éditeur passe dans Statistiques › Finances (« Valeur actuelle par groupe »), qui montrait déjà
+  la valeur de la collection. Trois tuiles au lieu de six (payé, engagé, sorties prévues : le budget et le
+  reste sont dans l'en-tête) et une carte **« Pour compléter vos séries »** : coût des tomes manquants et
+  nombre de mois au budget actuel, avec un lien vers le plan d'achat.
+
 - **Mode ordinateur** (grand écran et souris) : barre latérale complète avec les sous-écrans de Collection,
   Achats, Statistiques et Paramètres (les onglets de page disparaissent), pastille du nombre d'écarts à
   arbitrer, barre qui reste visible au défilement, contenu sur **toute la largeur** de l'écran.

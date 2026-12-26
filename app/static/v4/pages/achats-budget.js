@@ -3,7 +3,9 @@
    - payé = registre des dépenses (achats + port − remboursements) ;
    - engagé = commandes en cours + précommandes imputées au mois (pas encore payées) ;
    - sorties prévues = tomes suivis à paraître ce mois, au prix public ou estimé (pas engagés) ;
-   - valeur actuelle estimée = carte à part (achats-valeur.js, /api/valuation), jamais additionnée au payé. */
+   - à compléter = coût des tomes manquants des séries suivies, et combien de mois de budget cela représente.
+   Le budget, c'est ce que l'on met de côté pour compléter : la valeur actuelle de la collection
+   (ce qu'elle coûterait aujourd'hui) est dans Statistiques › Finances, pas ici. */
 
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
@@ -13,7 +15,6 @@ import {
 } from "../core/ui.js";
 import { date, eur, month as fmtMonth, num, plural } from "../core/format.js";
 import { budgetSettings, fetchOverview, moneyInput, readMoney, thisMonth, today } from "./achats-common.js";
-import { ValueCard } from "./achats-valeur.js";
 
 const shift = (ym, delta) => {
   const [y, m] = ym.split("-").map(Number);
@@ -26,7 +27,6 @@ export function render(body, params) {
   let token = 0;
   const host = h("div", { class: "stack budget" });
   body.append(host);
-  let valueCard = ValueCard(); // indépendante du mois affiché : rechargée seulement après un achat
 
   async function draw() {
     const mine = ++token;
@@ -44,7 +44,7 @@ export function render(body, params) {
       monthNav(),
       hero(ov),
       cards(ov),
-      valueCard,
+      completeCard(ov),
       ov.month === thisMonth() ? null : Notice({ text: "Mois passé ou à venir : l'« engagé » ne compte que les précommandes imputées à ce mois ; les commandes en cours comptent dans le mois courant." }),
       h("div", { class: "card-grid" }, annualCard(ov), seriesCard(ov, budgets), historyCard(ov)),
       ledgerCard(ledger),
@@ -85,18 +85,34 @@ export function render(body, params) {
         : overForecast ? Notice({ tone: "warn", text: `Attention : avec les sorties prévues, le mois dépasserait de ${eur(-ov.remaining)}.` }) : null);
   }
 
+  /** Ce qui pèse sur le mois : payé, engagé, sorties prévues (le budget et le reste sont dans l'en-tête). */
   function cards(ov) {
-    const stat = (label, value, sub, testid, tone) => h("div", { class: ["card budget-stat", tone && `is-${tone}`] },
+    const stat = (label, value, sub, testid) => h("div", { class: "card budget-stat" },
       h("span", { class: "stat-label", text: label }), h("span", { class: "stat-value", dataset: { testid }, text: value }), sub ? h("span", { class: "muted xs", text: sub }) : null);
-    const budgetSub = [ov.budget_base ? `base ${eur(ov.budget_base)}` : null, ov.carry_over ? `report ${eur(ov.carry_over)}` : null, ov.exceptional ? `exceptionnel ${eur(ov.exceptional)}` : null].filter(Boolean).join(" + ");
     const unknown = ov.unknown_prices || {};
+    const pre = ov.preorders || {};
     return h("div", { class: "budget-stats" },
-      stat("Budget", ov.budget ? eur(ov.budget) : "—", budgetSub || null, "budget-budget"),
-      stat("Payé (registre)", eur(ov.paid), [ov.refunds ? `dont remboursements −${eur(ov.refunds)}` : null, ov.shipping ? `dont port ${eur(ov.shipping)}` : null, unknown.paid_without_price ? `${plural(unknown.paid_without_price, "achat")} sans prix` : null].filter(Boolean).join(" · ") || "achats, port et remboursements", "budget-paye"),
-      stat("Engagé", eur(ov.committed), `${plural(ov.orders?.count || 0, "commande")} en cours${ov.month === thisMonth() ? "" : " (mois courant)"} · non payé`, "budget-engage"),
-      stat("Précommandes du mois", num(ov.preorders?.this_month || 0), `${plural(ov.preorders?.count || 0, "précommande")} au total · ${eur(ov.preorders?.amount || 0)}`, "budget-precommandes"),
-      stat("Sorties prévues", eur(ov.estimated), unknown.undated_releases ? plural(unknown.undated_releases, "sortie sans date non comptée", "sorties sans date non comptées") : "prix publics ou estimés", "budget-sorties"),
-      stat("Reste", eur(ov.remaining), "budget − payé − engagé − sorties", "budget-reste", ov.remaining < 0 ? "over" : null));
+      stat("Payé ce mois", eur(ov.paid), [ov.refunds ? `dont remboursements −${eur(ov.refunds)}` : null, ov.shipping ? `dont port ${eur(ov.shipping)}` : null, unknown.paid_without_price ? `${plural(unknown.paid_without_price, "achat")} sans prix` : null].filter(Boolean).join(" · ") || "achats, port et remboursements", "budget-paye"),
+      stat("Engagé", eur(ov.committed), [`${plural(ov.orders?.count || 0, "commande")} en cours${ov.month === thisMonth() ? "" : " (mois courant)"}`, pre.this_month ? `${plural(pre.this_month, "précommande")} ce mois` : null, "pas encore payé"].filter(Boolean).join(" · "), "budget-engage"),
+      stat("Sorties prévues", eur(ov.estimated), unknown.undated_releases ? plural(unknown.undated_releases, "sortie sans date non comptée", "sorties sans date non comptées") : "tomes suivis à paraître ce mois, pas encore commandés", "budget-sorties"));
+  }
+
+  /** Objectif du budget : compléter ses séries. Coût des tomes manquants et durée au budget actuel. */
+  function completeCard(ov) {
+    const cost = Number(ov.completion_cost) || 0;
+    const missing = ov.missing_count || 0;
+    const monthly = Number(ov.budget_base || ov.budget) || 0;
+    const months = monthly > 0 && cost > 0 ? Math.ceil(cost / monthly) : null;
+    return h("section", { class: "card stack-s", dataset: { testid: "budget-completer" } },
+      h("div", { class: "row-between" },
+        h("div", { class: "stat" }, h("span", { class: "stat-label", text: "Pour compléter vos séries" }),
+          h("span", { class: "stat-value budget-small-value", dataset: { testid: "budget-completer-cout" }, text: missing ? eur(cost) : "Rien à compléter" }),
+          missing ? h("span", { class: "muted small", text: `${plural(missing, "tome manquant", "tomes manquants")} (prix publics ou estimés)` }) : null),
+        h("div", { class: "btn-row" },
+          missing ? Button({ label: "Voir le plan d'achat", icon: "star", size: "small", href: "#/achats/plan" }) : null)),
+      missing ? h("p", { class: "small", text: months
+        ? `Au budget de ${eur(monthly)} par mois, il faut environ ${plural(months, "mois", "mois")}${months >= 12 ? ` (${num(Math.round(months / 1.2) / 10)} ans)` : ""}, hors nouvelles sorties.`
+        : "Définissez un budget mensuel pour savoir en combien de mois vous pouvez tout compléter." }) : null);
   }
 
   function annualCard(ov) {
@@ -106,8 +122,7 @@ export function render(body, params) {
         h("dt", { text: "Budget annuel" }), h("dd", { class: "num", text: a.budget != null ? eur(a.budget) : "non défini" }),
         h("dt", { text: "Payé depuis janvier" }), h("dd", { class: "num", dataset: { testid: "budget-annuel-paye" }, text: eur(a.paid) }),
         a.remaining != null ? [h("dt", { text: "Reste" }), h("dd", { class: ["num", a.remaining < 0 && "is-negative"], text: eur(a.remaining) })] : null),
-      a.budget ? Meter({ value: Math.min(a.paid, a.budget), max: a.budget, tone: a.paid > a.budget ? "danger" : "brand", label: "Budget annuel utilisé" }) : null,
-      h("p", { class: "muted xs", text: `Coût pour compléter vos séries : ${eur(ov.completion_cost)} (${plural(ov.missing_count || 0, "tome manquant", "tomes manquants")}, prix publics ou estimés).` }));
+      a.budget ? Meter({ value: Math.min(a.paid, a.budget), max: a.budget, tone: a.paid > a.budget ? "danger" : "brand", label: "Budget annuel utilisé" }) : null);
   }
 
   function seriesCard(ov, budgets) {
@@ -241,7 +256,7 @@ export function render(body, params) {
   }
 
   draw();
-  const off = store.subscribe(() => { valueCard = ValueCard(); draw(); }, "todos");
+  const off = store.subscribe(() => draw(), "todos");
   return () => { off(); token += 1; };
 }
 

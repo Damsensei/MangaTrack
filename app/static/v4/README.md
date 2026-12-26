@@ -175,8 +175,8 @@ frères : `collection-library.js` / `collection-tabs.js`, `serie.js` (fiche) + `
 source et date d'une valeur, liens externes `rel=noopener`. Utilisés par le mode magasin (« En boutique » :
 `GET /api/shops/search`, chargé après le verdict), le panneau tome (« Prix et valeur » : `/api/volumes/{id}/prices`,
 cache seul, `?refresh=1` sur demande ; date de sortie et ISBN copiable dans le descriptif), la fiche série
-(« Valeur estimée » à côté de « Payé », relevé `POST|GET /api/prices/refresh`), Achats › Budget
-(`pages/achats-valeur.js`, `/api/valuation?group=`) et Paramètres (barème `price_reference`, `search_url` par
+(« Valeur estimée » à côté de « Payé », relevé `POST|GET /api/prices/refresh`), Statistiques › Finances
+(« Valeur actuelle par groupe », `pages/achats-valeur.js`, `/api/valuation?group=` ; plus dans Achats › Budget) et Paramètres (barème `price_reference`, `search_url` par
 boutique). Payé réel et valeur estimée ne sont jamais additionnés.
 
 **Envies** (`pages/achats-envies.js`, onglet Achats › Envies) : `GET /api/wishlist?sort=priority|release|cost`,

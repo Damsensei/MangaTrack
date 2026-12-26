@@ -375,10 +375,17 @@ encore cette cible de partage.
 
 ## Budget (et liste d'achats)
 
-**Tuiles du mois** : budget mensuel (modifiable directement), dépensé ce mois (éléments
-« Acheté » de la liste, au prix saisi), commandé, coût des sorties suivies du mois non
-encore achetées, et **reste** = budget − dépensé − commandé − sorties du mois (rouge si
-dépassement prévu).
+Le budget, c'est ce que vous mettez de côté pour compléter votre collection, pas ce
+qu'elle vaut aujourd'hui (cette valeur est dans Statistiques › Finances).
+
+**En-tête du mois** : **reste à dépenser** = budget − payé − engagé, puis le reste après
+les sorties prévues (rouge si dépassement). **Trois tuiles** : payé ce mois (registre des
+dépenses), engagé (commandes en cours et précommandes du mois, pas encore payées), sorties
+prévues (tomes suivis à paraître ce mois, pas encore commandés).
+
+**Pour compléter vos séries** : coût des tomes manquants (prix publics ou estimés) et,
+si un budget mensuel est défini, le nombre de mois qu'il faut pour tout compléter, hors
+nouvelles sorties ; lien vers le plan d'achat.
 
 **Plan d'achat du mois** : remplit le budget disponible (budget − dépensé − commandé),
 par priorité :

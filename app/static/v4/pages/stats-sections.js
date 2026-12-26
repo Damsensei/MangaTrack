@@ -15,6 +15,7 @@ import {
   valueBlock,
 } from "./stats-common.js";
 import { Board } from "./stats-blocks.js";
+import { ValueGroupsCard } from "./achats-valeur.js";
 
 /** Carte titrée dont le graphique ne répète pas le titre. */
 const block = (title, ...children) => h("section", { class: "card stack-s" }, h("h2", { class: "chart-title", text: title }), ...children);
@@ -146,6 +147,8 @@ export function finances(s, ctx) {
     ] }), h("p", { class: "small muted", text: `Budget ${eur(b.budget)} · reste après payé et engagé : ${eur(b.available)}.` })));
   }
   if (top.length) nodes.push(top.length > 1 ? h("div", { class: "stats-cols" }, top) : top[0]);
+  // Valeur actuelle (coût aujourd'hui) : ici et non dans Achats › Budget, qui ne parle que de ce qu'on met de côté.
+  nodes.push(ValueGroupsCard());
   nodes.push(card(null, BarChart({ title: "Payé par mois", data: monthly(f.by_month, "paid", ctx), format: eur0, valueLabel: "Payé", color: 4 })));
   const shops = byShop(ctx.extras.ledger, ctx.filters);
   nodes.push(h("div", { class: "stats-cols" },
