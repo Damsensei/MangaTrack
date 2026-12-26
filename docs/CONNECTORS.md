@@ -23,6 +23,7 @@ succès, dernière erreur). API : `GET /api/connectors`, `PUT /api/connectors/{i
 | `brave` | prix (repli) | `main._engine_fallback` | API officielle, clé personnelle |
 | `discord` | notifications | `notify.post` | webhook fourni |
 | `smtp` | envoi d'exports | `exports.send_mail` | serveur de l'utilisateur |
+| `github` | mises à jour de l'application | `updates.check` (`/api/system/update`, `/api/system/update/check`) | API publique des versions du dépôt `UPDATE_REPO`, sans compte ; au plus une lecture par 24 h hors « Vérifier maintenant » ; rien n'est téléchargé ni installé |
 
 ## Sources sans connecteur (liens seulement)
 Manga-Sanctuary (CGU : reproduction interdite), Bédéthèque, Manga-News : liens de **recherche**

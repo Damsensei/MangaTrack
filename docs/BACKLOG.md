@@ -81,7 +81,17 @@ Suites possibles : choix de l'édition dans « Ajouter à mes achats » quand un
 | --- | --- | --- | --- |
 | P1 | Favori « Envoyer à MangaCollec » : exécuté par l'utilisateur sur mangacollec.com, dans sa session, il applique la liste « À reporter » via le client du site | depuis la liste, un clic sur le favori coche les tomes ; la synchro suivante vide la liste | relever d'abord, avec l'utilisateur, les appels faits par le site quand il coche un tome (sans transmettre de jeton) ; aucune écriture depuis le serveur, aucun contournement |
 | P2 | Deuxième source comparable (ex. un autre site de suivi) | une entrée de `sources_diff.SOURCES` avec `snapshot` et `url` ; écarts affichés par source | aucun autre site lu à ce jour |
-| P2 | Indicateur d'écarts à arbitrer sur l'Accueil ou dans la navigation | compteur `to_decide` visible sans ouvrir Paramètres | interface à concevoir |
+| ✅ | Indicateur d'écarts à arbitrer dans la navigation | pastille sur « Écarts entre sources » (mode ordinateur) | livré le 26/12 |
 | P2 | Rapprocher l'outbox « ⇄ À reporter » (outil MangaCollec) de la liste vérifiée | un seul endroit pour les reports MangaCollec | l'outbox couvre aussi les outils sans synchro (Nautiljon, Manga-news) |
 
 | P2 | Résumé français quand Wikipédia FR n'a pas de page : traduction (connecteur à clé, ex. DeepL) ou résumé saisi à la main | une série sans page Wikipédia FR affiche un résumé français, marqué « traduit » ou « saisi » | service externe et clé à choisir par l'utilisateur |
+
+## Mobile et mises à jour (26 décembre 2026) — voir docs/MOBILE.md
+
+| Prio | Élément | Critère d'acceptation | Motif du report |
+| --- | --- | --- | --- |
+| P1 | Mode autonome sur téléphone (sans serveur) | collection, lecture, achats utilisables sans serveur sur un téléphone d'entrée de gamme | choix technique (portage JS ou Python en WebAssembly) à faire sur prototype |
+| P1 | Synchronisation téléphone ⇄ serveur | journal de changements, appairage par code, conflits présentés comme des écarts | dépend du mode autonome |
+| P2 | Applications Android et iPhone (coque native) | publiées sur les stores, scan natif, notifications | comptes développeur à ouvrir |
+| P2 | Publier des versions (releases) GitHub numérotées | `GET /api/system/update` trouve la version courante | aucune release ni étiquette publiée à ce jour |
+| P2 | Pastille « mise à jour disponible » dans la navigation | visible sans ouvrir Paramètres | le message au démarrage suffit pour l'instant |

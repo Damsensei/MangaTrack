@@ -11,7 +11,8 @@ v4/
   core/
     api.js           fetch unique (X-Requested-With, 401 → /login, erreurs lisibles, hors ligne)
     store.js         données /api/data + /api/todos, index, états de tome, mutate optimiste, abonnements
-    router.js        routes #/…, anciennes ancres, cycle de vie des pages, défilement
+    router.js        routes #/…, anciennes ancres, cycle de vie des pages, défilement, panneau de fiche (mode ordinateur)
+    nav.js           mode ordinateur (is-desktop), barre latérale complète, pastille des écarts
     search.js        recherche unifiée (une seule implémentation)
     state.js         état de vue par route (sessionStorage) + défilement
     ui.js            composants (renvoient des éléments DOM)

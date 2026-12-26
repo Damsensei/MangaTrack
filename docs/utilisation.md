@@ -2,20 +2,17 @@
 
 ## Navigation
 
-Quatre onglets (en bas sur téléphone, en haut sur ordinateur) :
+**Téléphone et tablette** : barre du bas (Accueil · Collection · ＋ · Achats · Stats), ou rail à
+gauche sur tablette ; les rubriques d'une page sont des onglets en haut de la page.
 
-| Onglet | Pour |
-| --- | --- |
-| **Accueil** | l'essentiel : valeur, séries complètes, tomes à compléter, budget du mois ; sorties à venir, séries presque complètes, derniers ajouts. « Statistiques détaillées » déplie le reste. |
-| **Collection** | le mur de couvertures de vos séries (ou la liste, les éditions, les tomes) |
-| **Achats** | tout ce qui mène à un achat : **À compléter** (manquants), **Sorties**, **Liste & budget**, **Prix** |
-| **Découvrir** | les séries à essayer : « Pour vous » (goûts de la communauté) et mêmes auteurs / univers |
+**Ordinateur** (grand écran et souris) : barre latérale complète. Chaque groupe (Collection, Achats,
+Statistiques, Paramètres) se déplie sur ses sous-écrans ; Mode magasin et Écarts entre sources
+(avec le nombre d'écarts à arbitrer) sont en bas. Cliquer une série ouvre sa fiche **à droite**,
+la liste reste visible : ↑/↓ passent à la série précédente ou suivante, Échap ferme la fiche.
 
-En haut à droite : **＋ Ajouter** (scanner un tome, ajouter une série, importer un
-fichier), **⇄** (changements à reporter sur vos autres sites, s'il y en a) et **⚙
-Réglages** (rubriques en accordéon : toucher un titre pour l'ouvrir). Les anciennes
-adresses (`#manquants`, `#sorties`, `#todo`, `#boutiques`) restent valables.
-Sur téléphone, « Ajouter à l'écran d'accueil » installe l'application en plein écran.
+En haut : recherche globale (raccourci `/`) et Paramètres ⚙. Le bouton ＋ ajoute une série, scanne
+un tome ou importe un fichier. Sur téléphone, « Sur l'écran d'accueil » (iPhone) ou « Installer
+l'application » (Android) installe MangaTrack en plein écran (voir [MOBILE.md](MOBILE.md)).
 
 ## Structure des pages
 
@@ -58,19 +55,18 @@ affiche « Tome 4 de « boruto » » et n'envoie que le titre aux recherches en 
 
 ## Accueil
 
-Tuiles de synthèse puis graphiques ; survoler (ou toucher) une barre affiche sa valeur.
+En haut, les **chiffres clés** (séries, tomes possédés, à lire, manquants, à paraître) : chacun ouvre
+la liste correspondante. Puis quatre rubriques :
 
-- **Valeur estimée** : somme des prix des tomes possédés (méthode dans [sources-et-limites](sources-et-limites.md)).
-- **Complétion** : tomes possédés / (possédés + manquants parus) des éditions suivies.
-- **Rythme** : moyenne mensuelle des 12 derniers mois, d'après la date d'ajout sur MangaCollec.
-  Le premier import massif apparaît comme « record ».
-- **Évolution des achats** : ajouts par jour (180 derniers jours), semaine, mois ou année,
-  en tomes ou en valeur, avec la courbe cumulée. La date utilisée est celle de l'ajout du
-  tome sur MangaCollec (pas forcément la date d'achat). Les journées d'au moins 40 tomes
-  sont signalées comme « imports en masse » et peuvent être masquées.
-- **Journal des ajouts** : chaque jour d'ajout, avec les séries et numéros regroupés
-  (« t. 10–11, 13 ») ; toucher une série ouvre sa fiche.
-- **Popularité / confidentialité** : nombre d'utilisateurs MangaCollec qui suivent l'édition.
+| Rubrique | Contenu |
+| --- | --- |
+| **À lire** | Continuer ma lecture (prochain tome de chaque série, bouton « Lu »), reste à lire et durée estimée |
+| **Budget et achats** | Reste à dépenser ce mois, engagé (commandes et précommandes non payées), quoi acheter en priorité |
+| **Compléter ma collection** | Séries presque complètes, tomes manquants et leur coût estimé, prochaines sorties |
+| **Suivi** | Priorités et favoris, dernières évolutions (30 jours) |
+
+« Personnaliser » permet de masquer ou réordonner les blocs à l'intérieur de chaque rubrique.
+Les statistiques détaillées sont dans **Statistiques**.
 
 ## Collection
 
@@ -234,6 +230,14 @@ d'une même série sont regroupés. Outils et liens se règlent dans Réglages �
 (`{query}` = titre, `{mangacollec}` = page MangaCollec de la série).
 Écrire automatiquement chez eux demanderait leurs API privées et vos identifiants :
 la propagation reste donc assistée, en un clic par outil.
+
+## Application et mises à jour
+
+**Paramètres › Application et mises à jour** : version installée et vérification des nouvelles
+versions publiées sur GitHub (à activer ; une fois par jour au plus, ou « Vérifier maintenant »).
+Quand une version plus récente existe, un message s'affiche au démarrage avec un lien vers ses
+notes ; la mise à jour se fait ensuite sur le serveur ([installation](installation.md#mise-à-jour)).
+La même page explique l'installation sur téléphone et ce qui est en préparation pour le mobile.
 
 ## Mode magasin
 

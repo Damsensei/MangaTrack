@@ -164,3 +164,9 @@ Demande : résumés en français, sauf choix « EN » dans les réglages. Fichie
 - `app/static/v4/main.js` : note « Tome N de « titre » », tome non possédé rangé dans « Suivies ou connues », recherches en ligne et création avec le titre seul.
 - `app/static/v4/pages/magasin.js` : `HelpCard` (repli mémorisé `mt4:magasin-aide-vue`), réponse directe pour un tome, `pickVolume` si plusieurs, avis si le numéro n'existe pas.
 - Vérifié : 17 saisies via un harnais Node (store simulé, hors dépôt) ; syntaxe des modules ; suite Python 297 tests OK. Non vérifié dans un navigateur (pas de Playwright ici) ; à couvrir par un E2E magasin « Boruto tome 4 ».
+
+## Interface ordinateur, accueil, mises à jour, préparation mobile — 26 décembre 2026 (Claude)
+
+- Livré : barre latérale complète et panneau de fiche à droite en mode ordinateur (`core/nav.js`, `core/router.js`, `main.js`, `css/base.css`) ; accueil en chiffres clés + 4 rubriques (`pages/accueil.js`, `accueil-widgets.js` `GROUPS`, `css/pages/accueil.css`) ; « Mettre à jour MangaCollec » guidé (`parametres.js` `ReportGuide`) ; vérification des mises à jour GitHub (`app/updates.py`, connecteur `github`, routes `/api/system/update*`, `config.APP_VERSION`/`UPDATE_REPO`) ; rubrique Paramètres › Application et mises à jour ; `docs/MOBILE.md`, README et `docs/README.md` réécrits, captures fictives dans `docs/images/`.
+- Preuves : suite complète 302 tests OK (62 ignorés) dont `tests/test_updates.py` (5) ; `tools/check_css_classes.py` 0 classe sans règle ; `node --check` sur les modules modifiés ; Playwright sur le serveur de dev (profil complexe) à 1440 px (barre latérale, panneau, ↑/Échap, accueil, guide de report avec écarts simulés, page Application) et 390/1024 px tactile (affichage mobile inchangé, panneau absent), 0 erreur console.
+- Non testé : vraie vérification GitHub (réseau) ; vraie mise à jour MangaCollec (pas de MangaCollec dans les données de dev) ; Safari iOS.

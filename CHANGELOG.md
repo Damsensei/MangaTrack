@@ -1,5 +1,24 @@
 # Journal des versions
 
+## Non publié — interface ordinateur, accueil, mises à jour, préparation mobile
+
+- **Mode ordinateur** (grand écran et souris) : barre latérale complète avec les sous-écrans de Collection,
+  Achats, Statistiques et Paramètres (les onglets de page disparaissent), pastille du nombre d'écarts à
+  arbitrer. Une fiche série s'ouvre dans un **panneau à droite** sans quitter la liste ; ↑/↓ (ou j/k)
+  passent à la série précédente ou suivante, Échap ferme. Tablette et téléphone gardent l'affichage actuel.
+- **Accueil restructuré** : bande de chiffres clés (séries, tomes possédés, à lire, manquants, à paraître),
+  puis quatre rubriques titrées : À lire, Budget et achats, Compléter ma collection, Suivi. La
+  personnalisation (masquer, réordonner) se fait à l'intérieur de chaque rubrique.
+- **Écarts entre sources › « Mettre à jour MangaCollec »** : après confirmation, chaque page MangaCollec à
+  modifier s'ouvre à tour de rôle (« C'est fait, suivante »), puis « Synchroniser pour vérifier ».
+  MangaTrack n'écrit toujours rien lui-même sur le site.
+- **Paramètres › Application et mises à jour** : version installée, vérification des versions publiées
+  sur GitHub (nouveau connecteur `github`, désactivé par défaut, au plus une fois par jour, « Vérifier
+  maintenant »), message au démarrage quand une nouvelle version existe ; installation sur téléphone ;
+  feuille de route mobile (mode autonome, synchronisation téléphone ⇄ serveur, applications Android et
+  iPhone : en préparation). Routes `GET /api/system/update`, `POST /api/system/update/check`.
+- README et index de la documentation réécrits pour être lus par un utilisateur ; nouveau `docs/MOBILE.md`.
+
 ## Non publié — recherche « Boruto tome 4 » et aide du mode magasin
 
 - La recherche comprend un numéro de tome écrit naturellement : « Boruto tome 4 », « Naruto t12 », « vol. 4 »,

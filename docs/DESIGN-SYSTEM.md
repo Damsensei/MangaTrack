@@ -132,7 +132,13 @@ Interlignage 1.5 (corps) / 1.2 (titres). Graisses 400 / 600 / 700 uniquement. Ti
 | --- | --- | --- |
 | < 768 px | barre du bas : Accueil · Collection · **＋** (bouton central) · Achats · Stats | logo, recherche globale, Paramètres |
 | 768–1279 px | rail 88 px (icône + libellé), ＋ en tête | logo + nom, recherche, Paramètres |
-| ≥ 1280 px | barre latérale 232 px, « ＋ Ajouter » en tête | idem |
+| ≥ 1280 px au doigt | barre latérale 232 px, « ＋ Ajouter » en tête | idem |
+| ≥ 1280 px **et souris** (mode ordinateur, `core/nav.js`, classe `is-desktop`) | barre latérale complète : groupes repliables avec les sous-écrans (Collection, Achats, Statistiques, Paramètres), Mode magasin, Écarts entre sources (pastille du nombre à arbitrer) ; onglets de page masqués | idem |
+
+Mode ordinateur : une fiche série s'ouvre dans un panneau à droite (`aside#detail`, grille
+`liste | fiche`), la liste reste en place et la série ouverte est encadrée. ↑/↓ ou j/k : série
+précédente / suivante ; Échap : fermer. Le routeur (`core/router.js`) monte la page principale et
+le panneau séparément (`mainRoute()`, `detailRoute()`, `closePanel()`).
 
 Recherche globale : titres, auteurs, éditeurs, **ISBN** (tome ouvert directement, ou mode magasin
 si absent), syntaxe avancée (`core/search.js`). Raccourci `/`. Le menu ＋ propose : Ajouter une

@@ -181,8 +181,13 @@ Sans SMTP, les boutons « E-mail » téléchargent le fichier Excel pour un envo
 docker compose build && docker compose up -d
 ```
 
-(ou relancer la tâche Semaphore en mode *Mettre à jour*). Le schéma SQLite est créé
-avec `CREATE TABLE IF NOT EXISTS` : les données existantes sont conservées.
+(ou relancer la tâche Semaphore en mode *Mettre à jour*). Les données sont conservées : les
+migrations du schéma s'appliquent au démarrage, après une sauvegarde automatique.
+
+Pour être prévenu d'une nouvelle version : **Paramètres › Application et mises à jour**, activer
+« Vérifier automatiquement » (connecteur `github`, une requête par jour au plus vers l'API publique
+de GitHub). MangaTrack affiche alors un message au démarrage et les notes de version ; il
+n'installe rien lui-même.
 
 ## Sauvegarde et restauration
 

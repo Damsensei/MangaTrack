@@ -68,3 +68,10 @@ sur une boutique configurée (le plus récent ; `source: "boutique:<id>"`), 2) p
 
 - Réglage `content_language` : `"fr"` (défaut) | `"en"` (`PUT /api/settings`, 422 sinon). Sélection unique : `enrich.synopsis(wiki, anilist, langue)` → `{text, source: "Wikipédia"|"AniList"|null, url, lang, other}` ; français = Wikipédia FR, anglais = AniList ; **jamais de repli sur l'autre langue** (`text: null`, `other` = langue où un résumé existe).
 - `GET /api/series/{id}/sheet` : `series.synopsis`, `synopsis_source`, `synopsis_url`, `synopsis_lang`, `synopsis_other`. `GET /api/series/{id}/info` : champ `synopsis` (objet ci-dessus ; `wiki` et `anilist` inchangés). `GET /api/discover/{id}` : `summary` (`""` si absent), `summary_source`, `summary_lang`, `summary_other`, recalculés à chaque appel (le cache garde les textes bruts).
+
+## Mises à jour (app/updates.py, routes dans app/standalone.py)
+
+- `GET /api/system/update` → `{enabled, repo, current, checked_at, error, latest:{version, name, url, notes, published_at}|null, update_available, releases_url}`.
+  Connecteur `github` inactif : aucune requête, dernier résultat connu. Actif : GitHub relu si le résultat a plus de 24 h.
+- `POST /api/system/update/check` → même réponse après lecture forcée ; 409 si le connecteur `github` est inactif.
+  Source : `releases/latest` du dépôt `UPDATE_REPO` (défaut `Damsensei/MangaTrack`), à défaut la plus haute étiquette numérotée. 404 (aucune version, dépôt privé) → `latest: null`.

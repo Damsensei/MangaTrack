@@ -25,6 +25,8 @@ Variables avancées (lues par l'application, non exposées dans `compose.yml`) :
 `AUTHOR_REFRESH_DAYS` (14), `SESSION_HOURS` (336), `COOKIE_SECURE` (`true`),
 `SCHEDULER_ENABLED` (`true`), `HTTP_USER_AGENT`.
 
+Mises à jour : `UPDATE_REPO` (défaut `Damsensei/MangaTrack`) = dépôt GitHub dont les versions publiées sont annoncées dans Paramètres › Application et mises à jour (connecteur `github`).
+
 ## Secrets (`MANGATRACK_SECRETS_DIR`) — tous facultatifs
 
 Sans aucun secret, l'assistant de première installation crée le compte ; la clé de

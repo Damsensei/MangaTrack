@@ -139,3 +139,9 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - Livré : numéro de tome décodé dans la recherche (en-tête, filtres, mode magasin), réponse directe en magasin, encadré « Comment ça marche ? ».
 - Tests : harnais Node sur 17 saisies (« Boruto Tome 4 », « Kaiju n°8 », « Mob Psycho 100 », « t4 »…) → résultats attendus ; `node --check` sur search.js, main.js, magasin.js ; `python -m unittest discover -s tests -t .` → 297 tests, 0 échec, 62 ignorés.
 - Non testé : navigateur (E2E non lancés). Prochaine action : E2E magasin « Boruto tome 4 » et recherche de l'en-tête.
+
+## Interface ordinateur, accueil, mises à jour, préparation mobile — 26 décembre 2026 (Claude)
+
+- Livré : barre latérale complète et panneau de fiche à droite en mode ordinateur (`core/nav.js`, `core/router.js`, `main.js`, `css/base.css`) ; accueil en chiffres clés + 4 rubriques (`pages/accueil.js`, `accueil-widgets.js` `GROUPS`, `css/pages/accueil.css`) ; « Mettre à jour MangaCollec » guidé (`parametres.js` `ReportGuide`) ; vérification des mises à jour GitHub (`app/updates.py`, connecteur `github`, routes `/api/system/update*`, `config.APP_VERSION`/`UPDATE_REPO`) ; rubrique Paramètres › Application et mises à jour ; `docs/MOBILE.md`, README et `docs/README.md` réécrits, captures fictives dans `docs/images/`.
+- Preuves : suite complète 302 tests OK (62 ignorés) dont `tests/test_updates.py` (5) ; `tools/check_css_classes.py` 0 classe sans règle ; `node --check` sur les modules modifiés ; Playwright sur le serveur de dev (profil complexe) à 1440 px (barre latérale, panneau, ↑/Échap, accueil, guide de report avec écarts simulés, page Application) et 390/1024 px tactile (affichage mobile inchangé, panneau absent), 0 erreur console.
+- Non testé : vraie vérification GitHub (réseau) ; vraie mise à jour MangaCollec (pas de MangaCollec dans les données de dev) ; Safari iOS.
