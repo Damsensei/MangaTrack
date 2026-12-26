@@ -8,8 +8,10 @@
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
 import { Button, ErrorState, Notice, PageHead, Skeleton, h, icon, toast } from "../core/ui.js";
-import { WIDGETS, addDays, today } from "./accueil-widgets.js";
-import { plural, relative } from "../core/format.js";
+import { GROUPS, WIDGETS, addDays, today } from "./accueil-widgets.js";
+import { num, plural, relative } from "../core/format.js";
+import { href } from "../core/router.js";
+import { StatTile } from "../charts.js";
 import { getPref, setPref } from "./accueil-prefs.js";
 
 const PREF = "home.widgets";
@@ -36,13 +38,25 @@ export function normalizeLayout(raw) {
   return { order, hidden };
 }
 
-/** « Bonjour » + compteurs de possession + dernière synchronisation (repère de la v3). */
+/** « Bonjour » + dernière synchronisation (les compteurs sont dans la bande de chiffres clés). */
 function greeting() {
   const hour = new Date().getHours();
-  const t = store.data()?.stats?.totals || {};
   const sync = store.status()?.sync?.finished_at;
-  return [`${hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour"} !`, `${plural(t.series || 0, "série")} · ${plural(t.volumes || 0, "tome possédé", "tomes possédés")}`,
-    sync ? `synchronisé ${relative(sync)}` : null].filter(Boolean).join(" · ");
+  return [`${hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour"} !`, sync ? `Collection synchronisée ${relative(sync)}.` : null].filter(Boolean).join(" ");
+}
+
+/** Bande de chiffres clés : un coup d'œil sur la collection, chaque chiffre mène à sa liste. */
+function KeyFigures() {
+  const t = store.data()?.stats?.totals || {};
+  const toRead = store.volumes().filter((v) => v.state === "possede" && !v.read).length;
+  const tiles = [
+    { label: "Séries", value: num(t.series || 0), hint: plural(t.editions || 0, "édition suivie", "éditions suivies"), href: "#/collection" },
+    { label: "Tomes possédés", value: num(t.volumes || 0), hint: t.completion != null ? `${t.completion} % des tomes parus` : "", href: href("/collection", { q: "etat:possede" }), color: "owned" },
+    { label: "À lire", value: num(toRead), hint: "possédés non lus", href: href("/collection", { q: "lu:non" }) },
+    { label: "Manquants", value: num(t.missing || 0), hint: "tomes parus", href: href("/collection", { q: "etat:manquant" }) },
+    { label: "À paraître", value: num(t.upcoming || 0), hint: "tomes annoncés", href: "#/achats/calendrier" },
+  ];
+  return h("section", { class: "home-kpis", "aria-label": "Chiffres clés" }, tiles.map((x) => StatTile(x)));
 }
 
 function isEmptyCollection() {
@@ -99,13 +113,13 @@ export async function render(root, params, ctx) {
   let layout = normalizeLayout(await getPref(PREF, null));
   let editing = false;
   let alive = true;
-  const grid = h("div", { class: "home-grid" });
+  const grid = h("div", { class: "home-sections" });
   const hiddenBox = h("section", { class: "home-hidden", "aria-label": "Widgets masqués" });
   const customize = Button({ label: "Personnaliser", icon: "sliders", attrs: { "aria-pressed": "false" } });
   const status = h("p", { class: "sr-only", "aria-live": "polite" });
   customize.addEventListener("click", () => { editing = !editing; drawLayout(); });
 
-  page.append(PageHead({ title: "Accueil", subtitle: greeting(), actions: [customize] }), status, grid, hiddenBox);
+  page.append(PageHead({ title: "Accueil", subtitle: greeting(), actions: [customize] }), KeyFigures(), status, grid, hiddenBox);
 
   const cards = new Map(); // id → { el, body, foot, count }
 
@@ -133,10 +147,10 @@ export async function render(root, params, ctx) {
     const count = h("span", { class: "widget-count num", hidden: true });
     const tools = h("div", { class: "widget-tools" });
     const titleId = `w-${widget.id}`;
-    const el = h("section", { class: "card widget", dataset: { widget: widget.id }, "aria-labelledby": titleId },
+    const el = h("section", { class: `card widget${widget.wide ? " widget--wide" : ""}`, dataset: { widget: widget.id }, "aria-labelledby": titleId },
       h("header", { class: "widget-head" },
         h("span", { class: "widget-ico", "aria-hidden": "true" }, icon(widget.icon)),
-        h("div", { class: "widget-heading" }, h("h2", { id: titleId }, widget.title, count), h("p", { class: "widget-question", text: widget.question })),
+        h("div", { class: "widget-heading" }, h("h3", { id: titleId }, widget.title, count), h("p", { class: "widget-question", text: widget.question })),
         tools),
       body, foot);
     cards.set(widget.id, { el, body, foot, count, tools });
@@ -144,8 +158,9 @@ export async function render(root, params, ctx) {
     return el;
   }
 
+  const groupOf = (id) => WIDGETS.find((w) => w.id === id)?.group;
   function move(id, delta) {
-    const visible = layout.order.filter((x) => !layout.hidden.includes(x));
+    const visible = layout.order.filter((x) => !layout.hidden.includes(x) && groupOf(x) === groupOf(id));
     const i = visible.indexOf(id);
     const j = i + delta;
     if (i < 0 || j < 0 || j >= visible.length) return;
@@ -182,16 +197,26 @@ export async function render(root, params, ctx) {
     customize.lastChild.textContent = editing ? "Terminer" : "Personnaliser";
     page.classList.toggle("is-editing", editing);
     const visible = layout.order.filter((id) => !layout.hidden.includes(id));
-    const nodes = visible.map((id, i) => {
-      const widget = WIDGETS.find((w) => w.id === id);
-      const card = cards.get(id)?.el ? cards.get(id) : (Card(widget), cards.get(id));
-      card.tools.replaceChildren(...(editing ? [
-        Button({ label: `Monter « ${widget.title} »`, icon: "chevron-down", iconOnly: true, variant: "ghost", attrs: { class: "btn btn--ghost btn--icon widget-up", disabled: i === 0, dataset: { dir: "up" } }, onClick: () => move(id, -1) }),
-        Button({ label: `Descendre « ${widget.title} »`, icon: "chevron-down", iconOnly: true, variant: "ghost", attrs: { disabled: i === visible.length - 1, dataset: { dir: "down" } }, onClick: () => move(id, 1) }),
-        Button({ label: `Masquer « ${widget.title} »`, icon: "x", iconOnly: true, variant: "ghost", attrs: { dataset: { dir: "hide" } }, onClick: () => hide(id) }),
-      ] : []));
-      return card.el;
-    });
+    const nodes = GROUPS.map((group) => {
+      const ids = visible.filter((id) => groupOf(id) === group.id);
+      if (!ids.length) return null;
+      const cardsOf = ids.map((id, i) => {
+        const widget = WIDGETS.find((w) => w.id === id);
+        const card = cards.get(id)?.el ? cards.get(id) : (Card(widget), cards.get(id));
+        card.tools.replaceChildren(...(editing ? [
+          Button({ label: `Monter « ${widget.title} »`, icon: "chevron-down", iconOnly: true, variant: "ghost", attrs: { class: "btn btn--ghost btn--icon widget-up", disabled: i === 0, dataset: { dir: "up" } }, onClick: () => move(id, -1) }),
+          Button({ label: `Descendre « ${widget.title} »`, icon: "chevron-down", iconOnly: true, variant: "ghost", attrs: { disabled: i === ids.length - 1, dataset: { dir: "down" } }, onClick: () => move(id, 1) }),
+          Button({ label: `Masquer « ${widget.title} »`, icon: "x", iconOnly: true, variant: "ghost", attrs: { dataset: { dir: "hide" } }, onClick: () => hide(id) }),
+        ] : []));
+        return card.el;
+      });
+      const headId = `g-${group.id}`;
+      return h("section", { class: "home-section", "aria-labelledby": headId },
+        h("header", { class: "home-section-head" },
+          h("span", { class: "home-section-ico", "aria-hidden": "true" }, icon(group.icon)),
+          h("div", {}, h("h2", { id: headId, class: "home-section-title", text: group.title }), h("p", { class: "home-section-text", text: group.text }))),
+        h("div", { class: "home-grid" }, cardsOf));
+    }).filter(Boolean);
     grid.replaceChildren(...nodes);
     if (!visible.length) grid.append(h("div", { class: "card" }, h("p", { text: "Tous les widgets sont masqués." }), Button({ label: "Tout réafficher", variant: "primary", onClick: () => { layout.hidden = []; persist("Widgets réaffichés."); drawLayout(); } })));
 

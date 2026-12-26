@@ -33,6 +33,10 @@ LEGACY_DB_NAME = "mangacollec-addon.db"
 # Vide = saisi dans l'assistant de première installation.
 MANGACOLLEC_USER = os.getenv("MANGACOLLEC_USER", "")
 MANGACOLLEC_BASE = os.getenv("MANGACOLLEC_BASE", "https://www.mangacollec.com").rstrip("/")
+# Version affichée et comparée aux versions publiées sur GitHub (app/updates.py).
+APP_VERSION = "4.1"
+# Dépôt dont les versions publiées (releases, sinon étiquettes) annoncent les mises à jour.
+UPDATE_REPO = os.getenv("UPDATE_REPO", "Damsensei/MangaTrack").strip().strip("/")
 USER_AGENT = os.getenv("HTTP_USER_AGENT", "MangaTrack/3.0 (usage personnel, synchronisation lente)")
 SYNC_DELAY_SECONDS = _float("SYNC_DELAY_SECONDS", 2.0)
 SYNC_HOUR = _int("SYNC_HOUR", 4)

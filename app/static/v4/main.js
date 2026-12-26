@@ -4,9 +4,10 @@
 import { get } from "./core/api.js";
 import * as offline from "./core/offline.js";
 import * as store from "./core/store.js";
-import { href, navigate, onRoute, start } from "./core/router.js";
+import { closePanel, detailRoute, href, navigate, onRoute, refresh as refreshRoute, start } from "./core/router.js";
+import { buildSidebar, isDesktop, onDesktopChange } from "./core/nav.js";
 import { globalSearch, unknownFieldsMessage } from "./core/search.js";
-import { Cover, ErrorState, Menu, Skeleton, closeMenu, h, icon, toast } from "./core/ui.js";
+import { Button, Cover, ErrorState, Menu, Skeleton, closeMenu, h, icon, toast } from "./core/ui.js";
 import { num, date } from "./core/format.js";
 import { activeConnectors, mangacollecSearchUrl } from "./pages/serie-actions.js";
 
@@ -291,6 +292,59 @@ async function watchSync() {
 }
 window.addEventListener("mt4:sync", watchSync);
 
+// ------------------------------------------------------------------ mode ordinateur : barre latérale complète et panneau
+// Barre latérale : rubriques et sous-écrans (core/nav.js), visible seulement en mode ordinateur (CSS).
+const updateSidebar = buildSidebar(document.querySelector(".app-nav"));
+onRoute((route) => updateSidebar(route));
+
+// Panneau latéral : la fiche d'une série s'ouvre à droite, la page courante reste à gauche.
+const detailBody = h("div", { class: "app-detail-body" });
+const detailPanel = h("aside", { class: "app-detail", id: "detail", hidden: true, tabindex: "-1", "aria-label": "Fiche de la série" },
+  h("div", { class: "app-detail-bar" },
+    h("span", { class: "app-detail-hint", text: "↑ ↓ série précédente ou suivante · Échap pour fermer" }),
+    Button({ label: "Fermer la fiche", icon: "x", variant: "ghost", iconOnly: true, onClick: () => closePanel() })),
+  detailBody);
+document.getElementById("app").append(detailPanel);
+
+/** Liens vers les fiches de série visibles dans la zone principale, dans l'ordre d'affichage, sans doublon. */
+function seriesLinks() {
+  const seen = new Set();
+  return [...document.getElementById("view").querySelectorAll("a[href^='#/serie/']")]
+    .map((a) => a.getAttribute("href").split("?")[0].split("/").slice(0, 3).join("/"))
+    .filter((target) => target.split("/").length === 3 && !seen.has(target) && seen.add(target));
+}
+
+/** Repère dans la liste la série ouverte dans le panneau. */
+function markSelected() {
+  const route = detailRoute();
+  const target = route ? href("/serie", route.params.id) : null;
+  for (const a of document.getElementById("view").querySelectorAll("a[href^='#/serie/']")) {
+    const own = target && (a.getAttribute("href") === target || a.getAttribute("href").startsWith(`${target}/`));
+    a.classList.toggle("is-selected", Boolean(own));
+  }
+}
+let markFrame = 0;
+new MutationObserver(() => { if (!detailPanel.hidden) { cancelAnimationFrame(markFrame); markFrame = requestAnimationFrame(markSelected); } })
+  .observe(document.getElementById("view"), { childList: true, subtree: true });
+
+document.addEventListener("keydown", (e) => {
+  if (detailPanel.hidden || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.target.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open], .menu")) return;
+  if (e.key === "Escape") { e.preventDefault(); closePanel(); return; }
+  if (!["ArrowDown", "ArrowUp", "j", "k"].includes(e.key)) return;
+  const links = seriesLinks();
+  const route = detailRoute();
+  if (!links.length || !route) return;
+  const index = links.indexOf(href("/serie", route.params.id));
+  const step = e.key === "ArrowDown" || e.key === "j" ? 1 : -1;
+  const next = links[index < 0 ? 0 : Math.min(links.length - 1, Math.max(0, index + step))];
+  e.preventDefault();
+  if (next && next !== href("/serie", route.params.id)) navigate(next, { fresh: false });
+});
+
+// Passage ordinateur ↔ tablette avec une fiche affichée : panneau ↔ pleine page.
+onDesktopChange(() => { if (detailRoute() || location.hash.startsWith("#/serie/")) refreshRoute(); });
+
 // ------------------------------------------------------------------ démarrage
 const view = document.getElementById("view");
 
@@ -303,7 +357,25 @@ async function boot() {
     return;
   }
   store.loadStatus().then((s) => { if (s?.sync?.running) watchSync(); }).catch(() => {});
-  start(view);
+  start(view, { detail: {
+    panel: detailPanel, body: detailBody,
+    wanted: (route) => isDesktop() && route.route?.page === "serie",
+    onChange: () => markSelected(),
+  } });
   store.subscribe(() => scheduleOutbox(), "data");
+  announceUpdate();
+}
+
+/** Nouvelle version publiée sur GitHub (connecteur « github » actif) : un seul message par version. */
+async function announceUpdate() {
+  const SEEN = "mt4:maj-annoncee";
+  try {
+    const state = await get("/api/system/update", { noQueue: true });
+    const version = state?.latest?.version;
+    if (!state?.update_available || !version || localStorage.getItem(SEEN) === version) return;
+    localStorage.setItem(SEEN, version);
+    toast(`Nouvelle version de MangaTrack disponible : ${version}.`, { tone: "info", duration: 10000,
+      action: { label: "Voir", onClick: () => navigate("/parametres/application") } });
+  } catch { /* hors ligne, serveur ancien : rien à annoncer */ }
 }
 boot();

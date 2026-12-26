@@ -326,16 +326,25 @@ async function priorites(src) {
   return { body, actions: [Button({ label: favorites.length || wanted.length ? "Ma liste d'achats" : "Parcourir ma collection", icon: favorites.length || wanted.length ? "cart" : "books", href: favorites.length || wanted.length ? "#/achats" : "#/collection" })] };
 }
 
-/** Catalogue des widgets, dans l'ordre par défaut. */
+/** Rubriques de l'accueil : chaque widget appartient à une rubrique titrée (structure fixe,
+    l'ordre et le masquage restent personnalisables à l'intérieur de chaque rubrique). */
+export const GROUPS = [
+  { id: "lire", title: "À lire", text: "Votre prochaine lecture et la pile qui vous attend.", icon: "book-open" },
+  { id: "budget", title: "Budget et achats", text: "Ce qu'il reste ce mois-ci, ce qui est engagé et quoi acheter.", icon: "euro" },
+  { id: "completer", title: "Compléter ma collection", text: "Les tomes qui manquent et ce qui sort bientôt.", icon: "plus" },
+  { id: "suivi", title: "Suivi", text: "Vos séries favorites et les changements récents.", icon: "star" },
+];
+
+/** Catalogue des widgets, dans l'ordre par défaut. `wide` : occupe deux colonnes (étagère). */
 export const WIDGETS = [
-  { id: "budget", title: "Reste à dépenser ce mois", question: "Combien puis-je encore dépenser ce mois-ci ?", icon: "euro", render: budget },
-  { id: "acheter", title: "Quoi acheter", question: "Quels tomes acheter en priorité avec mon budget ?", icon: "cart", render: acheter },
-  { id: "lecture", title: "Continuer ma lecture", question: "Quel est le prochain tome à lire dans mes séries en cours ?", icon: "book-open", render: lecture },
-  { id: "sorties", title: "Prochaines sorties", question: `Qu'est-ce qui sort dans les ${UPCOMING_DAYS} prochains jours ?`, icon: "calendar", render: sorties },
-  { id: "engage", title: "Engagé", question: "Qu'ai-je commandé ou précommandé sans l'avoir encore payé ?", icon: "package", render: engage },
-  { id: "presque", title: "Presque complètes", question: "Quelles séries puis-je terminer avec 1 à 3 tomes ?", icon: "star", render: presque },
-  { id: "pile", title: "Reste à lire", question: "Combien de tomes m'attendent, et pour combien de temps ?", icon: "books", render: pile },
-  { id: "manquants", title: "Manquants", question: "Combien de tomes parus me manquent, et pour quel coût ?", icon: "plus", render: manquants },
-  { id: "evolutions", title: "Dernières évolutions", question: "Qu'est-ce qui a changé ces 30 derniers jours ?", icon: "refresh", render: evolutions },
-  { id: "priorites", title: "Priorités et favoris", question: "Où en sont les séries qui comptent le plus pour moi ?", icon: "star", render: priorites },
+  { id: "lecture", group: "lire", wide: true, title: "Continuer ma lecture", question: "Quel est le prochain tome à lire dans mes séries en cours ?", icon: "book-open", render: lecture },
+  { id: "pile", group: "lire", title: "Reste à lire", question: "Combien de tomes m'attendent, et pour combien de temps ?", icon: "books", render: pile },
+  { id: "budget", group: "budget", title: "Reste à dépenser ce mois", question: "Combien puis-je encore dépenser ce mois-ci ?", icon: "euro", render: budget },
+  { id: "engage", group: "budget", title: "Engagé", question: "Qu'ai-je commandé ou précommandé sans l'avoir encore payé ?", icon: "package", render: engage },
+  { id: "acheter", group: "budget", title: "Quoi acheter", question: "Quels tomes acheter en priorité avec mon budget ?", icon: "cart", render: acheter },
+  { id: "presque", group: "completer", title: "Presque complètes", question: "Quelles séries puis-je terminer avec 1 à 3 tomes ?", icon: "star", render: presque },
+  { id: "manquants", group: "completer", title: "Manquants", question: "Combien de tomes parus me manquent, et pour quel coût ?", icon: "plus", render: manquants },
+  { id: "sorties", group: "completer", title: "Prochaines sorties", question: `Qu'est-ce qui sort dans les ${UPCOMING_DAYS} prochains jours ?`, icon: "calendar", render: sorties },
+  { id: "priorites", group: "suivi", title: "Priorités et favoris", question: "Où en sont les séries qui comptent le plus pour moi ?", icon: "star", render: priorites },
+  { id: "evolutions", group: "suivi", title: "Dernières évolutions", question: "Qu'est-ce qui a changé ces 30 derniers jours ?", icon: "refresh", render: evolutions },
 ];

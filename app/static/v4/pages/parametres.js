@@ -9,7 +9,7 @@ import * as offline from "../core/offline.js";
 import { download, get, request, send } from "../core/api.js";
 import { href } from "../core/router.js";
 import {
-  Button, Check, EmptyState, ErrorState, Field, Menu, Modal, Notice, PageHead, Segmented, Skeleton, Switch, Tag,
+  Button, Check, EmptyState, ErrorState, Field, Menu, Meter, Modal, Notice, PageHead, Segmented, Skeleton, Switch, Tag,
   confirmDialog, guard, h, icon, input, select, textarea, toast,
 } from "../core/ui.js";
 import { date, dateTime, num, plural } from "../core/format.js";
@@ -22,7 +22,8 @@ const SECTIONS = [
   { id: "connecteurs", label: "Connecteurs", hint: "Sites et services externes, tous facultatifs", icon: "plug", render: renderConnectors },
   { id: "ecarts", label: "Écarts entre sources", hint: "Comparer MangaTrack et les sites synchronisés", icon: "sync", render: renderDiffs },
   { id: "apparence", label: "Apparence", hint: "Thème clair, sombre ou automatique", icon: "palette", render: renderAppearance },
-  { id: "compte", label: "Compte", hint: "Mot de passe, application, déconnexion", icon: "user", render: renderAccount },
+  { id: "application", label: "Application et mises à jour", hint: "Version, mises à jour, téléphone, mobile (à venir)", icon: "download", render: renderApplication },
+  { id: "compte", label: "Compte", hint: "Mot de passe, déconnexion", icon: "user", render: renderAccount },
   { id: "avance", label: "Avancé", hint: "Système, journal, intégrations", icon: "terminal", render: renderAdvanced },
 ];
 const EXPERT_KEY = "mt4:expert";
@@ -546,7 +547,40 @@ async function decideDiffs(button, source, choice, items, redraw) {
   if (r.skipped) notes.push(`${plural(r.skipped, "écart déjà résolu", "écarts déjà résolus")}`);
   toast(`${plural(r.applied, "écart traité", "écarts traités")}${notes.length ? ` (${notes.join(", ")})` : ""}.`, { tone: "success" });
   if (choice === "source") await store.load({ force: true });
+  window.dispatchEvent(new CustomEvent("mt4:diffs")); // pastille du menu latéral
   redraw();
+}
+
+/** Report guidé : une série à la fois (ouvrir la page du site, valider, suivante), puis synchronisation
+    de vérification. Rien n'est écrit sur le site par MangaTrack : c'est vous, connecté, qui validez. */
+function ReportGuide(source, verify, redraw) {
+  const groups = source.outgoing;
+  let i = 0;
+  const box = h("div", { class: "stack-s" });
+  const open = (group) => { if (group?.url) window.open(group.url, "_blank", "noopener,noreferrer"); };
+  function draw() {
+    if (i >= groups.length) {
+      box.replaceChildren(
+        h("p", { class: "small" }, h("strong", { text: "Tout est reporté. " }), `Lancez la vérification : MangaTrack relit ${source.name} et confirme chaque changement.`),
+        h("div", { class: "btn-row" },
+          Button({ label: "Synchroniser pour vérifier", icon: "sync", variant: "primary", onClick: () => verify.click() }),
+          Button({ label: "Recommencer", variant: "ghost", onClick: () => { i = 0; draw(); } })));
+      return;
+    }
+    const group = groups[i];
+    box.replaceChildren(
+      h("p", { class: "small muted", text: `Série ${i + 1} sur ${groups.length}` }),
+      Meter({ value: i, max: groups.length, label: `${i} séries reportées sur ${groups.length}` }),
+      h("p", {}, h("strong", { text: group.series_title })),
+      h("ul", { class: "small report-guide-lines" }, group.lines.map((line) => h("li", { text: line }))),
+      h("div", { class: "btn-row" },
+        group.url ? Button({ label: `Ouvrir sur ${source.name}`, icon: "external", onClick: () => open(group) }) : h("span", { class: "small muted", text: "Pas de lien direct : cherchez la série sur le site." }),
+        Button({ label: "C'est fait, suivante", icon: "check", variant: "primary", onClick: () => { i += 1; draw(); open(groups[i]); } }),
+        Button({ label: "Passer", variant: "ghost", onClick: () => { i += 1; draw(); } })));
+  }
+  draw();
+  open(groups[0]);
+  return h("section", { class: "card report-guide-card", "aria-live": "polite" }, h("h3", { text: `Mise à jour de ${source.name}` }), box);
 }
 
 async function renderDiffs(redraw) {
@@ -572,8 +606,19 @@ async function renderDiffs(redraw) {
     // À reporter sur le site : une ligne par série, lien direct vers sa page.
     if (source.outgoing.length) {
       const pushed = source.items.filter((i) => i.decision === "push");
+      const update = Button({ label: `Mettre à jour ${source.name}`, icon: "upload", variant: "primary", onClick: async () => {
+        const n = source.outgoing.length;
+        if (!await confirmDialog({ title: `Voulez-vous mettre à jour ${source.name} ?`,
+          text: `${plural(n, "série à modifier", "séries à modifier")}. MangaTrack ouvre chaque page ${source.name} dans un nouvel onglet, connecté avec votre compte : vous validez le changement, puis « C'est fait, suivante ». À la fin, la synchronisation vérifie que tout est bien reporté.`,
+          confirmLabel: "Oui, mettre à jour" })) return;
+        reportGuide.replaceChildren(ReportGuide(source, verify, redraw));
+        reportGuide.hidden = false;
+        reportGuide.scrollIntoView({ block: "nearest" });
+      } });
+      const reportGuide = h("div", { class: "report-guide", hidden: true });
       parts.push(card(`À reporter sur ${source.name} (${source.counts.push})`,
-        `Faites ces changements sur ${source.name}, puis synchronisez : MangaTrack retire de la liste ce qui est fait.`,
+        `Cliquez sur « Mettre à jour ${source.name} » : chaque page à modifier s'ouvre à tour de rôle, puis la synchronisation retire de la liste ce qui est fait.`,
+        h("div", { class: "btn-row" }, update), reportGuide,
         h("ul", { class: "list" }, source.outgoing.map((group) => h("li", { class: "list-row outbox-row" },
           h("span", { class: "list-row-main" }, h("strong", { text: group.series_title }), ...group.lines.map((line) => h("small", { text: line }))),
           h("div", { class: "btn-row" },
@@ -698,15 +743,77 @@ async function renderAccount() {
       h("div", { class: "form-actions" }, submit("Changer le mot de passe")))
       : Notice({ text: "Le mot de passe est défini par le déploiement (variable d'environnement) : il se change côté serveur." }));
 
-  const prompt = offline.getInstallPrompt();
-  const app = card("Application sur l'écran d'accueil", "MangaTrack s'installe comme une application : plein écran, icône, consultation hors ligne de la dernière copie.",
-    offline.isInstalled() ? Tag("Installée sur cet appareil", { tone: "read", icon: "check" })
-      : prompt ? h("div", {}, Button({ label: "Installer l'application", icon: "download", variant: "primary", onClick: async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); } }))
-        : h("p", { class: "small", text: "Dans le menu du navigateur : « Ajouter à l'écran d'accueil » (iPhone : bouton Partager) ou « Installer l'application »." }));
-
   const logout = card("Session", "La déconnexion efface aussi la copie hors ligne enregistrée sur cet appareil.",
     h("div", {}, Button({ label: "Se déconnecter", icon: "logout", variant: "danger", onClick: (e) => guard(e.currentTarget, () => offline.logout()) })));
-  return [account, app, logout];
+  return [account, logout];
+}
+
+// ------------------------------------------------------------------ Application et mises à jour
+const MOBILE_DOC = "https://github.com/Damsensei/MangaTrack/blob/main/docs/MOBILE.md";
+
+function updateCard(state, redraw) {
+  const latest = state.latest;
+  const intro = `Version installée : ${state.current}. MangaTrack consulte les versions publiées sur GitHub (${state.repo}) ; rien n'est téléchargé ni installé automatiquement.`;
+  const check = Button({ label: "Vérifier maintenant", icon: "refresh", onClick: (e) => guard(e.currentTarget, async () => {
+    const r = await send("/api/system/update/check", "POST", {});
+    toast(r.update_available ? `Nouvelle version disponible : ${r.latest.version}.` : r.error ? `Vérification impossible : ${r.error}.` : "MangaTrack est à jour.", { tone: r.update_available ? "success" : "info" });
+    redraw();
+  }) });
+  const toggle = Switch({ label: "Vérifier automatiquement (une fois par jour)", checked: state.enabled, onChange: async (on) => {
+    await send("/api/connectors/github", "PUT", { enabled: on }).catch((e) => toast(e.message, { tone: "error" }));
+    redraw();
+  } });
+  let status;
+  if (!state.enabled) status = h("p", { class: "small muted", text: "Vérification désactivée : activez-la pour être prévenu des nouvelles versions." });
+  else if (state.update_available) {
+    status = h("div", { class: "stack-s" },
+      Notice({ tone: "ok", text: `Nouvelle version disponible : ${latest.name || latest.version}${latest.published_at ? `, publiée ${relativeDate(latest.published_at)}` : ""}.` }),
+      latest.notes ? h("details", { class: "disclosure" }, h("summary", { text: "Notes de version" }), h("pre", { class: "release-notes", text: latest.notes })) : null,
+      h("p", { class: "small", text: "Pour l'installer : mettez à jour le déploiement (docker compose pull puis up -d, ou la tâche Semaphore), puis rechargez cette page." }),
+      h("div", { class: "btn-row" }, latest.url ? Button({ label: "Voir sur GitHub", icon: "external", href: latest.url, attrs: { target: "_blank", rel: "noopener noreferrer" } }) : null));
+  } else {
+    status = h("div", { class: "row" },
+      Tag(latest ? "À jour" : "Aucune version publiée", { tone: latest ? "read" : "unreleased", icon: latest ? "check" : "info" }),
+      h("span", { class: "small muted", text: [state.checked_at ? `Vérifié ${relativeDate(state.checked_at)}` : null, state.error ? `dernière erreur : ${state.error}` : null].filter(Boolean).join(" · ") }));
+  }
+  return card("Mises à jour", intro, toggle, status, h("div", { class: "btn-row" }, state.enabled ? check : null,
+    Button({ label: "Toutes les versions", icon: "external", variant: "ghost", href: state.releases_url, attrs: { target: "_blank", rel: "noopener noreferrer" } })));
+}
+
+function relativeDate(value) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}`;
+}
+
+function installCard() {
+  const prompt = offline.getInstallPrompt();
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return card("Sur votre téléphone, dès maintenant", "Ouvrez MangaTrack dans le navigateur du téléphone puis installez-le : icône sur l'écran d'accueil, plein écran, et la dernière copie de votre collection reste consultable sans réseau (les coches de lecture et de possession faites hors ligne sont envoyées au retour du réseau).",
+    offline.isInstalled() ? Tag("Installée sur cet appareil", { tone: "read", icon: "check" })
+      : prompt ? h("div", {}, Button({ label: "Installer l'application", icon: "download", variant: "primary", onClick: async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); } }))
+        : h("ul", { class: "small install-steps" },
+          h("li", { class: ios ? "is-current" : "" }, h("strong", { text: "iPhone / iPad (Safari) : " }), "bouton Partager, puis « Sur l'écran d'accueil »."),
+          h("li", { class: ios ? "" : "is-current" }, h("strong", { text: "Android (Chrome) : " }), "menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil »."),
+          h("li", {}, h("strong", { text: "Adresse à ouvrir : " }), h("code", { text: location.origin }))));
+}
+
+function roadmapCard() {
+  const steps = [
+    { title: "Application web installable (PWA)", status: "Disponible", tone: "read", text: "Le site actuel, installé sur l'écran d'accueil. Nécessite votre serveur MangaTrack ; consultation hors ligne de la dernière copie." },
+    { title: "Mode autonome sur le téléphone", status: "En préparation", tone: "loan", text: "MangaTrack fonctionnera sur le téléphone seul, sans serveur : collection, lecture, achats et budget enregistrés sur l'appareil." },
+    { title: "Synchronisation téléphone ⇄ serveur", status: "En préparation", tone: "loan", text: "Si vous avez les deux, chacun envoie ses changements à l'autre automatiquement. Un même tome modifié des deux côtés est présenté comme un écart à arbitrer, comme avec MangaCollec." },
+    { title: "Applications Android et iPhone", status: "À venir", tone: "unreleased", text: "Applications natives (Play Store, App Store) reposant sur la même interface et la même synchronisation, avec scan des codes-barres et notifications de sorties." },
+  ];
+  return card("Application mobile", "Ce qui existe déjà et ce qui arrive. Rien à faire de votre côté : ces étapes seront proposées ici quand elles seront prêtes.",
+    h("ol", { class: "roadmap" }, steps.map((s) => h("li", { class: "roadmap-step" },
+      h("div", { class: "row roadmap-head" }, h("strong", { text: s.title }), Tag(s.status, { tone: s.tone })),
+      h("p", { class: "small muted", text: s.text })))),
+    h("div", {}, Button({ label: "Le projet en détail", icon: "external", variant: "ghost", href: MOBILE_DOC, attrs: { target: "_blank", rel: "noopener noreferrer" } })));
+}
+
+async function renderApplication(redraw) {
+  const state = await get("/api/system/update").catch(() => null);
+  return [state ? updateCard(state, redraw) : Notice({ tone: "warn", text: "État des mises à jour indisponible (serveur injoignable)." }), installCard(), roadmapCard()];
 }
 
 // ------------------------------------------------------------------ Avancé

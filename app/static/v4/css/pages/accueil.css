@@ -2,14 +2,29 @@
 
 /* Cartes d'une même rangée à hauteur égale (actions en pied) : pas de trou dans la grille. */
 .home-grid { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); align-items: stretch; grid-auto-flow: row dense; }
-@media (min-width: 768px) { .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 768px) {
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .widget--wide { grid-column: span 2; }
+}
 @media (min-width: 1440px) { .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Chiffres clés puis rubriques titrées : la page se lit de haut en bas, une question par rubrique. */
+/* Téléphone : rangée défilante (le contenu utile reste visible sans faire défiler 3 écrans de chiffres). */
+.home-kpis { display: grid; gap: var(--sp-3); grid-auto-flow: column; grid-auto-columns: minmax(140px, 42%); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 2px; }
+.home-kpis > * { scroll-snap-align: start; }
+@media (min-width: 768px) { .home-kpis { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; } }
+.home-sections { display: flex; flex-direction: column; gap: var(--sp-6); }
+.home-section { display: flex; flex-direction: column; gap: var(--sp-3); }
+.home-section-head { display: flex; align-items: center; gap: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
+.home-section-ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); }
+.home-section-title { font-size: var(--fs-xl); margin: 0; }
+.home-section-text { margin: 0; font-size: var(--fs-s); color: var(--muted); }
 
 .widget { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .widget-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
 .widget-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--r-m); background: var(--surface-2); color: var(--text); }
 .widget-heading { flex: 1 1 auto; min-width: 0; }
-.widget-heading h2 { font-size: var(--fs-l); display: flex; align-items: center; gap: var(--sp-2); margin: 0; }
+.widget-heading h3 { font-size: var(--fs-l); display: flex; align-items: center; gap: var(--sp-2); margin: 0; }
 .widget-question { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); }
 .widget-count { font-size: var(--fs-xs); font-weight: var(--fw-semi); color: var(--muted); background: var(--surface-2); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
 .widget-tools { display: flex; gap: var(--sp-1); flex: none; }

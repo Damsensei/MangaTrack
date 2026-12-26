@@ -221,3 +221,90 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
 .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .ico-s { width: 16px; height: 16px; }
 .ico-l { width: 28px; height: 28px; }
+
+/* ------------------------------------------------------------------ mode ordinateur
+   Grand écran ET souris (core/nav.js › isDesktop, classe « is-desktop » sur <html>) : barre latérale
+   complète (rubriques et sous-écrans) et fiche de série dans un panneau à droite. Une tablette au
+   doigt garde le rail ou la barre latérale simple ci-dessus. */
+.nav-tree { display: none; }
+.app-detail { display: none; }
+
+.is-desktop .app-nav { overflow-y: auto; gap: var(--sp-1); }
+.is-desktop .app-nav > .nav-link { display: none; }
+.is-desktop .nav-tree { display: flex; flex-direction: column; gap: 2px; }
+.nav-tree-group { display: flex; flex-direction: column; }
+.nav-tree-head { display: flex; align-items: center; gap: 2px; }
+.nav-tree-link {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-3);
+  min-height: 40px; padding: 0 var(--sp-3); border-radius: var(--r-m);
+  color: var(--text); text-decoration: none; font-weight: var(--fw-semi);
+}
+.nav-tree-link .ico { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.nav-tree-link:hover, .nav-tree-sublink:hover { background: var(--surface-2); color: var(--text); }
+.nav-tree-link[aria-current="page"] { background: var(--brand-soft); color: var(--brand); }
+.nav-tree-link[aria-current="page"] .ico { color: var(--brand); }
+.nav-tree-toggle {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px;
+  border: 0; border-radius: var(--r-s); background: none; color: var(--muted); cursor: pointer;
+}
+.nav-tree-toggle:hover { background: var(--surface-2); color: var(--text); }
+.nav-tree-toggle .ico { width: 16px; height: 16px; transition: rotate var(--dur) var(--ease); }
+.nav-tree-toggle[aria-expanded="false"] .ico { rotate: -90deg; }
+.nav-tree-sub {
+  list-style: none; margin: 2px 0 var(--sp-2) calc(var(--sp-3) + 9px); padding: 0 0 0 var(--sp-3);
+  border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px;
+}
+.nav-tree-sublink {
+  display: block; padding: 6px var(--sp-3); border-radius: var(--r-s);
+  color: var(--muted); text-decoration: none; font-size: var(--fs-s);
+}
+.nav-tree-sublink[aria-current="page"] { color: var(--brand); background: var(--brand-soft); font-weight: var(--fw-semi); }
+.nav-sep { border: 0; border-top: 1px solid var(--border); margin: var(--sp-3) var(--sp-2); }
+.nav-badge {
+  flex: none; min-width: 22px; padding: 0 6px; border-radius: var(--r-pill);
+  background: var(--brand); color: var(--brand-ink); font-size: var(--fs-xs); font-weight: var(--fw-semi);
+  text-align: center; line-height: 22px;
+}
+
+/* Onglets de page remplacés par la barre latérale (la fiche série garde les siens). */
+.is-desktop .app-main nav.tabs[aria-label="Vues de la collection"],
+.is-desktop .app-main nav.tabs[aria-label="Rubriques des achats"],
+.is-desktop .app-main nav.tabs[aria-label="Sections des statistiques"],
+.is-desktop .settings-layout .settings-nav { display: none !important; }
+.is-desktop .settings-layout { grid-template-columns: minmax(0, 1fr); }
+.is-desktop .settings-layout .settings-content { display: flex; }
+
+/* Panneau de fiche : liste à gauche, fiche à droite, chacune défile seule. */
+.is-desktop .app.has-detail { grid-template-columns: var(--sidebar-w) minmax(400px, 1fr) minmax(560px, 54%); }
+.is-desktop .app.has-detail .app-header { grid-column: 2 / span 2; }
+.is-desktop .app.has-detail .app-main { padding: var(--sp-5); }
+.is-desktop .app-detail {
+  grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-width: 0;
+  position: sticky; top: var(--header-h); height: calc(100dvh - var(--header-h));
+  border-left: 1px solid var(--border); background: var(--bg);
+}
+.is-desktop .app-detail[hidden] { display: none; }
+.app-detail:focus { outline: none; }
+.app-detail-bar {
+  display: flex; align-items: center; gap: var(--sp-2); flex: none;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+  border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.app-detail-hint { flex: 1 1 auto; color: var(--muted); font-size: var(--fs-xs); }
+.app-detail-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
+.app-detail-body .back-link { display: none; }
+.app-main .is-selected { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: var(--r-m); }
+
+/* Report guidé vers un site synchronisé (Paramètres › Écarts entre sources). */
+.report-guide[hidden] { display: none; }
+.report-guide-card { background: var(--surface-2); }
+.report-guide-lines { margin: 0; padding-left: var(--sp-4); }
+
+/* Paramètres › Application et mises à jour */
+.release-notes { white-space: pre-wrap; font-size: var(--fs-s); max-height: 16rem; overflow: auto; margin: var(--sp-2) 0 0; }
+.install-steps { margin: 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
+.install-steps .is-current { font-weight: var(--fw-semi); }
+.roadmap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); counter-reset: roadmap; }
+.roadmap-step { padding-left: var(--sp-4); border-left: 3px solid var(--border-strong); }
+.roadmap-head { justify-content: space-between; flex-wrap: wrap; gap: var(--sp-2); }
+.roadmap-step p { margin: var(--sp-1) 0 0; }

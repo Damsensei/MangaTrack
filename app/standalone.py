@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import auth, connectors, db, enrich, library, migrations, overrides, purchases, reading, stats
+from . import auth, connectors, db, enrich, library, migrations, overrides, purchases, reading, stats, updates
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -44,6 +44,18 @@ def schema_state():
     with db.session() as connection:
         return {"version": migrations.current_version(connection), "latest": migrations.LATEST,
                 "inventory": migrations.inventory(connection)}
+
+
+# ---- mises à jour (GitHub, lecture seule) ---------------------------------------------------
+@router.get("/api/system/update", dependencies=Auth)
+def update_state():
+    """Version courante et dernière version publiée ; GitHub relu au plus une fois par 24 h."""
+    return updates.check()
+
+
+@router.post("/api/system/update/check", dependencies=Auth)
+def update_check_now():
+    return _guard(updates.check, force=True)
 
 
 # ---- connecteurs -------------------------------------------------------------------------

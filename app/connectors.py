@@ -24,6 +24,7 @@ CAPABILITIES = {
     "disponibilite": "Disponibilité",
     "notifications": "Notifications",
     "export": "Envoi d'exports",
+    "mises_a_jour": "Mises à jour de l'application",
 }
 
 CONNECTORS = {
@@ -49,6 +50,9 @@ CONNECTORS = {
                 "terms": "Webhook fourni par l'utilisateur.", "configured": lambda: bool(runtime.discord_webhook())},
     "smtp": {"name": "E-mail (SMTP)", "capabilities": ["export", "notifications"],
              "terms": "Serveur SMTP de l'utilisateur.", "configured": lambda: bool(config.SMTP_HOST)},
+    "github": {"name": "GitHub (mises à jour)", "capabilities": ["mises_a_jour"],
+               "terms": "API publique des versions du dépôt, sans compte ; au plus une vérification par jour, "
+                        "ou à la demande. Rien n'est installé automatiquement.", "configured": lambda: False},
 }
 
 

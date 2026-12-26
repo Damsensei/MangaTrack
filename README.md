@@ -1,104 +1,119 @@
 # MangaTrack
 
-**Le gestionnaire de collection manga le plus complet, auto-hébergé et gratuit.**
-Tout ce que font les gestionnaires classiques (collection, manquants, planning, notes,
-prêts, scan) — plus ce qu'aucun ne propose : **univers complet** (databooks, hors-séries),
-**budget et plan d'achat**, **comparateur de prix**, **recommandations « les fans aiment
-aussi »**, **liste cadeaux** à partager, alertes Discord, exports Excel.
+**Votre collection de mangas, chez vous.** Ce que vous possédez, ce qu'il vous reste à lire,
+ce qui vous manque, ce qui sort et ce que vous pouvez encore dépenser ce mois-ci, sur une seule
+application auto-hébergée, gratuite et sans publicité.
 
-**Votre collection vous appartient** : l'addon en est la référence. Vous y ajoutez et
-retirez vos séries (recherche, AniList, ISBN, saisie manuelle, import CSV/Excel) ;
-[MangaCollec](https://www.mangacollec.com) et les autres sites ne sont que des
-connecteurs facultatifs, et chaque changement peut être reporté sur vos autres outils
-en un clic (⇄). Rien n'est modifié sur les sites.
-Comparaison détaillée avec Nautiljon, BDGest', Himiko… : [docs/comparatif.md](docs/comparatif.md).
+![Accueil de MangaTrack sur ordinateur](docs/images/accueil-ordinateur.png)
 
-> Projet personnel, **non affilié** à MangaCollec. Voir [Sources et limites](docs/sources-et-limites.md).
+> Projet personnel, **non affilié** à MangaCollec ni à aucun autre site cité.
+> Captures réalisées avec des données fictives.
 
-## Fonctionnalités
+---
 
-| Écran | Contenu |
+## En bref
+
+- 📚 **Votre collection vous appartient** : MangaTrack est la référence. Les sites comme
+  [MangaCollec](https://www.mangacollec.com) sont des sources facultatives, jamais obligatoires.
+- 🔎 **Recherche naturelle** : tapez « Boruto tome 4 », un ISBN ou `editeur:kana lu:non`.
+- 💶 **Budget réel** : ce que vous avez payé, ce qui est engagé, ce qu'il reste ce mois-ci et
+  quoi acheter en priorité.
+- 🏪 **Mode magasin** : scannez un code-barres en librairie, MangaTrack vous dit si vous l'avez déjà.
+- 🔄 **Écarts entre sources** : MangaTrack compare votre collection à MangaCollec et vous guide pour la mettre à jour.
+- 📱 **Ordinateur et téléphone** : barre latérale et panneau de fiche sur grand écran,
+  application installable sur le téléphone.
+- 🔒 **Rien ne sort sans votre accord** : une installation neuve ne contacte aucun site ;
+  chaque connecteur s'active un par un.
+
+## Ce que vous pouvez faire
+
+| Je veux… | Où |
 | --- | --- |
-| **Accueil** | Valeur neuf / occasion, tomes, éditions, complétion, budget pour compléter, rythme d'achat, record mensuel, courbe de croissance, répartitions par éditeur, genre, type, auteur, statut, année de parution, séries les plus grosses, les plus valorisées, les plus populaires et les plus confidentielles, prochaines sorties |
-| **Collection** | Mur de couvertures (état en couleur), ou séries, éditions et tomes en tableau triable, progression, fiche détaillée par édition (grille des tomes, prix unitaire modifiable) |
-| **Achats → À compléter** | Tomes parus non possédés des éditions suivies, budget neuf/occasion, sélection multiple → liste d'achats ou relevé de prix |
-| **Achats → Sorties** | Planning des tomes à paraître regroupé par mois, envoi du planning sur Discord |
-| **Fiche série** | Grilles de tomes par édition, univers (extras et dérivés), note AniList, statut et tomes au Japon (« N à venir en France »), résumé Wikipédia FR, ma note ★ et mon avis, « les fans aiment aussi » |
-| **Découvrir** | **Les fans aiment aussi** (recommandations de la communauté AniList, pondérées par vos notes, profil de lecteur) ; séries des mêmes auteurs (*Naruto* → *Boruto*) et du même univers ; rééditions à part |
-| **Achats → Prix** | Comparateur de boutiques par ISBN ou « série tome N », avec aperçu des résultats |
-| **Achats → Liste & budget** | Budget mensuel, dépenses réelles, prévisionnel 6 mois, **plan d'achat automatique** (sorties du mois, risque d'épuisement, éditions presque complètes), liste d'achats |
-| **Réglages** (⚙) | Rubriques en accordéon : sources, synchronisation, alertes Discord, prix moyens, boutiques, sauvegardes |
+| Voir l'essentiel d'un coup d'œil | **Accueil** : chiffres clés, puis À lire, Budget et achats, Compléter ma collection, Suivi |
+| Parcourir mes séries | **Collection** : mur de couvertures ou liste, fiche détaillée par série (panneau à droite sur ordinateur) |
+| Savoir quoi lire ensuite | **Collection › Lecture** et « Continuer ma lecture » sur l'accueil |
+| Gérer mes achats | **Achats** : liste d'achats, envies, budget du mois, plan d'achat, calendrier des sorties (.ics) |
+| Ne pas racheter un tome en boutique | **Mode magasin** : scan ou « titre tome N » |
+| Suivre mes prêts et doublons | **Collection › Prêts / Doublons** |
+| Comprendre ma collection | **Statistiques** : valeur, complétion, rythme de lecture et d'achat, éditeurs, auteurs… |
+| Garder MangaCollec à jour | **Écarts entre sources** : choisir qui a raison, puis « Mettre à jour MangaCollec » |
+| Sauvegarder, importer, exporter | **Paramètres › Ma collection et données** (CSV, Excel, sauvegarde complète) |
+| Savoir s'il existe une nouvelle version | **Paramètres › Application et mises à jour** |
 
-Transverse :
+Le guide complet des écrans est dans [docs/utilisation.md](docs/utilisation.md).
 
-- **Recherche par mots-clés** sur tous les écrans : `naruto editeur:kana genre:shonen -statut:terminée prix>10 annee:2024`.
-- **Export Excel** de chaque tableau tel qu'affiché (filtres et tri compris) et **envoi par e-mail** si un SMTP est configuré.
-- **Comparateur de prix** : recherche par ISBN ou « série tome N » sur BDfugue, Vinted,
-  Amazon, FNAC, Bazar du Manga, Leboncoin (configurables), avec aperçu dans l'application
-  quand le site l'autorise, repli par moteur de recherche (opérateurs `site:`) sinon, et
-  filtre regex pour écarter les autres tomes.
-- **Alertes Discord** : rappel J-7 (précommande) et jour J pour les tomes des éditions suivies, annonce des nouveaux tomes, récapitulatif budget le 1er du mois.
-- **Pile à lire** (lu jusqu'au tome N) et **calendrier des sorties** (.ics) pour l'agenda du téléphone.
-- **Mon exemplaire** : prix payé, date, boutique, état, EO / collector / dédicace, emplacement ; **prêts**.
-- **Scanner ISBN** avec la caméra : « Vous l'avez déjà ! » en boutique.
-- **Liste cadeaux** publique (lecture seule) à envoyer à la famille.
-- **Mode local** sans compte MangaCollec, **sauvegardes** (export, restauration, sauvegarde nocturne vers un NAS).
-- **Interface mobile** (barre d'onglets, tableaux en cartes), installable comme application (manifeste web).
-- **Première installation guidée** puis **connexion par mot de passe** (scrypt, cookie signé,
-  limitation des essais), HTTPS par Caddy. Aucun secret à préparer.
+<p align="center">
+  <img src="docs/images/collection-fiche.png" alt="Collection avec la fiche d'une série ouverte à droite" width="70%">
+  &nbsp;
+  <img src="docs/images/accueil-telephone.png" alt="Accueil sur téléphone" width="22%">
+</p>
 
-## Nouveautés 3.0 — application autonome
+## Installation
 
-Aucun compte externe requis, aucune requête externe sur une installation neuve : connecteurs
-activables un par un (Réglages → Connecteurs externes). Corrections manuelles verrouillées,
-exemplaires multiples et revente, coffrets, commandes → réception → remboursement, budget
-payé/engagé/estimé avec plan d'achat à stratégies, imports prévisualisés, consultation hors
-serveur (PWA). Détails : [CHANGELOG](CHANGELOG.md), [modèle de données](docs/DATA-MODEL.md),
-[connecteurs](docs/CONNECTORS.md), [plan de test](docs/TEST-PLAN.md), [sécurité](docs/SECURITY.md).
-
-## Démarrage rapide
+Il faut une machine avec **Docker** (NAS, mini-PC, serveur domestique).
 
 ```sh
-cp .env.example .env              # facultatif : SITE_ADDRESS, port…
+git clone https://github.com/Damsensei/MangaTrack.git && cd MangaTrack
+cp .env.example .env          # facultatif : adresse du site, port…
 docker compose up -d --build
 ```
 
-Ouvrir `https://<SITE_ADDRESS>:10020` depuis le réseau local : l'assistant **Première
-installation** crée le compte (mot de passe, pseudo MangaCollec, webhook Discord), puis
-disparaît définitivement. La première synchronisation démarre seule.
+Ouvrez ensuite `https://<adresse-de-la-machine>:10020` : l'assistant de **première installation**
+crée votre compte (aucun mot de passe à préparer), puis vous propose d'ajouter vos premières séries.
 
-Le détail (certificat, Discord, e-mail, Ansible/Semaphore, sauvegarde) est dans
+Détails (certificat HTTPS, notifications Discord ou e-mail, sauvegardes, Ansible/Semaphore) :
 [docs/installation.md](docs/installation.md).
+
+### Mettre à jour
+
+```sh
+git pull && docker compose up -d --build
+```
+
+Les données sont conservées et le schéma est migré automatiquement (sauvegarde faite juste avant).
+Pour être prévenu des nouvelles versions, activez la vérification dans
+**Paramètres › Application et mises à jour** (une requête par jour au plus vers GitHub, rien n'est
+installé à votre place).
+
+## Sur téléphone
+
+Dès aujourd'hui : ouvrez MangaTrack dans le navigateur du téléphone, puis « Sur l'écran d'accueil »
+(iPhone) ou « Installer l'application » (Android). La dernière copie de votre collection reste
+consultable sans réseau.
+
+**En préparation** : un mode autonome (le téléphone sans serveur), la synchronisation automatique
+téléphone ⇄ serveur, puis des applications Android et iPhone. Feuille de route et principes :
+[docs/MOBILE.md](docs/MOBILE.md).
+
+## Respect des sites
+
+MangaTrack lit uniquement des pages et API publiques, lentement, avec les connecteurs que vous
+avez activés. Il n'utilise aucune API privée et ne contourne aucune protection anti-robot. C'est
+pourquoi il **n'écrit jamais lui-même sur MangaCollec** : il vous ouvre les bonnes pages, vous
+validez, puis la synchronisation suivante vérifie. Détails : [docs/sources-et-limites.md](docs/sources-et-limites.md).
 
 ## Documentation
 
-- [Installation et exploitation](docs/installation.md)
-- [Utilisation](docs/utilisation.md) — écrans, syntaxe de recherche, exports
-- [Configuration](docs/configuration.md) — variables d'environnement et réglages
-- [Architecture](docs/architecture.md) — modules, modèle de données, synchronisation
-- [Sources et limites](docs/sources-et-limites.md) — d'où viennent les données, valorisation, boutiques
-- [Journal des versions](CHANGELOG.md)
-- [Prompt produit](docs/PROMPT-PRODUIT.md) — vision, règles d'ergonomie, demandes et reste à faire (document vivant)
+| Pour… | Lire |
+| --- | --- |
+| Utiliser l'application | [Utilisation](docs/utilisation.md) · [Sources et limites](docs/sources-et-limites.md) · [Comparatif](docs/comparatif.md) |
+| L'installer et l'exploiter | [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Sécurité](docs/SECURITY.md) |
+| Suivre son évolution | [Journal des versions](CHANGELOG.md) · [Feuille de route](docs/ROADMAP.md) · [Mobile](docs/MOBILE.md) |
+| Contribuer | [Architecture](docs/architecture.md) · [API](docs/API-V4.md) · [Modèle de données](docs/DATA-MODEL.md) · [Connecteurs](docs/CONNECTORS.md) · [Design system](docs/DESIGN-SYSTEM.md) |
+
+L'index de tous les documents est dans [docs/README.md](docs/README.md).
 
 ## Développement
 
 ```sh
 python -m venv .venv && . .venv/bin/activate      # Windows : .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m unittest discover -s tests -t . -v
-# tests navigateur (Chromium headless) :
-python -m playwright install chromium
-E2E=1 python -m unittest tests.e2e.test_e2e -v
+python -m unittest discover -s tests -t .          # aucun accès réseau
+python tools/devserver.py --profile complexe --port 8801   # données fictives
 ```
 
-Lancement local sans Docker (données dans `./data`, aucun connecteur actif) :
-
-```sh
-ADMIN_PASSWORD=motdepasse-local COOKIE_SECURE=false uvicorn app.main:app --port 8000
-```
-
-Stack : Python 3.13, FastAPI, SQLite, openpyxl ; interface en JavaScript sans build ni
-dépendance externe. Les tests n'utilisent pas le réseau (pages MangaCollec factices).
+Stack : Python 3.13, FastAPI, SQLite ; interface en JavaScript sans build ni dépendance externe,
+CSP stricte. Méthode de travail : [docs/DEVELOPMENT-WORKFLOW.md](docs/DEVELOPMENT-WORKFLOW.md).
 
 ## Licence
 
