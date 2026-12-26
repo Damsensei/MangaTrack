@@ -88,8 +88,9 @@ export function isReleased(v) {
 
 // ------------------------------------------------------------------ comparateur de prix (replié)
 /**
- * Comparateur multi-boutiques (POST /api/search), affiché dans un <details> : n'appelle le serveur
- * qu'à l'ouverture. Les boutiques sans aperçu (ou connecteur coupé) donnent un lien seulement.
+ * Comparateur multi-boutiques (GET /api/shops/search, même chemin poli que le mode magasin :
+ * robots.txt, délai par domaine), affiché dans un <details> : n'appelle le serveur qu'à l'ouverture.
+ * Les boutiques sans recherche directe (ou connecteur coupé) donnent un lien seulement.
  */
 export function ShoppingSearch({ query, volume, compare = true } = {}) {
   const label = volume ? `${volume.series} — tome ${volume.number}` : query.trim();
@@ -118,8 +119,12 @@ export function PriceCompare({ volume, query } = {}) {
   const load = async (refresh = false) => {
     body.replaceChildren(h("p", { class: "muted small", text: "Recherche dans les boutiques…" }));
     try {
-      const res = await send("/api/search", "POST", { query: query || "", volume_id: volume?.id || null, isbn: volume?.isbn || null, refresh });
-      body.replaceChildren(...compareRows(res), h("div", { class: "btn-row" }, Button({ label: "Relancer", icon: "refresh", size: "small", variant: "ghost", onClick: () => load(true) })));
+      const isbn = volume?.isbn || "";
+      const text = query || (volume ? `${volume.series} ${volume.number ?? ""}`.trim() : "");
+      const params = new URLSearchParams(isbn ? { isbn } : { q: text });
+      if (refresh) params.set("refresh", "1");
+      const res = await get(`/api/shops/search?${params}`, { noQueue: true });
+      body.replaceChildren(...compareRows(res, { isbn, text }), h("div", { class: "btn-row" }, Button({ label: "Relancer", icon: "refresh", size: "small", variant: "ghost", onClick: () => load(true) })));
     } catch (error) {
       body.replaceChildren(Notice({ tone: "warn", text: error.message }));
     }
@@ -128,7 +133,18 @@ export function PriceCompare({ volume, query } = {}) {
   return details;
 }
 
-function compareRows(res) {
+const COMPARE_STATUS = { ok: "aucun prix lisible", introuvable: "aucun résultat", refuse: "lecture refusée (lien seulement)", desactive: "lien seulement", erreur: "indisponible" };
+
+/** Boutiques sans recherche directe : lien seulement, jamais lues (comme en mode magasin). */
+function linkOnlyShops(done, { isbn, text }) {
+  return (store.settings().shops || []).filter((s) => !done.has(s.id) && s.url && !/mangacollec/i.test(s.url)).map((s) => {
+    if (/\{isbn10?\}/.test(s.url) && !isbn) return null;
+    const url = s.url.replace("{isbn10}", encodeURIComponent(isbn)).replace("{isbn}", encodeURIComponent(isbn)).replace("{query}", encodeURIComponent(text));
+    return h("li", {}, h("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: s.name }));
+  }).filter(Boolean);
+}
+
+function compareRows(res, ctx) {
   const rows = [];
   const offers = [];
   for (const shop of res.results || []) {
@@ -137,16 +153,18 @@ function compareRows(res) {
   }
   offers.sort((a, b) => (a.best ? a.best.price : 1e9) - (b.best ? b.best.price : 1e9));
   for (const { shop, best } of offers) {
-    const status = best ? null : ({ lien: "lien seulement", aucun: "aucun résultat", ok: "aucun prix lisible" }[shop.status] || "indisponible");
+    const status = best ? null : (COMPARE_STATUS[shop.status] || "indisponible");
     rows.push(h("li", { class: "compare-row" },
       h("span", { class: "grow" }, h("span", { text: shop.name }), " ", Tag(shop.condition === "occasion" ? "occasion" : "neuf", { tone: shop.condition === "occasion" ? "loan" : "owned" })),
       best ? h("b", { class: "num", text: eur(best.price) }) : h("small", { class: "muted", text: status }),
-      h("a", { class: "btn btn--ghost btn--small", href: best?.url || shop.url, target: "_blank", rel: "noopener noreferrer" }, icon("external"), h("span", { class: "sr-only", text: `Ouvrir ${shop.name}` }))));
+      h("a", { class: "btn btn--ghost btn--small", href: best?.url || shop.url_recherche, target: "_blank", rel: "noopener noreferrer" }, icon("external"), h("span", { class: "sr-only", text: `Ouvrir ${shop.name}` }))));
   }
+  const others = linkOnlyShops(new Set((res.results || []).map((s) => s.shop)), ctx);
   return [
     h("p", { class: "muted xs", text: "Prix affichés par les boutiques (prix public relevé maintenant), à vérifier sur le site. Rien n'est enregistré comme payé." }),
-    rows.length ? h("ul", { class: "compare-list" }, rows) : h("p", { class: "muted small", text: "Aucune boutique configurée (Paramètres › Budget, prix et boutiques)." }),
-  ];
+    rows.length ? h("ul", { class: "compare-list" }, rows) : h("p", { class: "muted small", text: "Aucune boutique n'a de recherche directe (Paramètres › Prix et boutiques)." }),
+    others.length ? h("div", { class: "stack-s" }, h("p", { class: "muted xs", text: "Autres boutiques (lien seulement) :" }), h("ul", {}, others)) : null,
+  ].filter(Boolean);
 }
 
 // ------------------------------------------------------------------ dialogues d'achat

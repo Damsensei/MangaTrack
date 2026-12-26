@@ -2,6 +2,36 @@
 
 ## Non publié — interface ordinateur, accueil, mises à jour, préparation mobile
 
+- **Un seul prix par tome** (audit 2026-12, lot 3) : catalogue, valeur estimée, statistiques, plan
+  d'achat, envies et exports utilisent la même cascade (`Catalog.price_info`) : relevé boutique le plus
+  récent → prix saisi pour l'édition → Google Books → tarif BnF de la catégorie → barème fixe par
+  catégorie. Stats › Finances n'affiche plus deux valeurs différentes (tuile « Valeur de la
+  collection » et « Valeur actuelle estimée ») ; l'en-tête de la bibliothèque donne le même montant.
+  **Montants qui changent** : un tome sans prix connu prend le barème de sa catégorie (manga poche
+  7,50 € au lieu de 7,20 € ; « Perfect » grand format 12,50 € au lieu de 13,50 €…) ; un prix saisi
+  pour une édition compte désormais aussi dans la valeur estimée (source « prix saisi ») ; les
+  exemplaires en double comptent dans la valeur du catalogue et des statistiques, comme dans la
+  valeur estimée. Le réglage « Mots-clés édition spéciale », devenu sans effet, est retiré.
+
+- **Relevés de prix conformes** (audit 2026-12, lot 2) : toutes les lectures de pages boutiques passent
+  par un seul chemin (`app/pricing.py`). robots.txt est lu selon la RFC 9309 (jokers `*` et `$`, règle
+  la plus longue : « Disallow: /*?q= » est désormais respecté), chaque redirection est revérifiée (hôte
+  exclu, robots.txt de l'hôte d'arrivée, délai par domaine ; 3 au plus) et les adresses non publiques
+  sont refusées (boutique saisie en `localhost`, IP privée, `.local`… : refus à l'enregistrement ;
+  nom qui se résout vers une adresse interne : refus à la lecture). « Relever les prix » d'un tome
+  (`POST /api/prices/check`) et le comparateur « Comparer les prix en boutique » (désormais
+  `GET /api/shops/search`, avec `refresh=1` pour « Relancer ») suivent ces règles ; le comparateur
+  liste en plus les autres boutiques en lien seulement.
+- **Brave Search retiré** : connecteur, clé (interface, `MANGATRACK_BRAVE_API_KEY`, `compose.yml`) et
+  repli « via moteur de recherche ». Le lien « Chercher via Google » reste proposé. Une clé déjà
+  enregistrée reste en base, inutilisée, et toujours retirée des exports.
+- **API retirée** : `POST /api/search` (remplacé par `GET /api/shops/search`). Une ancienne interface
+  qui envoie encore `brave_api_key` à `PUT /api/account/integrations` est ignorée sans erreur.
+- Accueil, Achats : sans budget mensuel défini, plus de « budget épuisé » ; liens internes corrigés
+  (« Définir mon budget », « Dépenses du mois », « tomes à compléter ») et vérifiés par un test.
+- Développement : le serveur de démonstration (`tools/devserver.py`) remplit à nouveau ses profils ;
+  `pip-audit` signale les dépendances vulnérables en CI.
+
 - **Budget recentré** : Achats › Budget ne parle plus que de ce que vous mettez de côté. La carte « Payé
   réel et valeur estimée » (et sa répartition par source) en est retirée ; son tableau par catégorie,
   série ou éditeur passe dans Statistiques › Finances (« Valeur actuelle par groupe »), qui montrait déjà

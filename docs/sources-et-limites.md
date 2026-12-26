@@ -80,17 +80,22 @@ son prix neuf (valorisation).
 
 Ces comportements évoluent : un site peut s'ouvrir ou se fermer sans préavis.
 
-### Moteur de repli : API Brave Search
+### Pas de moteur de repli
 
-L'**API Google Custom Search est fermée aux nouveaux clients et s'arrête le 1er janvier
-2027** ; la page Google n'est pas lisible par un programme. Le repli automatique utilise
-donc l'**API officielle Brave Search** : environ 1 000 requêtes par mois incluses dans le
-crédit mensuel (carte bancaire demandée à l'inscription, tarifs à vérifier sur la page
-officielle). Avec le cache de 6 h et deux requêtes au plus par recherche, l'usage
-personnel reste largement dans ce volume. Sans clé, le repli est simplement désactivé.
+L'API Google Custom Search est fermée aux nouveaux clients (arrêt le 1er janvier 2027) et
+la page Google n'est pas lisible par un programme. Le repli par l'API Brave Search a été
+**retiré le 26/12/2026** (audit 2026-12, décision D4) : il ne donnait en général qu'un
+titre et un extrait, rarement un prix. Pour une boutique qui refuse la lecture, le lien
+direct et « Chercher via Google » (ouvert dans votre navigateur) restent proposés.
 
-Le moteur ne fournit en général que titre, lien et extrait : le prix n'apparaît que s'il
-figure dans l'extrait (« prix sur le site » sinon).
+### Règles de lecture des pages boutiques
+
+Un seul chemin (`app/pricing.py`) pour le relevé d'un tome, le relevé de série et la
+recherche en boutique : robots.txt lu selon la RFC 9309 (jokers `*` et `$`, règle la plus
+longue, Allow à égalité) et mis en cache 24 h ; 2 s au moins entre deux requêtes vers un
+même domaine ; redirections suivies à la main (3 au plus), chacune revérifiée (hôte exclu,
+robots.txt de l'hôte d'arrivée) ; adresses non publiques refusées (garde SSRF) ; un refus
+n'est jamais réessayé autrement.
 
 ### Option « UA navigateur »
 

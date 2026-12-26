@@ -123,7 +123,7 @@ class MigrationTests(unittest.TestCase):
         auth._failures.clear()
         with mock.patch.object(urllib.request, "urlopen", _no_network), \
                 mock.patch.object(socket, "create_connection", _no_network), \
-                mock.patch("app.runtime.discord_webhook", return_value=""), mock.patch("app.runtime.brave_key", return_value=""), \
+                mock.patch("app.runtime.discord_webhook", return_value=""), \
                 mock.patch.object(config, "SMTP_HOST", ""):
             with TestClient(main.app) as client:
                 client.post("/api/login", json={"username": "admin", "password": "motdepasse"}, headers=H)

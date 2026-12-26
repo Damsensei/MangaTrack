@@ -14,7 +14,7 @@
 | Routes v3 (`app/standalone.py`) | toutes avec `Depends(auth.require_user)` | ✅ |
 | SQL dynamique | noms de colonnes uniquement depuis listes blanches (`overrides.FIELDS`, `COPY_FIELDS`, `PRAGMA table_info`) ; valeurs paramétrées | ✅ |
 | XSS | tout texte inséré par `v3.js` / `offline.js` passe par `esc()` | ✅ |
-| SSRF | aucune URL fournie par l'utilisateur appelée par le serveur (couverture corrigée : `https://` seulement, affichée côté navigateur) | ✅ |
+| SSRF | les adresses de boutiques saisies par l'utilisateur sont lues par le serveur : `https://` sans identifiants, hôte local/IP non publique refusés à l'enregistrement (`pricing.shop_url_problem`) ; à chaque lecture, toutes les adresses résolues doivent être publiques (`pricing.public_url`) et chaque redirection est revérifiée (pages : à la main ; robots.txt : 5 au plus, publiques). Limite connue : rebinding DNS entre la vérification et la connexion. Couvertures : `https://` seulement, affichées côté navigateur | ✅ (lot 2, 26/12/2026) |
 | Imports / restauration | taille bornée (413), 50 000 lignes max, aperçu sans écriture | ✅ corrigé |
 | Restauration personnelle | n'insère jamais de ligne de source externe ; colonnes filtrées | ✅ |
 | Service worker | coquille seulement (`/`, `/assets/*`), jamais `/api/*` ; pas de réponse redirigée (login) mise en cache | ✅ |

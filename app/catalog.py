@@ -127,10 +127,28 @@ class Catalog:
             best = self.prices[r["volume_id"]].get(r["condition"])
             if best is None or r["price"] < best["price"]:
                 self.prices[r["volume_id"]][r["condition"]] = dict(r)
+        # Prix neuf « actuel » d'un tome : relevé le plus récent d'une boutique configurée pour la
+        # valeur (neuf, hors MangaCollec) ; à date égale, le moins cher. Voir price_info().
+        from .pricing import price_shops  # import local : pricing dépend de ce module
+        value_shops = {s["id"] for s in price_shops(self.settings.get("shops") or [])}
+        self.shop_new = {}
+        for r in q("SELECT volume_id, shop, price, url, fetched_at FROM prices "
+                   "WHERE status='ok' AND condition='neuf' AND price > 0"):
+            if r["shop"] not in value_shops:
+                continue
+            best = self.shop_new.get(r["volume_id"])
+            if best is None or (r["fetched_at"] or "", -r["price"]) > (best["fetched_at"] or "", -best["price"]):
+                self.shop_new[r["volume_id"]] = dict(r)
+        # Exemplaires supplémentaires possédés (table copies) : chacun compte dans la valeur.
+        self.extra_copies = {r[0]: r[1] for r in q(
+            "SELECT volume_id, COUNT(*) FROM copies WHERE status='possede' GROUP BY volume_id")}
+        self._price_info = {}
         # Prix catalogue Google Books d'un tome (par ISBN).
         self.official = {}
-        for r in q("SELECT isbn, price FROM book_info WHERE status='ok' AND currency='EUR' AND price > 0"):
+        self.official_dates = {}
+        for r in q("SELECT isbn, price, fetched_at FROM book_info WHERE status='ok' AND currency='EUR' AND price > 0"):
             self.official[isbn_key(r["isbn"])] = (round(r["price"], 2), OFFICIAL_GOOGLE)
+            self.official_dates[isbn_key(r["isbn"])] = r["fetched_at"]
         # Prix éditeur BnF des tomes témoins (app/bnf.py) : ils ne valent pas pour leur seul tome,
         # ils fondent le tarif de leur catégorie (bnf_tariffs), sur lequel s'appuie chaque tome.
         self.bnf_samples = {isbn_key(r["isbn"]): round(r["price"], 2)
@@ -170,7 +188,6 @@ class Catalog:
         for edition in self.editions.values():
             self.editions_by_series[edition["series_id"]].append(edition)
         # Mots-clés « édition spéciale » normalisés une fois (et non à chaque tome).
-        self._special = [k for k in (normalize(k) for k in self.settings["special_keywords"]) if k]
         self._unit = {}
         self._demographic = {}
         # Tags et genres AniList en cache (démographie) : lus ici, pendant la session (connexion partagée).
@@ -263,35 +280,75 @@ class Catalog:
             return tariffs["category"][group[0]][0], f"{TARIFF_PREFIX} {name}"
         return None
 
+    @staticmethod
+    def _bareme_label(key):
+        from .valuation import CATEGORIES  # import local : valuation dépend de ce module
+        return f"prix moyen {CATEGORIES[key].split(' (')[0]} (barème)"
+
     def _unit_price(self, edition):
         """Prix d'une édition sans prix propre au tome : saisi par l'utilisateur, sinon tarif BnF de
-        sa catégorie (relevé une fois sur quelques tomes témoins), sinon barème fixe (non modifiable)."""
+        sa catégorie (relevé une fois sur quelques tomes témoins), sinon barème fixe par catégorie
+        (`price_reference`, non modifiable) — le même que price_info()."""
         if edition["id"] in self.edition_prices:
             return self.edition_prices[edition["id"]], "manuel"
         tariff = self.bnf_tariff(edition)
         if tariff:
             return tariff
-        title = normalize(edition.get("title"))
-        defaults = db.DEFAULT_SETTINGS
-        if any(k in title for k in self._special):
-            return float(defaults["price_special"]), "édition spéciale"
-        series = self.series.get(edition["series_id"], {})
-        type_title = self.types.get(series.get("type_id"))
-        if type_title in defaults["price_by_type"]:
-            return float(defaults["price_by_type"][type_title]), f"prix moyen {type_title} (barème)"
-        return float(defaults["price_default"]), "prix moyen (barème)"
+        from .valuation import category, reference  # import local : valuation dépend de ce module
+        key = category(self, {"edition_id": edition["id"]})
+        return reference()[key], self._bareme_label(key)
 
-    def volume_price(self, volume, edition):
-        found = self.prices.get(volume["id"], {})
+    def price_info(self, volume):
+        """Prix neuf d'un tome — **la seule cascade de MangaTrack** (catalogue, valeur estimée, plan
+        d'achat, envies, exports, statistiques) :
+
+        1. relevé neuf le plus récent d'une boutique configurée (`boutique`) ;
+        2. prix saisi par l'utilisateur pour l'édition (`manuel`) ;
+        3. prix catalogue Google Books en euros (`googlebooks`) ;
+        4. tarif BnF de la catégorie (et de l'éditeur) de l'édition (`editeur`) ;
+        5. barème fixe par catégorie, daté (`bareme`, estimé).
+
+        Retour : {price, source, source_kind, label, date, url, category, category_label, estimated,
+        legacy} ; `legacy` = ancien libellé `price_source` des vues (id boutique, « manuel »…)."""
+        found = self._price_info.get(volume["id"])
+        if found is not None:
+            return found
+        from .valuation import CATEGORIES, REFERENCE_DATE, category, reference  # import local
+        key = category(self, volume)
+        common = {"category": key, "category_label": CATEGORIES[key], "label": None, "url": None, "estimated": False}
+        edition = self.editions.get(volume["edition_id"]) or {}
+        shop = self.shop_new.get(volume["id"])
         official = self.official_of(volume)
-        if "neuf" in found:
-            new, source = found["neuf"]["price"], found["neuf"]["shop"]
-        elif official and edition["id"] not in self.edition_prices:
-            new, source = official
+        tariff = self.bnf_tariff(edition) if edition else None
+        if shop:
+            found = {**common, "price": round(shop["price"], 2), "source": f"boutique:{shop['shop']}", "source_kind": "boutique",
+                     "date": shop["fetched_at"], "url": shop["url"], "legacy": shop["shop"]}
+        elif edition.get("id") in self.edition_prices:
+            found = {**common, "price": round(float(self.edition_prices[edition["id"]]), 2), "source": "manuel",
+                     "source_kind": "manuel", "date": None, "legacy": "manuel"}
+        elif official:
+            found = {**common, "price": official[0], "source": OFFICIAL_GOOGLE, "source_kind": "googlebooks",
+                     "date": self.official_dates.get(isbn_key(volume.get("isbn"))), "legacy": OFFICIAL_GOOGLE}
+        elif tariff:
+            found = {**common, "price": tariff[0], "source": OFFICIAL_BNF, "source_kind": "editeur", "label": tariff[1],
+                     "date": None, "legacy": tariff[1]}
         else:
-            new, source = self.unit_price(edition)
+            found = {**common, "price": reference()[key], "source": f"bareme:{key}", "source_kind": "bareme",
+                     "date": REFERENCE_DATE, "estimated": True, "legacy": self._bareme_label(key)}
+        self._price_info[volume["id"]] = found
+        return found
+
+    def copies_of(self, volume_id):
+        """Exemplaires possédés d'un tome possédé : 1 + exemplaires supplémentaires."""
+        return 1 + self.extra_copies.get(volume_id, 0)
+
+    def volume_price(self, volume, edition=None):
+        """(neuf, occasion, source) d'un tome ; neuf = price_info(), occasion = relevé, sinon ratio."""
+        info = self.price_info(volume)
+        new = info["price"]
+        found = self.prices.get(volume["id"], {})
         used = found["occasion"]["price"] if "occasion" in found else round(new * float(self.settings["used_ratio"]), 2)
-        return new, used, source
+        return new, used, info["legacy"]
 
     # ---- éditions & tomes ---------------------------------------------
     def series_meta(self, series_id):
@@ -393,8 +450,8 @@ class Catalog:
         value_new = value_used = 0.0
         for v in owned:
             new, used, _ = self.volume_price(v, edition)
-            value_new += new
-            value_used += used
+            value_new += new * self.copies_of(v["id"])
+            value_used += used * self.copies_of(v["id"])
         missing_cost = sum(self.volume_price(v, edition)[0] for v in missing)
         unit, unit_source = self.unit_price(edition)
         acquired = sorted(self.possessions[v["id"]] for v in owned if self.possessions[v["id"]])
@@ -479,6 +536,7 @@ class Catalog:
             "price_new": new,
             "price_used": used,
             "price_source": source,
+            "copies": self.extra_copies.get(volume["id"], 0) if owned else 0,  # exemplaires en plus
             "popularity": volume["popularity"] or 0,
             "pages": volume["nb_pages"],
             "in_todo": ("volume", volume["id"]) in self.todo_refs,
@@ -591,8 +649,8 @@ def _top(counter, values=None, limit=None):
 def statistics(catalog, editions, volumes):
     owned = [v for v in volumes if v["state"] == "possede"]
     followed = [e for e in editions.values() if e["following"] == "suivie"]
-    value_new = sum(v["price_new"] for v in owned)
-    value_used = sum(v["price_used"] for v in owned)
+    value_new = sum(v["price_new"] * (1 + v.get("copies", 0)) for v in owned)
+    value_used = sum(v["price_used"] * (1 + v.get("copies", 0)) for v in owned)
     missing = [v for v in volumes if v["state"] == "manquant"]
     upcoming = [v for v in volumes if v["state"] == "a_paraitre" and catalog.follows.get(v["edition_id"])]
 
@@ -602,9 +660,9 @@ def statistics(catalog, editions, volumes):
     for v in owned:
         e = editions[v["edition_id"]]
         by_pub[v["publisher"]] += 1
-        pub_value[v["publisher"]] += v["price_new"]
+        pub_value[v["publisher"]] += v["price_new"] * (1 + v.get("copies", 0))
         by_type[v["type"]] += 1
-        type_value[v["type"]] += v["price_new"]
+        type_value[v["type"]] += v["price_new"] * (1 + v.get("copies", 0))
         for kind in e["kinds"]:
             by_kind[kind] += 1
         for author in e["authors"]:

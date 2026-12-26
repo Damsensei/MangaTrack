@@ -281,19 +281,15 @@ async function renderPrices(redraw) {
       Switch({ name: "carry", label: "Reporter le reste non dépensé sur le mois suivant", checked: Boolean(st.budget_carry_over) })),
     h("div", { class: "form-actions" }, submit())));
 
-  // Prix des tomes : sources fiables uniquement (prix éditeur BnF, Google Books, boutiques) ; le
-  // barème de dernier recours est fixe et daté. Seuls l'occasion et les mots-clés restent réglables.
-  const estimation = card("Estimation des prix", "Un tome vaut le dernier prix neuf relevé en boutique, sinon son prix Google Books, sinon le tarif éditeur BnF de sa catégorie, sinon le barème ci-dessous. Jamais confondu avec ce que vous avez payé.",
+  // Prix des tomes : une seule cascade côté serveur (Catalog.price_info) ; le barème de dernier
+  // recours est fixe, par catégorie, daté. Seul le coefficient occasion reste réglable.
+  const estimation = card("Estimation des prix", "Un tome vaut le dernier prix neuf relevé en boutique, sinon le prix que vous avez saisi pour son édition (fiche série), sinon son prix Google Books, sinon le tarif éditeur BnF de sa catégorie, sinon le barème fixe de sa catégorie. Le même prix sert partout (valeur, statistiques, plan d'achat) et n'est jamais confondu avec ce que vous avez payé.",
     form(async (data, button) => {
-      const ok = await saveSettings({
-        used_ratio: toNumber(data.get("ratio")) ?? 0,
-        special_keywords: String(data.get("keywords") || "").split(",").map((s) => s.trim()).filter(Boolean),
-      }, button, "Réglages enregistrés : valeurs recalculées.");
+      const ok = await saveSettings({ used_ratio: toNumber(data.get("ratio")) ?? 0 }, button, "Réglages enregistrés : valeurs recalculées.");
       if (ok) store.load({ force: true }).catch(() => {});
     },
     h("div", { class: "form-grid form-grid--compact" },
-      Field({ label: "Coefficient occasion", control: numberInput("ratio", st.used_ratio, { max: "2" }), help: "0,55 = un tome d'occasion vaut 55 % du neuf." }),
-      Field({ label: "Mots-clés « édition spéciale »", control: input({ name: "keywords", value: (st.special_keywords || []).join(", ") }), help: "Séparés par des virgules.", full: true })),
+      Field({ label: "Coefficient occasion", control: numberInput("ratio", st.used_ratio, { max: "2" }), help: "0,55 = un tome d'occasion vaut 55 % du neuf." })),
     h("div", { class: "form-actions" }, submit())));
 
   const shops = (st.shops || []).map((s) => ({ ...s }));
@@ -921,17 +917,6 @@ async function renderAdvanced(redraw) {
 
   const pending = outboxCard(outbox, redraw);
 
-  const acc = status.account || {};
-  const integrations = card("Clés d'intégration", "Clé Brave Search : repli quand une boutique bloque la recherche automatique.",
-    acc.brave_locked ? Tag("Définie par le déploiement", { icon: "shield" }) : form(async (data, button) => {
-      const value = String(data.get("brave") || "").trim();
-      if (!value) return;
-      const ok = await guard(button, () => send("/api/account/integrations", "PUT", { brave_api_key: value }), { success: "Clé enregistrée." });
-      if (ok) redraw();
-    }, Field({ label: "Clé Brave Search", control: input({ name: "brave", type: "password", autocomplete: "off", placeholder: acc.brave ? "Configurée — saisir pour remplacer" : "facultatif" }) }),
-    h("div", { class: "form-actions" }, submit(),
-      acc.brave ? Button({ label: "Retirer la clé", variant: "danger", onClick: (e) => guard(e.currentTarget, async () => { await send("/api/account/integrations", "PUT", { brave_api_key: "" }); redraw(); }, { success: "Clé retirée." }) }) : null)));
-
   const maintenance = card("Maintenance", null,
     h("div", { class: "btn-row" },
       Button({ label: enrich.running ? `Enrichissement en cours ${enrich.done}/${enrich.total}` : "Enrichir les fiches maintenant", icon: "refresh", attrs: { disabled: Boolean(enrich.running) },
@@ -939,7 +924,7 @@ async function renderAdvanced(redraw) {
       Button({ label: "Réafficher les idées écartées", icon: "star", onClick: (e) => guard(e.currentTarget, async () => { const r = await send("/api/suggestions/restore", "POST", {}); toast(`${plural(r.restored ?? 0, "idée réaffichée", "idées réaffichées")}.`, { tone: "success" }); store.revalidate({ delay: 0 }); }) }),
       Button({ label: "Recharger les données", icon: "sync", onClick: (e) => guard(e.currentTarget, () => store.load({ force: true }), { success: "Données rechargées." }) })));
 
-  return [toggle, system, journal, details, pending, report, integrations, maintenance];
+  return [toggle, system, journal, details, pending, report, maintenance];
 }
 
 /** Changements à reporter (GET /api/outbox) : liens vers chaque outil, « Fait » par outil ou pour tout l'élément. */

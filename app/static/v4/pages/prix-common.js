@@ -49,6 +49,7 @@ export function valueSource(valuation) {
   if (valuation.source_kind === "boutique") return `Boutique ${shopName(String(valuation.source || "").split(":")[1] || "")}`;
   if (valuation.source_kind === "editeur") return valuation.label ? `Tarif éditeur BnF · ${String(valuation.label).replace(/^tarif BnF /, "")}` : "Prix éditeur (BnF)";
   if (valuation.source_kind === "googlebooks") return "Google Books";
+  if (valuation.source_kind === "manuel") return "Prix saisi pour l’édition";
   if (valuation.source_kind === "estimation") return `Estimation · ${valuation.label || "moyenne des prix éditeur"}`;
   return `Barème · ${valuation.category_label || valuation.category || "catégorie"}`;
 }
@@ -59,6 +60,7 @@ export function valueDate(valuation) {
   if (valuation.source_kind === "bareme") return valuation.date ? `barème du ${date(valuation.date)}` : "barème fixe";
   if (valuation.source_kind === "editeur") return "tarif de la catégorie, catalogue de la BnF";
   if (valuation.source_kind === "estimation") return "moyenne calculée";
+  if (valuation.source_kind === "manuel") return "saisi par vous (fiche série)";
   return valuation.date ? `relevé le ${dateTime(valuation.date)}` : "date inconnue";
 }
 

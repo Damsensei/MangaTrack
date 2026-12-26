@@ -362,10 +362,12 @@ def prices_refresh_status():
 @router.get("/api/shops/search", dependencies=Auth)
 def shops_search(q: str = Query(default="", max_length=200),
                  isbn: Optional[str] = Query(default=None, pattern=r"^[0-9Xx-]{10,17}$"),
-                 shop_ids: Optional[str] = Query(default=None, alias="shops", max_length=400)):
-    """Mode magasin : recherche directe dans les boutiques configurées (aussi hors collection)."""
+                 shop_ids: Optional[str] = Query(default=None, alias="shops", max_length=400),
+                 refresh: int = Query(default=0, ge=0, le=1)):
+    """Mode magasin et comparateur : recherche directe dans les boutiques configurées (aussi hors
+    collection). refresh=1 : ignore le cache de 6 h (robots.txt et délai par domaine inchangés)."""
     wanted = {s.strip() for s in shop_ids.split(",") if s.strip()} if shop_ids else None
-    return _guard(pricing.search, q, isbn, wanted)
+    return _guard(pricing.search, q, isbn, wanted, refresh=bool(refresh))
 
 
 # ---- envies / liste par priorité (app/wishlist.py) ---------------------------------------------

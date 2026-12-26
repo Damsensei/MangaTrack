@@ -2,12 +2,14 @@
 
 - **Payé réel** : registre des dépenses `ledger` (app/ledger.py), inchangé ;
 - **Valeur actuelle estimée** (fictive) : ce que coûterait aujourd'hui la collection possédée,
-  au prix public neuf. Pour chaque tome possédé, premier prix connu dans cet ordre :
+  au prix public neuf. Le prix de chaque tome vient de `Catalog.price_info` — la même cascade que
+  le catalogue, le plan d'achat et les statistiques (audit 2026-12, lot 3) :
   1. prix neuf relevé sur une boutique configurée (le relevé le plus récent ; `boutique:<id>`) ;
-  2. prix catalogue Google Books en euros (`googlebooks`) ;
-  3. tarif BnF de sa catégorie (et de son éditeur) : médiane des prix éditeur de quelques tomes
+  2. prix saisi par l'utilisateur pour l'édition (`manuel`) ;
+  3. prix catalogue Google Books en euros (`googlebooks`) ;
+  4. tarif BnF de sa catégorie (et de son éditeur) : médiane des prix éditeur de quelques tomes
      témoins, relevés une seule fois (`editeur:bnf`, app/bnf.py, catalog.bnf_tariff) ;
-  4. prix de référence de sa catégorie, barème fixe daté, non modifiable (`bareme:<catégorie>`).
+  5. prix de référence de sa catégorie, barème fixe daté, non modifiable (`bareme:<catégorie>`).
   MangaCollec n'est jamais une source de prix. Les exemplaires supplémentaires possédés
   (table `copies`, statut « possede ») comptent chacun pour la même valeur.
 
@@ -30,7 +32,7 @@ CATEGORIES = {
 # Date des valeurs par défaut du barème (ordre de grandeur des prix publics constatés).
 REFERENCE_DATE = "2026-11-29"
 GROUPS = ("categorie", "serie", "editeur", "demographie")
-SOURCES = ("boutique", "editeur", "googlebooks", "estimation", "bareme")
+SOURCES = ("boutique", "manuel", "editeur", "googlebooks", "estimation", "bareme")
 
 # Mots-clés (normalisés : minuscules, sans accents) du titre d'édition, du plus spécifique au plus général.
 _EDITION_KEYWORDS = (
@@ -77,44 +79,16 @@ def category(cat, volume):
 
 
 class Prices:
-    """Prix connus (boutiques configurées, Google Books) et barème, lus une fois par requête."""
+    """Accès à la cascade unique de prix (`Catalog.price_info`) et au barème, pour une requête."""
 
     def __init__(self, connection, cat):
         self.cat = cat
         self.reference = reference()
         self.reference_date = REFERENCE_DATE
-        shop_ids = {s["id"] for s in pricing.price_shops(cat.settings.get("shops") or [])}
-        self.shops = {}
-        for r in connection.execute("SELECT volume_id, shop, price, url, fetched_at FROM prices "
-                                    "WHERE status='ok' AND condition='neuf' AND price > 0"):
-            if r["shop"] not in shop_ids:
-                continue
-            best = self.shops.get(r["volume_id"])
-            # Le plus récent d'abord (valeur « actuelle ») ; à date égale, le moins cher.
-            if best is None or (r["fetched_at"] or "", -r["price"]) > (best["fetched_at"] or "", -best["price"]):
-                self.shops[r["volume_id"]] = dict(r)
-        self.books = {r["isbn"]: dict(r) for r in connection.execute(
-            "SELECT isbn, price, fetched_at FROM book_info WHERE status='ok' AND currency='EUR' AND price > 0")}
 
     def value(self, volume):
-        """{price, source, source_kind, date, category, category_label, estimated} d'un tome."""
-        key = category(self.cat, volume)
-        common = {"category": key, "category_label": CATEGORIES[key]}
-        found = self.shops.get(volume["id"])
-        if found:
-            return {**common, "price": round(found["price"], 2), "source": f"boutique:{found['shop']}",
-                    "source_kind": "boutique", "date": found["fetched_at"], "url": found["url"], "estimated": False}
-        edition = self.cat.editions.get(volume["edition_id"])
-        book = self.books.get(volume.get("isbn") or "")
-        if book:
-            return {**common, "price": round(book["price"], 2), "source": "googlebooks", "source_kind": "googlebooks",
-                    "date": book["fetched_at"], "url": None, "estimated": False}
-        tariff = self.cat.bnf_tariff(edition) if edition else None
-        if tariff:
-            return {**common, "price": tariff[0], "source": catalog_module.OFFICIAL_BNF, "source_kind": "editeur",
-                    "label": tariff[1], "date": None, "url": None, "estimated": False}
-        return {**common, "price": self.reference[key], "source": f"bareme:{key}", "source_kind": "bareme",
-                "date": self.reference_date, "url": None, "estimated": True}
+        """{price, source, source_kind, date, category, category_label, estimated, label, url} d'un tome."""
+        return {k: v for k, v in self.cat.price_info(volume).items() if k != "legacy"}
 
 
 def owned_volumes(cat, volume_ids=None):

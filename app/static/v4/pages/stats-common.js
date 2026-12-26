@@ -88,7 +88,7 @@ export function statesStack(o, { title } = {}) {
   return StackBar({ title, caption: "État des tomes", parts: [
     { label: "Lus", value: read, color: "read", href: href("/collection", { q: "lu:oui" }) },
     { label: "Possédés à lire", value: Math.max(0, owned - read), color: "owned", href: href("/collection", { q: "lu:non" }) },
-    { label: "Manquants (parus)", value: Number(o.missing) || 0, color: "missing", pattern: "hatch", href: "#/achats/a-completer" },
+    { label: "Manquants (parus)", value: Number(o.missing) || 0, color: "missing", pattern: "hatch", href: href("/collection", { q: "etat:manquant" }) },
     { label: "À paraître", value: Number(o.upcoming) || 0, color: "unreleased", pattern: "dots", href: "#/achats/calendrier" },
   ], emptyText: "Aucun tome suivi pour ces filtres." });
 }
@@ -155,7 +155,7 @@ export function valuation(f) {
   return { total, sources, coverage: Number.isFinite(coverage) ? coverage : null };
 }
 
-const SOURCE_LABELS = { boutique: "prix neuf relevé en boutique", editeur: "tarif éditeur par catégorie (BnF)", googlebooks: "prix catalogue Google Books",
+const SOURCE_LABELS = { boutique: "prix neuf relevé en boutique", manuel: "prix saisi pour l’édition", editeur: "tarif éditeur par catégorie (BnF)", googlebooks: "prix catalogue Google Books",
   estimation: "moyenne des prix éditeur (estimé)", bareme: "barème par catégorie (estimé)" };
 const sourceLabel = (s) => SOURCE_LABELS[s] || SOURCE_LABELS[s.split(":")[0]] || s.replace(/_/g, " ");
 

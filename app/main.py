@@ -7,7 +7,6 @@ import logging
 import re
 import secrets
 from contextlib import asynccontextmanager
-from datetime import timedelta
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -19,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from fastapi.exceptions import RequestValidationError
 
 from . import (api_sources, api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading, reports,
-               runtime, scheduler, shops, standalone, sync, timeutil)
+               pricing, runtime, scheduler, shops, standalone, sync, timeutil)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
@@ -303,8 +302,7 @@ def status():
     return {"sync": sync.state, "log": log, "user": runtime.mangacollec_user(),
             "discord": notify.enabled(), "mail": exports.mail_enabled(), "mail_default_to": config.MAIL_DEFAULT_TO,
             "account": {"username": found[0] if found else None, "source": found[2] if found else None,
-                        "user_locked": bool(config.MANGACOLLEC_USER), "discord_locked": bool(config.DISCORD_WEBHOOK_URL),
-                        "brave": bool(runtime.brave_key()), "brave_locked": bool(config.BRAVE_API_KEY)}}
+                        "user_locked": bool(config.MANGACOLLEC_USER), "discord_locked": bool(config.DISCORD_WEBHOOK_URL)}}
 
 
 class PasswordInput(BaseModel):
@@ -328,7 +326,6 @@ def account_password(values: PasswordInput):
 
 
 class IntegrationsInput(BaseModel):
-    brave_api_key: Optional[str] = Field(default=None, max_length=200, pattern=r"^[\w-]*$")
     mangacollec_user: Optional[str] = Field(default=None, min_length=1, max_length=60, pattern=r"^[\w.-]+$")
     discord_webhook: Optional[str] = Field(default=None, max_length=300,
                                            pattern=r"^(https://(discord|discordapp)\.com/api/webhooks/\S+)?$")
@@ -341,8 +338,6 @@ def account_integrations(values: IntegrationsInput):
             db.set_meta(connection, "mangacollec_user", values.mangacollec_user)
         if values.discord_webhook is not None and not config.DISCORD_WEBHOOK_URL:
             db.set_meta(connection, "discord_webhook", values.discord_webhook)
-        if values.brave_api_key is not None and not config.BRAVE_API_KEY:
-            db.set_meta(connection, "brave_api_key", values.brave_api_key)
     return {"status": "ok"}
 
 
@@ -383,152 +378,18 @@ class PriceCheckInput(BaseModel):
 
 @app.post("/api/prices/check", dependencies=[Auth])
 def check_prices(values: PriceCheckInput):
-    """Relevé à la demande, limité à 15 tomes par appel pour rester poli avec les boutiques."""
+    """Relevé à la demande (≤ 15 tomes par appel) par le chemin poli d'app/pricing.py :
+    robots.txt, délai par domaine, redirections revérifiées, garde SSRF."""
     if not connectors.is_enabled("shops"):
-        raise HTTPException(status_code=409, detail="Connecteur « Boutiques » désactivé (Réglages → Sources et connecteurs).")
+        raise HTTPException(status_code=409, detail="Connecteur « Boutiques » désactivé (Paramètres → Connecteurs).")
     results = {}
     for volume_id in dict.fromkeys(values.volume_ids):
         with db.session() as connection:
             volume, shop_list = _volume_view(connection, volume_id)
-        found = [shops.check(link) for link in shops.links(volume, shop_list) if link["auto"]]
+        pricing.shop_prices(volume, shop_list, refresh=True)
         with db.session() as connection:
-            for item in found:
-                connection.execute(
-                    "INSERT OR REPLACE INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at, source) "
-                    "VALUES(?,?,?,?,?,?,?,?,'releve')",
-                    (volume_id, item["shop"], item["condition"], item["price"], item["in_stock"],
-                     item["url"], item["status"], item["fetched_at"]))
-                record_price(connection, volume_id, item["shop"], item["condition"], item["price"],
-                             item["in_stock"], item["fetched_at"])
             results[volume_id] = _prices(connection, volume_id)
     return results
-
-
-def record_price(connection, volume_id, shop, condition, price, in_stock, fetched_at):
-    """Historique des prix relevés (évolution, meilleur prix vu) ; ignore les relevés sans prix."""
-    if price:
-        connection.execute("INSERT INTO price_history VALUES(?,?,?,?,?,?)",
-                           (volume_id, shop, condition, price, in_stock, fetched_at))
-
-
-class ShopSearchInput(BaseModel):
-    query: str = Field(default="", max_length=200)
-    isbn: Optional[str] = Field(default=None, pattern=r"^[0-9Xx-]{10,17}$")
-    volume_id: Optional[str] = Field(default=None, max_length=64)
-    refresh: bool = False
-
-
-SHOP_CACHE_HOURS = 6
-
-
-@app.post("/api/search", dependencies=[Auth])
-def shop_search(values: ShopSearchInput):
-    """Recherche multi-boutiques avec aperçu ; résultats mis en cache 6 h par URL."""
-    query, isbn = values.query.strip(), (values.isbn or "").replace("-", "") or None
-    number = None
-    with db.session() as connection:
-        shop_list = db.get_setting(connection, "shops")
-        if values.volume_id:
-            volume, _ = _volume_view(connection, values.volume_id)
-            query = query or shops.query_for(volume)
-            isbn = isbn or volume.get("isbn")
-            number = volume.get("number")
-    if number is None:
-        found = re.search(r"\b(?:tome|t|vol(?:ume)?)\.?\s*0*(\d+)\b", query, re.I)
-        number = int(found.group(1)) if found else None
-    if not query and not isbn:
-        raise HTTPException(status_code=422, detail="Saisir un titre, un tome ou un ISBN.")
-    link_list = shops.links({"isbn": isbn, "query": query or isbn}, shop_list)
-    if not connectors.is_enabled("shops"):
-        link_list = [{**link, "preview": "", "auto": False} for link in link_list]  # liens seuls, aucun appel
-    limit = (timeutil.now() - timedelta(hours=SHOP_CACHE_HOURS)).isoformat()
-    cached, todo = {}, []
-    with db.session() as connection:
-        for link in link_list:
-            row = connection.execute("SELECT payload, fetched_at FROM shop_cache WHERE url=?", (link["url"],)).fetchone()
-            if row and row["fetched_at"] >= limit and not values.refresh:
-                cached[link["url"]] = {**json.loads(row["payload"]), "cached": True}
-            elif link["preview"]:
-                todo.append(link)
-    fresh = {link["url"]: item for link, item in zip(todo, shops.preview_all(todo))}
-    results = []
-    with db.session() as connection:
-        for link in link_list:
-            item = cached.get(link["url"]) or fresh.get(link["url"]) or shops.preview(link)
-            results.append(item)
-            if link["url"] in fresh:
-                connection.execute("INSERT OR REPLACE INTO shop_cache VALUES(?,?,?)",
-                                   (link["url"], json.dumps(item, ensure_ascii=False), item["fetched_at"]))
-            # Fiche produit trouvée par ISBN pour un tome connu : le prix neuf devient un relevé.
-            if (values.volume_id and isbn and link["preview"] == "jsonld" and item["status"] == "ok"
-                    and len(item["results"]) == 1 and item["results"][0]["price"]):
-                found = item["results"][0]
-                connection.execute("INSERT OR REPLACE INTO prices(volume_id, shop, condition, price, in_stock, url, "
-                                   "status, fetched_at, source) VALUES(?,?,?,?,?,?,?,?,'releve')",
-                                   (values.volume_id, link["id"], link["condition"], found["price"],
-                                    found["in_stock"], found["url"], "ok", item["fetched_at"]))
-                if link["url"] in fresh:  # un résultat en cache n'est pas un nouveau relevé
-                    record_price(connection, values.volume_id, link["id"], link["condition"], found["price"],
-                                 found["in_stock"], item["fetched_at"])
-        connection.execute("DELETE FROM shop_cache WHERE fetched_at < ?", (limit,))
-    # Filtre regex sur les aperçus directs : une fiche trouvée par ISBN est exacte ; une
-    # annonce d'occasion doit citer le bon tome. Les autres restent visibles, marquées.
-    previews = {link["id"]: link["preview"] for link in link_list}
-    for item in results:
-        by_isbn = bool(isbn) and item["condition"] == "neuf" and previews.get(item["shop"]) == "jsonld"
-        for found in item["results"]:
-            found["match"] = by_isbn or number is None or shops.relevant(found, number=number)
-    engine = _engine_fallback(results, shop_list, isbn, query, number, limit, values.refresh)
-    return {"query": query, "isbn": isbn, "number": number, "results": results, "engine": engine}
-
-
-def _engine_fallback(results, shop_list, isbn, query, number, limit, refresh):
-    """Sites bloqués ou sans aperçu : « termes (site:a OR site:b) » via l'API Brave.
-
-    Neuf : par ISBN (filtre regex sur l'ISBN). Occasion : les annonces citent rarement
-    l'ISBN, donc « série tome N » (filtre regex sur le numéro de tome). Deux requêtes au plus.
-    """
-    by_id = {s["id"]: s for s in shop_list}
-    groups = {}
-    for item in results:
-        domain = shops.shop_domain(by_id.get(item["shop"], {"url": item["url"]}))
-        used_isbn = isbn if item["condition"] == "neuf" else None
-        terms = shops.search_terms(used_isbn, query)
-        item["google_url"] = shops.google_url(terms, domain)
-        if item["status"] in ("lien", "bloque", "injoignable"):
-            groups.setdefault((terms, used_isbn), []).append(
-                {"shop": item["shop"], "domain": domain, "condition": item["condition"]})
-    if not groups:
-        return {"status": "inutile"}
-    key = runtime.brave_key()
-    if not key:
-        return {"status": "desactive"}
-    queries, matches, all_cached = [], 0, True
-    for (terms, used_isbn), entries in groups.items():
-        q = shops.engine_query(terms, [e["domain"] for e in entries])
-        queries.append(q)
-        cache_key = "brave:" + q
-        with db.session() as connection:
-            row = connection.execute("SELECT payload, fetched_at FROM shop_cache WHERE url=?", (cache_key,)).fetchone()
-        if row and row["fetched_at"] >= limit and not refresh:
-            found = json.loads(row["payload"])
-        else:
-            all_cached = False
-            if not connectors.is_enabled("brave"):
-                return {"status": "desactive", "detail": "Connecteur Brave Search désactivé.", "query": " | ".join(queries)}
-            try:
-                found = shops.brave_search(q, key)
-            except RuntimeError as error:
-                return {"status": "erreur", "detail": str(error), "query": " | ".join(queries)}
-            with db.session() as connection:
-                connection.execute("INSERT OR REPLACE INTO shop_cache VALUES(?,?,?)",
-                                   (cache_key, json.dumps(found, ensure_ascii=False), timeutil.now_iso()))
-        per_shop = shops.engine_results(found, entries, used_isbn, None if used_isbn else number)
-        for item in results:
-            if per_shop.get(item["shop"]):
-                item.update(results=per_shop[item["shop"]], status="moteur")
-        matches += sum(len(v) for v in per_shop.values())
-    return {"status": "ok", "query": " | ".join(queries), "cached": all_cached, "matches": matches}
 
 
 class ReadingInput(BaseModel):
@@ -704,6 +565,15 @@ class ShopInput(BaseModel):
     browser_ua: bool = False
     buy_url: Optional[str] = Field(default=None, pattern=r"^(https://.*)?$", max_length=500)  # fiche produit ({isbn}, {isbn10})
     search_url: Optional[str] = Field(default=None, pattern=r"^(https://.*)?$", max_length=500)  # mode magasin ({query})
+
+    @field_validator("url", "buy_url", "search_url")
+    @classmethod
+    def _public_host(cls, value):
+        """Garde SSRF à la saisie (la résolution DNS est revérifiée à chaque lecture, app/pricing.py)."""
+        problem = pricing.shop_url_problem(value) if value else None
+        if problem:
+            raise ValueError(problem)
+        return value
 
 
 class ToolInput(BaseModel):

@@ -2,7 +2,8 @@
 
 Chaque connecteur déclare ses capacités. Il est actif seulement si l'utilisateur l'a activé
 (table `connectors`) ; sans choix explicite, il ne l'est que s'il a été configuré par
-l'utilisateur ou le déploiement (pseudo MangaCollec, webhook Discord, SMTP, clé Brave).
+l'utilisateur ou le déploiement (pseudo MangaCollec, webhook Discord, SMTP).
+Un identifiant retiré du registre (ex. « brave », 26/12/2026) peut rester en base : il est ignoré.
 Une installation neuve sans configuration ne fait donc aucun appel réseau externe, sauf vers les
 sources « de base » (`always_on`) : la BnF, qui fournit le prix éditeur officiel des tomes.
 
@@ -46,8 +47,6 @@ CONNECTORS = {
                     "configured": lambda: bool(config.GOOGLE_BOOKS_API_KEY)},
     "shops": {"name": "Boutiques (aperçus de prix)", "capabilities": ["prix", "disponibilite"],
               "terms": "Pages publiques ; aucun contournement anti-robot ; liens seuls sinon.", "configured": lambda: False},
-    "brave": {"name": "Brave Search (repli prix)", "capabilities": ["prix"],
-              "terms": "API officielle, clé personnelle.", "configured": lambda: bool(runtime.brave_key())},
     "discord": {"name": "Discord (webhook)", "capabilities": ["notifications"],
                 "terms": "Webhook fourni par l'utilisateur.", "configured": lambda: bool(runtime.discord_webhook())},
     "smtp": {"name": "E-mail (SMTP)", "capabilities": ["export", "notifications"],

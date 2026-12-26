@@ -15,7 +15,6 @@ services:
       SESSION_SECRET_FILE: /run/secrets/session_secret
       DISCORD_WEBHOOK_URL_FILE: /run/secrets/discord_webhook
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
-      BRAVE_API_KEY_FILE: /run/secrets/brave_api_key
       GOOGLE_BOOKS_API_KEY_FILE: /run/secrets/google_books_api_key
       # Sauvegarde nocturne (base + données perso), 14 conservées ; dossier hôte au choix (NAS…).
       BACKUP_DIR: /backups

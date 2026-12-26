@@ -184,8 +184,7 @@ class VisitorHeadersTests(Base):
             raise shops.urllib.error.URLError("hors ligne")
         token = shops.VISITOR.set(shops.visitor_headers(self.UA, "fr-FR,fr;q=0.8"))
         try:
-            shops.preview_all([{"id": "a", "name": "A", "condition": "neuf", "url": "https://a.example/s", "preview": "jsonld",
-                                "browser_ua": False}], opener=opener)
+            shops._fetch("https://a.example/s", opener=opener)
         finally:
             shops.VISITOR.reset(token)
         shops._fetch("https://a.example/s", opener=opener)  # hors requête : identité de l'application
@@ -202,16 +201,16 @@ class VisitorHeadersTests(Base):
 
     def test_middleware_sets_visitor_for_api_requests(self):
         from unittest import mock
-        from app import shops
+        from app import pricing, shops
         connectors.set_enabled("shops", True)
         captured = []
 
-        def fake(links, opener=None):
+        def fake(q, isbn, wanted, refresh=False):
             captured.append(shops.VISITOR.get())
-            return [{**l, "shop": l["id"], "status": "aucun", "results": [], "fetched_at": timeutil.now_iso()} for l in links]
-        with mock.patch.object(shops, "preview_all", side_effect=fake):
-            r = self.client.post("/api/search", headers={**H, "User-Agent": self.UA},
-                                 json={"isbn": "9782505117438", "refresh": True})
+            return {"query": q, "isbn": isbn, "terms": isbn, "results": []}
+        with mock.patch.object(pricing, "search", side_effect=fake):
+            r = self.client.get("/api/shops/search", headers={**H, "User-Agent": self.UA},
+                                params={"isbn": "9782505117438", "refresh": 1})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(captured[0], {"User-Agent": self.UA})  # ni cookie ni autre en-tête
         self.assertIsNone(shops.VISITOR.get())

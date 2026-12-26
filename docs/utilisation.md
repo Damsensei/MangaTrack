@@ -311,9 +311,9 @@ d'une sauvegarde personnelle. Sauvegarde automatique chaque nuit dans le dossier
   manquants et à paraître (avec leur ISBN), vos séries et les idées. Les raccourcis
   « À acheter » lancent directement la recherche des prochains tomes.
 - Depuis la fiche d'un tome : **⌕ Comparer les boutiques**.
-- Chaque boutique affiche son **aperçu** (image, titre, état, prix, prix avec frais), ou
-  « via moteur de recherche » pour un site bloqué (si une clé Brave est configurée), ou
-  le lien direct. « Chercher via Google » ouvre la requête `site:` dans votre navigateur.
+- Chaque boutique à recherche directe affiche ses résultats (titre, prix) lus dans le respect
+  de son robots.txt ; une boutique qui refuse, ou sans recherche directe, donne le lien direct
+  (« Autres boutiques »). « Chercher via Google » ouvre la requête `site:` dans votre navigateur.
 - Les résultats d'un autre tome (lots, numéro différent) sont grisés « autre tome ? ».
   « Moins cher trouvé » ne retient que les résultats conformes.
 - **Actualiser** ignore le cache de 6 h.
@@ -336,10 +336,12 @@ les tomes et séries de la catégorie. C'est une source de base, automatique : u
 et boutiques › **Tarif éditeur par catégorie (BnF)** affiche les tarifs. Ce relevé ne fait pas partie
 du relevé des prix en boutique que vous lancez (bouton « Relever les prix ») : il n'y a rien à déclencher.
 
-Avant ce tarif : le prix Google Books d'un tome s'il est connu. À défaut de tarif BnF,
-en dernier recours un **barème fixe** par catégorie (affiché, daté, non modifiable). Ces prix ne
-se règlent plus à la main ; restent le coefficient d'occasion et les mots-clés « édition spéciale ».
-Un prix saisi pour une édition (fiche série › Prix unitaire) reste prioritaire sur les estimations.
+**Un seul prix par tome**, le même partout (valeur de la collection, statistiques, en-tête de la
+bibliothèque, plan d'achat, envies, exports), pris dans cet ordre : dernier prix neuf relevé en
+boutique ; prix saisi pour l'édition (fiche série › Prix unitaire) ; prix Google Books du tome ;
+tarif BnF de sa catégorie ; en dernier recours un **barème fixe** par catégorie (affiché, daté, non
+modifiable — 7,50 € pour un manga poche). Seul le coefficient d'occasion se règle encore. Les
+exemplaires en double possédés comptent chacun dans la valeur.
 
 ### Envoyer un prix depuis la page d'une boutique (favori « Envoyer à MangaTrack »)
 

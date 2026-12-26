@@ -39,6 +39,7 @@ Retour à la [page d'accueil du projet](../README.md).
 | [Flux de développement](DEVELOPMENT-WORKFLOW.md) | Branches, tests, déploiement |
 | [Plan de test](TEST-PLAN.md) | Ce qui est testé et comment |
 | [Décisions](DECISIONS.md) | Choix d'architecture et leurs raisons |
+| [Audit de décembre 2026](audit-2026-12/README.md) | Cartographie, doublons, navigation, dette, prix, feuille de route (en attente de validation) |
 
 ## Archives de conception
 

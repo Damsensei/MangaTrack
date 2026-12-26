@@ -31,7 +31,7 @@ export const BLOCKS = [
         StatTile({ label: "Tomes possédés", value: num(o.owned), hint: `${plural(o.series, "série")} · ${plural(o.editions_owned ?? o.editions, "édition")}`, href: link("/stats/collection", sq), color: 1, spark: owned12, sparkLabel: "Tendance des tomes possédés sur 12 mois" }),
         StatTile({ label: "Tomes lus", value: num(o.read), hint: `${o.owned ? Math.round((100 * o.read) / o.owned) : 0} % de la collection`, href: link("/stats/lecture", sq), color: "read", spark: lastMonths(s.timeline, "read"), sparkLabel: "Tomes lus par mois sur 12 mois" }),
         StatTile({ label: "À lire", value: num(o.to_read), hint: "possédés non lus", href: href("/collection", { q: "lu:non" }), color: "owned" }),
-        StatTile({ label: "Manquants (parus)", value: num(o.missing), hint: `${plural(o.upcoming, "tome")} à paraître`, href: "#/achats/a-completer", color: "missing" }),
+        StatTile({ label: "Manquants (parus)", value: num(o.missing), hint: `${plural(o.upcoming, "tome")} à paraître`, href: href("/collection", { q: "etat:manquant" }), color: "missing" }),
         StatTile({ label: ctx.filters.from ? "Payé sur la période" : "Payé (total)", value: eur(o.paid), tag: tagPaid(), href: link("/stats/finances", sq), metric: "overview-paid", color: 4, spark: lastMonths(s.timeline, "paid"), sparkLabel: "Payé par mois sur 12 mois" }),
         StatTile({ label: "Complétion", value: `${o.completion} %`, hint: "tomes parus possédés", href: link("/stats/progression", sq), color: 3 }))];
     } },

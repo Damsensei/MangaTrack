@@ -8,7 +8,9 @@ Sources lues (jamais MangaCollec, jamais la page de résultats Google) :
 Règles réseau (docs/DECISIONS.md) :
 - User-Agent de l'application ; l'option « UA navigateur » d'une boutique reste un choix
   explicite de l'utilisateur (désactivée par défaut), sans autre en-tête de déguisement ;
-- robots.txt lu (cache 24 h) et respecté avant toute page ; illisible = pas de requête ;
+- robots.txt lu (cache 24 h, RFC 9309 : jokers `*`/`$`, règle la plus longue) et respecté avant
+  toute page ; illisible = pas de requête ; chaque redirection est revérifiée (hôte, robots.txt) ;
+- adresses non publiques refusées (garde SSRF : boutiques et redirections) ;
 - délai minimal entre deux requêtes vers un même domaine, délai d'attente court ;
 - refus (401/403/429/503, défi anti-robot, robots.txt) = statut `refuse` + lien direct,
   jamais de contournement ;
@@ -19,15 +21,16 @@ Les relevés sont mis en cache en base : `prices` (boutiques, `source='releve'` 
 `book_info` (Google Books, v10).
 """
 import html as html_lib
+import ipaddress
 import json
 import logging
 import re
+import socket
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 
@@ -41,6 +44,7 @@ SEARCH_BUDGET = 8         # secondes au total pour une recherche magasin
 DOMAIN_DELAY = 2.0        # secondes entre deux requêtes vers un même domaine
 ROBOTS_TTL = 24 * 3600
 ROBOTS_ERROR_TTL = 600
+MAX_REDIRECTS = 3         # redirections suivies pour une page (chacune revérifiée)
 PRICE_TTL_DAYS = 7        # relevé boutique (ok, introuvable, refus) réutilisé tel quel
 ERROR_TTL_DAYS = 1        # erreur réseau : nouvel essai le lendemain
 BOOK_TTL_DAYS = 30
@@ -95,6 +99,134 @@ def _user_agent(browser_ua):
     return shops.BROWSER_UA if browser_ua else config.USER_AGENT
 
 
+class Robots:
+    """robots.txt selon la RFC 9309 : groupes par User-agent (jeton produit, sans casse ; sinon « * »),
+    jokers `*` et `$`, règle la plus longue gagnante, Allow en cas d'égalité.
+    (urllib.robotparser ignore les jokers : « Disallow: /*?q= » y passerait pour autorisé.)
+    `everything` : True = tout autorisé (pas de robots.txt), False = tout refusé (401/403)."""
+
+    def __init__(self, text="", everything=None):
+        self.everything = everything
+        self.groups = []          # [(agents, [(allow, motif)])]
+        agents, rules, in_rules = [], [], False
+        for line in text.splitlines():
+            line = line.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            key, value = (x.strip() for x in line.split(":", 1))
+            key = key.lower()
+            if key == "user-agent":
+                if in_rules:      # un User-agent après des règles ouvre un nouveau groupe
+                    self.groups.append((agents, rules))
+                    agents, rules, in_rules = [], [], False
+                agents.append(value.lower())
+            elif key in ("allow", "disallow"):
+                in_rules = True
+                if value:         # « Disallow: » vide = aucune restriction
+                    rules.append((key == "allow", value))
+            else:                 # Sitemap, Crawl-delay… : ferment la liste des agents
+                in_rules = in_rules or bool(agents)
+        if agents:
+            self.groups.append((agents, rules))
+
+    def _rules(self, user_agent):
+        product = user_agent.split("/")[0].strip().lower()
+        found = [r for agents, r in self.groups if product in agents]
+        if not found:
+            found = [r for agents, r in self.groups if "*" in agents]
+        return [rule for group in found for rule in group]
+
+    @staticmethod
+    def _match(pattern, path):
+        regex = "".join(".*" if ch == "*" else ("$" if ch == "$" and i == len(pattern) - 1 else re.escape(ch))
+                        for i, ch in enumerate(pattern))
+        return re.match(regex, path) is not None
+
+    def can_fetch(self, user_agent, url):
+        if self.everything is not None:
+            return self.everything
+        parsed = urllib.parse.urlparse(url)
+        path = (parsed.path or "/") + (("?" + parsed.query) if parsed.query else "")
+        best = None
+        for allow, pattern in self._rules(user_agent):
+            if self._match(pattern, path):
+                key = (len(pattern), allow)
+                if best is None or key > best:
+                    best = key
+        return True if best is None else best[1]
+
+
+def public_url(url, resolver=socket.getaddrinfo):
+    """Garde SSRF : http(s), sans identifiants, et toutes les adresses de l'hôte sont publiques.
+    Un nom qui ne se résout pas passe (la requête échouera d'elle-même : « injoignable »)."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+        return False
+    try:
+        infos = resolver(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return True
+    try:
+        return all(ipaddress.ip_address(info[4][0].split("%", 1)[0]).is_global for info in infos)
+    except ValueError:
+        return False
+
+
+_PRIVATE_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
+
+
+def shop_url_problem(url):
+    """Adresse de boutique saisie : message d'erreur, ou None si elle vise un hôte public."""
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if parsed.scheme != "https" or not host:
+        return "Adresse https:// attendue."
+    if parsed.username or parsed.password:
+        return "Identifiants interdits dans l'adresse."
+    if host == "localhost" or host.endswith(_PRIVATE_SUFFIXES) or "." not in host:
+        return "Hôte local ou interne refusé."
+    try:
+        if not ipaddress.ip_address(host).is_global:
+            return "Adresse IP non publique refusée."
+    except ValueError:
+        pass                  # nom de domaine : résolu et revérifié à chaque lecture
+    return None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Pages : aucune redirection suivie automatiquement (polite_get revérifie hôte et robots.txt)."""
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class _PublicRedirect(urllib.request.HTTPRedirectHandler):
+    """robots.txt : redirections suivies (RFC 9309, 5 au plus) vers des adresses publiques seulement."""
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not public_url(newurl):
+            raise urllib.error.HTTPError(newurl, 403, "Redirection vers une adresse non publique", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_PAGE_OPENER = urllib.request.build_opener(_NoRedirect).open
+_ROBOTS_OPENER = urllib.request.build_opener(_PublicRedirect).open
+
+
+def _network(request, timeout, redirects=False):
+    """Seule sortie réseau des relevés boutiques (remplacée dans les tests) : sans redirection
+    automatique pour une page, redirections publiques suivies pour robots.txt."""
+    return (_ROBOTS_OPENER if redirects else _PAGE_OPENER)(request, timeout=timeout)
+
+
+def _robots_open(request, timeout):
+    return _network(request, timeout, True)
+
+
+def _page_open(request, timeout):
+    return _network(request, timeout, False)
+
+
 def robots_allows(url, user_agent, opener=None, polite=None, timeout=TIMEOUT):
     """True/False selon robots.txt ; None si robots.txt est illisible (on ne lit pas la page)."""
     polite = polite or POLITE
@@ -104,17 +236,16 @@ def robots_allows(url, user_agent, opener=None, polite=None, timeout=TIMEOUT):
     if cached and cached[0] > polite.clock():
         parser = cached[1]
     else:
-        parser = urllib.robotparser.RobotFileParser(root + "/robots.txt")
         polite.wait(parsed.netloc.lower())
         request = urllib.request.Request(root + "/robots.txt", headers={"User-Agent": user_agent, "Accept": "text/plain"})
         try:
-            with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
-                parser.parse(response.read(512_000).decode("utf-8", errors="replace").splitlines())
+            with (opener or _robots_open)(request, timeout=timeout) as response:
+                parser = Robots(response.read(512_000).decode("utf-8", errors="replace"))
         except urllib.error.HTTPError as error:
             if error.code in (401, 403):
-                parser.disallow_all = True        # accès refusé au robots.txt : rien n'est autorisé
+                parser = Robots(everything=False)   # accès refusé au robots.txt : rien n'est autorisé
             elif 400 <= error.code < 500:
-                parser.allow_all = True           # pas de robots.txt : pas de restriction déclarée
+                parser = Robots(everything=True)    # pas de robots.txt : pas de restriction déclarée
             else:
                 parser = None
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -125,27 +256,45 @@ def robots_allows(url, user_agent, opener=None, polite=None, timeout=TIMEOUT):
     return parser.can_fetch(user_agent, url)
 
 
-def polite_get(url, browser_ua=False, opener=None, polite=None, timeout=TIMEOUT):
-    """{status: ok|refuse|erreur, page, url, detail} — robots.txt puis délai puis page."""
-    polite = polite or POLITE
+def _refusal(url, opener):
     if excluded(url):
-        return {"status": "refuse", "page": "", "url": url, "detail": "Source exclue des relevés de prix."}
+        return "Source exclue des relevés de prix."
     if link_only(url):
-        return {"status": "refuse", "page": "", "url": url,
-                "detail": "Page de résultats Google : lien seulement (conditions d'utilisation)."}
+        return "Page de résultats Google : lien seulement (conditions d'utilisation)."
+    if opener is None and not public_url(url):   # opener fourni = tests, aucun réseau réel
+        return "Adresse non publique : lecture refusée."
+    return None
+
+
+def polite_get(url, browser_ua=False, opener=None, polite=None, timeout=TIMEOUT):
+    """{status: ok|refuse|erreur, page, url, detail} — robots.txt puis délai puis page.
+
+    Redirections suivies à la main (MAX_REDIRECTS au plus) : chaque étape repasse par l'exclusion,
+    la garde SSRF, robots.txt de son hôte et le délai par domaine."""
+    polite = polite or POLITE
     agent = _user_agent(browser_ua)
-    allowed = robots_allows(url, agent, opener, polite, timeout)
-    if allowed is None:
-        return {"status": "erreur", "page": "", "url": url, "detail": "robots.txt illisible : page non lue."}
-    if not allowed:
-        return {"status": "refuse", "page": "", "url": url, "detail": "Refusé par robots.txt."}
-    polite.wait(_host(url))
-    status, page, final = shops._fetch(url, browser_ua, opener, timeout=timeout)
-    if status == "ok":
-        return {"status": "ok", "page": page, "url": final, "detail": None}
-    if status == "bloque":
-        return {"status": "refuse", "page": "", "url": url, "detail": "Accès refusé par le site (anti-robot ou 401/403/429/503)."}
-    return {"status": "erreur", "page": "", "url": url, "detail": "Site injoignable." if status == "injoignable" else f"Réponse {status[5:]}."}
+    current = url
+    for _ in range(MAX_REDIRECTS + 1):
+        refused = _refusal(current, opener)
+        if refused:
+            return {"status": "refuse", "page": "", "url": current, "detail": refused}
+        allowed = robots_allows(current, agent, opener, polite, timeout)
+        if allowed is None:
+            return {"status": "erreur", "page": "", "url": current, "detail": "robots.txt illisible : page non lue."}
+        if not allowed:
+            return {"status": "refuse", "page": "", "url": current, "detail": "Refusé par robots.txt."}
+        polite.wait(_host(current))
+        status, page, final = shops._fetch(current, browser_ua, opener or _page_open, timeout=timeout)
+        if status == "redirect":
+            current = urllib.parse.urljoin(current, page)
+            continue
+        if status == "ok":
+            return {"status": "ok", "page": page, "url": final, "detail": None}
+        if status == "bloque":
+            return {"status": "refuse", "page": "", "url": current, "detail": "Accès refusé par le site (anti-robot ou 401/403/429/503)."}
+        return {"status": "erreur", "page": "", "url": current,
+                "detail": "Site injoignable." if status == "injoignable" else f"Réponse {status[5:]}."}
+    return {"status": "erreur", "page": "", "url": current, "detail": "Trop de redirections."}
 
 
 def normalize_status(status):
@@ -458,17 +607,20 @@ def _search_one(shop, url, isbn, opener, polite):
     if isbn:  # recherche par ISBN : le bon livre d'abord
         products.sort(key=lambda p: not shops.relevant(p, isbn=isbn) and (p.get("isbn") or "") != isbn)
     results = [{"title": p["title"], "price": p["price"], "url": p["url"], "image": p.get("image"),
-                "in_stock": p.get("in_stock"), "isbn": p.get("isbn"), "condition": p.get("condition")}
+                "in_stock": p.get("in_stock"), "isbn": p.get("isbn"), "condition": p.get("condition"),
+                # Recherche par ISBN : `match` dit si c'est exactement ce livre (filtre du comparateur).
+                "match": (shops.relevant(p, isbn=isbn) or (p.get("isbn") or "").upper() == isbn.upper()) if isbn else None}
                for p in products[:SEARCH_RESULTS]]
     if not results and shops._BLOCKED.search(got["page"][:20000]):
         return {**base, "status": "refuse", "detail": "Défi anti-robot : ouvrir le lien."}
     return {**base, "status": "ok" if results else "introuvable", "results": results}
 
 
-def search(q="", isbn=None, wanted=None, opener=None, polite=None, budget=SEARCH_BUDGET):
-    """Recherche directe (mode magasin), aussi pour un titre hors collection.
+def search(q="", isbn=None, wanted=None, opener=None, polite=None, budget=SEARCH_BUDGET, refresh=False):
+    """Recherche directe (mode magasin, comparateur), aussi pour un titre hors collection.
 
-    Requêtes en parallèle bornée, ≤ `budget` secondes au total ; cache 6 h par URL (`shop_cache`)."""
+    Requêtes en parallèle bornée, ≤ `budget` secondes au total ; cache 6 h par URL (`shop_cache`),
+    ignoré si `refresh` (le délai par domaine et robots.txt s'appliquent toujours)."""
     isbn = re.sub(r"[^0-9Xx]", "", isbn or "") or None
     terms = isbn or (q or "").strip()
     if not terms:
@@ -488,7 +640,7 @@ def search(q="", isbn=None, wanted=None, opener=None, polite=None, budget=SEARCH
                 continue
             row = connection.execute("SELECT payload FROM shop_cache WHERE url=? AND fetched_at>=?",
                                      ("magasin:" + url, limit)).fetchone()
-            if row:
+            if row and not refresh:
                 results[shop["id"]] = {**json.loads(row["payload"]), "cached": True}
             else:
                 todo.append((shop, url))

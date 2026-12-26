@@ -1,6 +1,7 @@
-"""Boutiques : liens de recherche, aperçu des résultats et relevé de prix à la demande.
+"""Boutiques : liens de recherche et lecture des pages produit (schema.org, cartes Vinted).
 
-Rien n'est contourné : une page bloquée (403/429/503, captcha) est signalée et le lien
+Le réseau passe uniquement par app/pricing.py (robots.txt RFC 9309, délai par domaine,
+redirections revérifiées, garde SSRF). Rien n'est contourné : une page bloquée (403/429/503, captcha) est signalée et le lien
 direct reste proposé. Formats lus :
 - « jsonld » : données produit standard schema.org (Product/Offer, ItemList), microdonnées ;
 - « vinted » : cartes d'annonces rendues côté serveur (image, titre, état, prix).
@@ -20,9 +21,8 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
-from . import config, timeutil
+from . import config
 
 VISITOR = contextvars.ContextVar("mangatrack_visitor_headers", default=None)
 _HEADER_OK = re.compile(r"^[\x20-\x7e]{1,400}$")
@@ -223,9 +223,10 @@ def parse_vinted(page):
 
 
 def _fetch(url, browser_ua=False, opener=None, timeout=20):
-    """(statut, page, url finale) ; statut ∈ ok, bloque, http_XXX, injoignable.
-    L'activation du connecteur « shops » est vérifiée par les routes appelantes (main.py)
-    ou par app/pricing.py (qui ajoute robots.txt, délai par domaine et délai court)."""
+    """(statut, page, url finale) ; statut ∈ ok, bloque, redirect, http_XXX, injoignable.
+    « redirect » : `page` porte l'adresse cible (opener sans redirection automatique) ;
+    app/pricing.py la revérifie (hôte, robots.txt) avant de la suivre. Seul app/pricing.py
+    appelle cette fonction : connecteur « shops », robots.txt, délai par domaine et délai court."""
     request = urllib.request.Request(url, headers=request_headers(browser_ua))
     try:
         with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
@@ -233,6 +234,9 @@ def _fetch(url, browser_ua=False, opener=None, timeout=20):
             final = response.geturl() if hasattr(response, "geturl") else url
             status = getattr(response, "status", 200)
     except urllib.error.HTTPError as error:
+        location = (error.headers or {}).get("Location") if 300 <= error.code < 400 else None
+        if location:
+            return "redirect", location, url
         return ("bloque" if error.code in (401, 403, 429, 503) else f"http_{error.code}"), "", url
     except (urllib.error.URLError, TimeoutError, OSError):
         return "injoignable", "", url
@@ -241,48 +245,7 @@ def _fetch(url, browser_ua=False, opener=None, timeout=20):
     return "ok", page, final
 
 
-def check(link, opener=None):
-    """Relève un prix sur une page de résultats ; ne lève jamais d'exception."""
-    base = {"shop": link["id"], "condition": link["condition"], "url": link["url"],
-            "fetched_at": timeutil.now_iso(), "price": None, "in_stock": None}
-    status, page, final = _fetch(link["url"], link.get("browser_ua"), opener)
-    if status != "ok":
-        return {**base, "status": status}
-    offers = parse_offers(page)
-    if not offers:
-        return {**base, "status": "bloque" if _BLOCKED.search(page[:20000]) else "introuvable"}
-    in_stock = [o for o in offers if o[1] is not False]
-    price, stock = min(in_stock or offers, key=lambda o: o[0])
-    return {**base, "url": final, "status": "ok", "price": price, "in_stock": None if stock is None else int(stock)}
-
-
-def preview(link, opener=None):
-    """Aperçu des résultats d'une boutique ; « lien » si la boutique n'a pas d'aperçu."""
-    base = {"shop": link["id"], "name": link["name"], "condition": link["condition"], "url": link["url"],
-            "results": [], "fetched_at": timeutil.now_iso()}
-    if link["preview"] not in ("jsonld", "vinted"):
-        return {**base, "status": "lien"}
-    status, page, final = _fetch(link["url"], link["browser_ua"], opener)
-    if status != "ok":
-        return {**base, "status": status}
-    results = parse_vinted(page) if link["preview"] == "vinted" else parse_products(page, final)
-    return {**base, "url": final if link["preview"] == "jsonld" else link["url"],
-            "status": "ok" if results else "aucun", "results": results}
-
-
-def preview_all(link_list, opener=None):
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        return list(pool.map(bound(lambda link: preview(link, opener)), link_list))
-
-
-# ---- repli par moteur de recherche (opérateurs site: / guillemets) ------------------
-# Google Custom Search est fermé aux nouveaux clients (arrêt le 01/01/2027) et la page
-# Google n'est pas lisible par un programme : le repli automatique utilise l'API
-# officielle Brave Search (clé requise). Le lien « Chercher via Google » reste proposé :
-# il s'ouvre dans le navigateur de l'utilisateur.
-BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
-
-
+# ---- domaine d'une boutique (rattachement d'une page capturée) -------------------
 def shop_domain(shop):
     """Domaine d'une boutique : champ « domain », sinon hôte de l'URL (site: d'une URL Google)."""
     if shop.get("domain"):
@@ -293,19 +256,6 @@ def shop_domain(shop):
         if found:
             return found.group(1)
     return parsed.netloc.removeprefix("www.")
-
-
-def search_terms(isbn, query):
-    return f'"{isbn}"' if isbn else query
-
-
-def engine_query(terms, domains):
-    sites = " OR ".join(f"site:{d}" for d in domains)
-    return f"{terms} ({sites})" if len(domains) > 1 else f"{terms} site:{domains[0]}"
-
-
-def google_url(terms, domain):
-    return "https://www.google.com/search?" + urllib.parse.urlencode({"q": engine_query(terms, [domain]), "hl": "fr"})
 
 
 def _tome_pattern(number):
@@ -336,42 +286,3 @@ def relevant(result, isbn=None, number=None):
     if number is not None:
         return bool(_tome_pattern(number).search(text))
     return True
-
-
-def brave_search(q, api_key, opener=None):
-    """[(titre, url, extrait, image)] via l'API Brave ; lève RuntimeError en cas d'échec."""
-    request = urllib.request.Request(
-        BRAVE_URL + "?" + urllib.parse.urlencode({"q": q, "country": "FR", "search_lang": "fr", "count": 20}),
-        headers={"Accept": "application/json", "X-Subscription-Token": api_key, "User-Agent": config.USER_AGENT})
-    try:
-        with (opener or urllib.request.urlopen)(request, timeout=20) as response:
-            data = json.loads(response.read(3_000_000))
-    except urllib.error.HTTPError as error:
-        raise RuntimeError(f"Brave Search HTTP {error.code}") from error
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
-        raise RuntimeError("Brave Search injoignable") from error
-    results = []
-    for item in (data.get("web") or {}).get("results") or []:
-        snippet = " ".join([item.get("description") or ""] + list(item.get("extra_snippets") or []))
-        thumbnail = (item.get("thumbnail") or {}).get("src")
-        results.append({"title": re.sub(r"<[^>]+>", "", html_lib.unescape(item.get("title") or "")),
-                        "url": item.get("url") or "", "snippet": re.sub(r"<[^>]+>", "", html_lib.unescape(snippet)),
-                        "image": thumbnail})
-    return results
-
-
-def engine_results(found, shop_entries, isbn=None, number=None):
-    """Répartit les résultats du moteur par boutique (domaine) et applique le filtre regex."""
-    per_shop = {entry["shop"]: [] for entry in shop_entries}
-    for result in found:
-        host = urllib.parse.urlparse(result["url"]).netloc.removeprefix("www.")
-        for entry in shop_entries:
-            if host == entry["domain"] or host.endswith("." + entry["domain"]):
-                if relevant(result, isbn, number) and len(per_shop[entry["shop"]]) < MAX_RESULTS:
-                    prices = [_price(p) for p in _EUROS.findall(result["snippet"])]
-                    per_shop[entry["shop"]].append({
-                        "title": result["title"], "price": prices[0] if prices else None, "total": None,
-                        "condition": entry["condition"], "image": result["image"], "url": result["url"],
-                        "in_stock": None, "snippet": result["snippet"][:240], "match": True})
-                break
-    return per_shop

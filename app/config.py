@@ -55,8 +55,6 @@ SESSION_HOURS = _int("SESSION_HOURS", 24 * 14)
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() == "true"
 
 DISCORD_WEBHOOK_URL = _secret("DISCORD_WEBHOOK_URL")
-# Repli de recherche boutiques (API officielle Brave Search) ; vide = désactivé.
-BRAVE_API_KEY = _secret("BRAVE_API_KEY")
 # Clé facultative de l'API Google Books (sans clé, quota anonyme partagé : 429 constaté le
 # 29/11/2026) ; vide = appel sans clé.
 GOOGLE_BOOKS_API_KEY = _secret("GOOGLE_BOOKS_API_KEY")

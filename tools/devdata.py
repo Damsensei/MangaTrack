@@ -121,9 +121,11 @@ def seed(profile, data_dir, seed_value=42):
                     connection.execute("INSERT OR REPLACE INTO volume_notes(volume_id, location, updated_at) VALUES(?,?,?)",
                                        (v["id"], rng.choice(LOCATIONS), day))
                 if rng.random() < .03:
-                    connection.execute("INSERT INTO prices VALUES(?,?,?,?,?,?,?,?)",
+                    # Colonnes nommées : la table a gagné `source` (migration v11), d'autres pourront suivre.
+                    connection.execute("INSERT INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at, source) "
+                                       "VALUES(?,?,?,?,?,?,?,?,?)",
                                        (v["id"], "bdfugue", "neuf", round(unit + rng.choice([-.3, 0, .2]), 2), 1,
-                                        "https://example.invalid/", "ok", day))
+                                        "https://example.invalid/", "ok", day, "releve"))
             # Genres (kinds) attachés à la série.
             kinds = rng.sample(KINDS, 2)
             for k in kinds:

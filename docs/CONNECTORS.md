@@ -6,8 +6,8 @@ succès, dernière erreur). API : `GET /api/connectors`, `PUT /api/connectors/{i
 
 ## Activation
 - Choix explicite de l'utilisateur (`connectors.enabled` = 0/1) : toujours respecté.
-- Sans choix : actif **seulement si configuré** (pseudo MangaCollec, webhook Discord, SMTP,
-  clé Brave). Les sources publiques sans configuration (AniList, Wikipédia, Open Library,
+- Sans choix : actif **seulement si configuré** (pseudo MangaCollec, webhook Discord,
+  SMTP). Les sources publiques sans configuration (AniList, Wikipédia, Open Library,
   Google Books, aperçus boutiques) sont **désactivées** sur une installation neuve.
 - Installation existante migrée (v3) : état antérieur conservé pour ne rien casser.
 - Désactiver MangaCollec écarte aussi ses données lues (après « Adopter en local », rien n'est perdu).
@@ -19,8 +19,7 @@ succès, dernière erreur). API : `GET /api/connectors`, `PUT /api/connectors/{i
 | `mangaupdates` | note de référence, infos | `mangaupdates._call` (`references.series_reference`, `/api/series/{id}/reference`) | API publique officielle `api.mangaupdates.com/v1`, sans compte ; crédit « Données : MangaUpdates » affiché ; 1 requête/s ; cache 30 j (`book_info`, clé `mangaupdates:<série>`, introuvable 7 j) ; UA de l'application ; seul le titre de la série est envoyé |
 | `wikipedia` | infos | `enrich._http_json` | API REST Wikimedia |
 | `openlibrary`, `googlebooks` | ISBN | `library.isbn_lookup` ; `googlebooks` aussi `pricing.googlebooks` (résumé + prix catalogue EUR, cache `book_info` 30 j) | API publiques ; Google Books : API officielle seulement, clé facultative `GOOGLE_BOOKS_API_KEY` (sans clé : quota anonyme, 429 constaté) |
-| `shops` | prix, disponibilité | routes `/api/prices/check` (409 si inactif), `/api/search` (liens seuls si inactif) ; `pricing.shop_prices` (`/api/volumes/{id}/prices`, `/api/prices/refresh`) et `pricing.search` (`/api/shops/search`, liens seuls si inactif) | pages publiques, aucun contournement anti-robot ; `pricing` : robots.txt respecté, 2 s par domaine, délai court, jamais MangaCollec ni Google |
-| `brave` | prix (repli) | `main._engine_fallback` | API officielle, clé personnelle |
+| `shops` | prix, disponibilité | `pricing.shop_prices` (`/api/prices/check` — 409 si inactif —, `/api/volumes/{id}/prices`, `/api/prices/refresh`) et `pricing.search` (`/api/shops/search`, liens seuls si inactif) | pages publiques, aucun contournement anti-robot ; `pricing` : robots.txt respecté (RFC 9309, jokers), redirections revérifiées, adresses non publiques refusées, 2 s par domaine, délai court, jamais MangaCollec ni Google |
 | `discord` | notifications | `notify.post` | webhook fourni |
 | `smtp` | envoi d'exports | `exports.send_mail` | serveur de l'utilisateur |
 | `bnf` | prix, isbn | `bnf.official_price`, `bnf.start` (planificateur, `/api/prices/official/*`) ; hors du relevé des prix en boutique (`pricing.refresh_volumes`) | **Source de base, toujours active** (non désactivable ; relevé automatique quotidien par le planificateur). API SRU publique du catalogue général de la BnF, sans compte ; robots.txt et 2 s entre deux requêtes ; prix éditeur (UNIMARC 010 $d) de 3 tomes témoins par catégorie × éditeur, lus une seule fois |

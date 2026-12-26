@@ -23,7 +23,7 @@ export function setOnlineListener(fn) { onlineListener = fn; }
 
 const FIELD_LABELS = {
   current: "Mot de passe actuel", new: "Nouveau mot de passe", monthly_budget: "Budget mensuel",
-  discord_webhook: "Webhook Discord", brave_api_key: "Clé Brave", mangacollec_user: "Pseudo MangaCollec",
+  discord_webhook: "Webhook Discord", mangacollec_user: "Pseudo MangaCollec",
   url: "Adresse", name: "Nom", id: "Identifiant", price: "Prix", label: "Libellé", text: "Texte",
   notify_days_before: "Jours de rappel", upcoming_days: "Horizon", used_ratio: "Coefficient occasion",
 };

@@ -28,6 +28,8 @@ PERSONAL_TABLES = ["todos", "series_personal", "volume_notes", "loans", "local_f
                    "source_decisions", "bug_reports"]
 # Secrets retirés de la copie .db téléchargée par défaut : qui détient le fichier ne peut ni
 # forger une session ni utiliser le webhook, les clés ou les adresses secrètes.
+# « brave_api_key » : plus lue depuis le retrait de Brave Search (26/12/2026), mais une ancienne base
+# peut encore la contenir : elle reste retirée des exports.
 SECRET_META = ("session_secret", "session_version", "discord_webhook", "brave_api_key", "calendar_token", "gift_token")
 SNAPSHOTS_KEEP = 10
 # Catalogue créé dans l'application (identifiants local-…) : seule source de ces lignes,

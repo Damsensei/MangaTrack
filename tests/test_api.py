@@ -2,6 +2,8 @@
 import os
 import tempfile
 import unittest
+import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -9,7 +11,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import connectors, auth, config, db, main, shops, sync, timeutil  # noqa: E402
+from app import connectors, auth, config, db, main, pricing, shops, sync, timeutil  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 
 H = {"X-Requested-With": "fetch"}
@@ -109,80 +111,89 @@ class ApiTests(unittest.TestCase):
         editions = {e["id"]: e for e in self.client.get("/api/data").json()["editions"]}
         self.assertEqual(editions["e-naruto"]["value_new"], 30)
 
-    def test_shop_search_preview_cache_and_price(self):
-        connectors.set_enabled("shops", True)  # consentement explicite
-        self.login()
-        product = ('<script type="application/ld+json">{"@type":"Product","name":"Saint Seiya 2","image":"https://i/x.jpg",'
-                   '"offers":{"@type":"Offer","price":"6.90","availability":"https://schema.org/InStock"}}</script>')
-        vinted = ('<img src="https://img/v.webp" alt="Saint Seiya tome 2, état: Bon état, 2.00 €, 2.80 €" '
-                  'data-testid="product-item-id-7--image--img"/>'
-                  '<img src="https://img/w.webp" alt="Saint Seiya tome 12, état: Bon état, 1.00 €, 1.70 €" '
-                  'data-testid="product-item-id-8--image--img"/>')
+    def _web(self, robots=None, redirect=None):
+        """Réseau simulé pour app/pricing.py : robots.txt par hôte, fiche produit BDfugue, redirection."""
+        isbn = fx.ONGOING_VOLS[1]["isbn"]
+        product = ('<script type="application/ld+json">{"@type":"Product","name":"Saint Seiya 2","isbn":"%s",'
+                   '"offers":{"@type":"Offer","price":"6.90","availability":"https://schema.org/InStock"}}</script>' % isbn)
         calls = []
 
-        def fake_fetch(url, browser_ua=False, opener=None):
+        class Resp:
+            def __init__(self, body, url):
+                self.body, self.url, self.status = body.encode(), url, 200
+
+            def read(self, n=-1):
+                return self.body
+
+            def geturl(self):
+                return self.url
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def network(request, timeout, redirects=False):
+            url = request.full_url
             calls.append(url)
-            return "ok", (vinted if "vinted" in url else product), url
+            host = urllib.parse.urlparse(url).netloc
+            if url.endswith("/robots.txt"):
+                if host in (robots or {}):
+                    return Resp(robots[host], url)
+                raise urllib.error.HTTPError(url, 404, "absent", {}, None)
+            if redirect and host in redirect:
+                raise urllib.error.HTTPError(url, 302, "ailleurs", {"Location": redirect[host]}, None)
+            return Resp(product if "bdfugue" in host else "<html>rien</html>", url)
+        return network, calls
 
-        with mock.patch.object(shops, "_fetch", side_effect=fake_fetch):
-            r = self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"}).json()
-            by_shop = {x["shop"]: x for x in r["results"]}
-            self.assertEqual(by_shop["bdfugue"]["results"][0]["price"], 6.9)
-            self.assertIn(fx.ONGOING_VOLS[1]["isbn"], by_shop["bdfugue"]["url"])
-            self.assertEqual(by_shop["vinted"]["results"][0]["total"], 2.8)
-            self.assertEqual([x["match"] for x in by_shop["vinted"]["results"]], [True, False])  # tome 12 ≠ tome 2
-            self.assertTrue(by_shop["bdfugue"]["results"][0]["match"])  # fiche trouvée par ISBN
-            self.assertIn("tome+2", by_shop["vinted"]["url"])
-            self.assertEqual(by_shop["amazon"]["status"], "lien")
-            self.assertEqual(len(calls), 2)  # seules les boutiques avec aperçu sont interrogées
-            again = self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"}).json()
-            self.assertTrue(all(x.get("cached") for x in again["results"] if x["status"] == "ok"))
-            self.assertEqual(len(calls), 2)
-        volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
-        self.assertEqual((volumes["v-o2"]["price_new"], volumes["v-o2"]["price_source"]), (6.9, "bdfugue"))
-        self.assertEqual(self.client.post("/api/search", headers=H, json={"query": ""}).status_code, 422)
-
-    def test_shop_search_engine_fallback_for_blocked_sites(self):
+    def test_price_check_uses_polite_path(self):
+        """POST /api/prices/check : robots.txt lu puis page, par app/pricing.py (plus de lecture directe)."""
+        connectors.set_enabled("shops", True)  # consentement explicite
         self.login()
-        isbn = fx.ONGOING_VOLS[1]["isbn"]
-        engine_calls = []
+        network, calls = self._web(robots={"www.fnac.com": "User-agent: *\nDisallow: /*Search="})
+        with mock.patch.object(pricing, "_network", network), mock.patch.object(pricing, "public_url", lambda url: True), \
+                mock.patch.object(pricing, "POLITE", pricing.Polite(delay=0)):
+            r = self.client.post("/api/prices/check", headers=H, json={"volume_ids": ["v-o2"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = {row["shop"]: row for row in r.json()["v-o2"]}
+        self.assertEqual((rows["bdfugue"]["status"], rows["bdfugue"]["price"], rows["bdfugue"]["source"]), ("ok", 6.9, "releve"))
+        self.assertEqual(rows["fnac"]["status"], "refuse")  # joker robots.txt respecté (RFC 9309)
+        self.assertTrue(any(u.endswith("/robots.txt") for u in calls))
+        self.assertFalse(any("fnac.com/SearchResult" in u for u in calls))
+        self.assertFalse(any("mangacollec" in u for u in calls))
 
-        def fake_brave(q, key, opener=None):
-            engine_calls.append(q)
-            return [{"title": "Saint Seiya T02", "url": "https://www.fnac.com/a9", "snippet": f"EAN {isbn} 6,99 €", "image": None},
-                    {"title": "Saint Seiya T03", "url": "https://www.amazon.fr/dp/x", "snippet": "EAN 9780000000000", "image": None},
-                    {"title": "Saint Seiya tome 2 bon état", "url": "https://www.leboncoin.fr/ad/livres/1", "snippet": "3 €", "image": None},
-                    {"title": "Saint Seiya tome 12", "url": "https://www.leboncoin.fr/ad/livres/2", "snippet": "4 €", "image": None}]
-
-        config.BRAVE_API_KEY = "cle-test"
-        try:
-            with mock.patch.object(shops, "_fetch", return_value=("bloque", "", "u")), \
-                 mock.patch.object(shops, "brave_search", side_effect=fake_brave):
-                r = self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"}).json()
-                self.client.post("/api/search", headers=H, json={"volume_id": "v-o2"})  # 2e appel : cache
-        finally:
-            config.BRAVE_API_KEY = ""
-        self.assertEqual(len(engine_calls), 2)  # neuf par ISBN + occasion par « série tome N », puis cache
-        new, used = engine_calls
-        self.assertTrue(new.startswith(f'"{isbn}" ('))
-        for site in ("site:bdfugue.com", "site:amazon.fr", "site:fnac.com", "site:bazardumanga.com"):
-            self.assertIn(site, new)
-        self.assertTrue(used.startswith("Saint Seiya - Les Chevaliers tome 2 ("))
-        self.assertIn("site:vinted.fr OR site:leboncoin.fr", used)
-        by_shop = {x["shop"]: x for x in r["results"]}
-        self.assertEqual(by_shop["fnac"]["status"], "moteur")
-        self.assertEqual(by_shop["fnac"]["results"][0]["price"], 6.99)
-        self.assertEqual(by_shop["amazon"]["status"], "lien")  # résultat écarté par le filtre ISBN
-        self.assertEqual([x["url"] for x in by_shop["leboncoin"]["results"]], ["https://www.leboncoin.fr/ad/livres/1"])
-        self.assertIn("google.com/search", by_shop["amazon"]["google_url"])
-        self.assertEqual(r["engine"]["matches"], 2)
-
-    def test_shop_search_without_engine_key(self):
+    def test_redirect_to_private_address_is_refused(self):
+        connectors.set_enabled("shops", True)
         self.login()
-        with mock.patch.object(shops, "_fetch", return_value=("bloque", "", "u")):
-            r = self.client.post("/api/search", headers=H, json={"query": "Naruto tome 3"}).json()
-        self.assertEqual(r["engine"]["status"], "desactive")
-        self.assertEqual(r["number"], 3)
+        network, calls = self._web(redirect={"www.bdfugue.com": "http://127.0.0.1:8000/admin"})
+        with mock.patch.object(pricing, "_network", network), \
+                mock.patch.object(pricing, "public_url", lambda url: "127.0.0.1" not in url), \
+                mock.patch.object(pricing, "POLITE", pricing.Polite(delay=0)):
+            r = self.client.post("/api/prices/check", headers=H, json={"volume_ids": ["v-o2"]}).json()
+        row = {x["shop"]: x for x in r["v-o2"]}["bdfugue"]
+        self.assertEqual((row["status"], row["price"]), ("refuse", None))
+        self.assertFalse(any("127.0.0.1" in u for u in calls))  # ni robots.txt ni page sur l'adresse interne
+
+    def test_legacy_search_and_brave_removed(self):
+        self.login()
+        self.assertIn(self.client.post("/api/search", headers=H, json={"query": "Naruto"}).status_code, (404, 405))
+        self.assertNotIn("brave", {c["id"] for c in self.client.get("/api/connectors").json()})
+        self.assertNotIn("brave", self.client.get("/api/status").json()["account"])
+        # Une ancienne interface qui envoie encore la clé : ignorée, rien n'est enregistré.
+        self.assertEqual(self.client.put("/api/account/integrations", headers=H, json={"brave_api_key": "k"}).status_code, 200)
+        with db.session() as connection:
+            self.assertIsNone(db.get_meta(connection, "brave_api_key"))
+
+    def test_shop_url_must_target_public_host(self):
+        self.login()
+        base = {"id": "x", "name": "X", "condition": "neuf"}
+        for url in ("https://127.0.0.1/s?q={isbn}", "https://localhost/s", "https://nas.local/s", "https://user:pw@shop.example/s",
+                    "https://[::1]/s", "https://10.0.0.5/s", "https://intranet/s"):
+            r = self.client.put("/api/settings", headers=H, json={"shops": [{**base, "url": url}]})
+            self.assertEqual(r.status_code, 422, url)
+        ok = self.client.put("/api/settings", headers=H, json={"shops": [{**base, "url": "https://shop.example/s?q={isbn}"}]})
+        self.assertEqual(ok.status_code, 200, ok.text)
 
     def test_purchase_date_follows_status(self):
         self.login()
@@ -205,7 +216,7 @@ class ApiTests(unittest.TestCase):
         self.client.put("/api/editions/e-naruto/reading", headers=H, json={"read_upto": 1})
         data = self.client.get("/api/data").json()
         naruto = {e["id"]: e for e in data["editions"]}["e-naruto"]
-        self.assertEqual((naruto["read_upto"], naruto["to_read"], naruto["to_read_value"]), (1, 2, 14.4))
+        self.assertEqual((naruto["read_upto"], naruto["to_read"], naruto["to_read_value"]), (1, 2, 15.0))  # 2 × barème « poche » 7,50 €
         self.assertEqual((data["stats"]["totals"]["to_read"], data["stats"]["totals"]["reading_tracked"]), (2, 1))
         self.client.put("/api/editions/e-naruto/reading", headers=H, json={"read_upto": None})
         self.assertEqual(self.client.get("/api/data").json()["stats"]["totals"]["reading_tracked"], 0)

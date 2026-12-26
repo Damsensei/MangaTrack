@@ -83,8 +83,8 @@ class SyncAndCatalogTests(DatabaseCase):
         self.assertEqual(naruto["publisher"], "Kana")
         totals = data["stats"]["totals"]
         self.assertEqual((totals["volumes"], totals["missing"], totals["upcoming"], totals["boxes"]), (4, 1, 1, 1))
-        self.assertAlmostEqual(totals["value_new"], 4 * 7.20)
-        self.assertAlmostEqual(totals["value_used"], round(4 * round(7.20 * 0.55, 2), 2))
+        self.assertAlmostEqual(totals["value_new"], 4 * 7.50)  # barème unique par catégorie (« poche »)
+        self.assertAlmostEqual(totals["value_used"], round(4 * round(7.50 * 0.55, 2), 2))
 
     def test_suggestions_author_universe_and_editions(self):
         self.full_sync()
@@ -177,7 +177,7 @@ class SyncAndCatalogTests(DatabaseCase):
         self.full_sync()
         with db.session() as connection:
             cat = catalog.Catalog(connection)
-            self.assertEqual(cat.unit_price(cat.editions["e-naruto-perfect"])[0], 13.5)
+            self.assertEqual(cat.unit_price(cat.editions["e-naruto-perfect"]), (12.5, "prix moyen Grand format / Perfect (barème)"))  # catégorie grand_format
 
     def test_migration_adds_purchase_date_to_existing_database(self):
         db.reset_for_tests()
@@ -294,9 +294,7 @@ class ShopTests(unittest.TestCase):
                          [("One Piece Tome 01", "Bon état", 1.0, 1.75), ("One Piece tome 2", "Très bon état", 3.5, 4.38)])
         self.assertEqual(result[0]["url"], "https://www.vinted.fr/items/10995663612")
 
-    def test_preview_link_only_and_amazon_challenge(self):
-        link = {"id": "a", "name": "A", "condition": "neuf", "url": "https://a.example", "preview": "", "browser_ua": False}
-        self.assertEqual(shops.preview(link)["status"], "lien")
+    def test_fetch_amazon_challenge_is_blocked(self):
 
         class Challenge(io.BytesIO):
             status = 202
@@ -309,8 +307,8 @@ class ShopTests(unittest.TestCase):
 
             def __exit__(self, *args):
                 return False
-        result = shops.preview({**link, "preview": "jsonld"}, opener=lambda r, timeout: Challenge(b"<html>robot</html>"))
-        self.assertEqual(result["status"], "bloque")
+        status, page, _ = shops._fetch("https://a.example", opener=lambda r, timeout: Challenge(b"<html>robot</html>"))
+        self.assertEqual((status, page), ("bloque", ""))
 
     def test_browser_user_agent_only_when_enabled(self):
         seen = []
@@ -318,9 +316,8 @@ class ShopTests(unittest.TestCase):
         def opener(request, timeout):
             seen.append(request.get_header("User-agent"))
             raise urllib.error.HTTPError(request.full_url, 403, "no", {}, None)
-        link = {"id": "b", "name": "B", "condition": "neuf", "url": "https://b.example", "preview": "jsonld", "browser_ua": False}
-        shops.preview(link, opener)
-        shops.preview({**link, "browser_ua": True}, opener)
+        shops._fetch("https://b.example", False, opener)
+        shops._fetch("https://b.example", True, opener)
         self.assertTrue(seen[0].startswith("MangaTrack"))
         self.assertTrue(seen[1].startswith("Mozilla/5.0"))
 
@@ -334,30 +331,19 @@ class ShopTests(unittest.TestCase):
         for text in ("One Piece Tome 15", "One Piece T50", "lot tomes 1 à 4"):
             self.assertFalse(shops.relevant({"title": text, "url": "", "snippet": ""}, number=5), text)
 
-    def test_engine_query_domains_and_dispatch(self):
-        self.assertEqual(shops.engine_query('"978"', ["fnac.com", "amazon.fr"]), '"978" (site:fnac.com OR site:amazon.fr)')
+    def test_shop_domain(self):
         google_shop = {"url": "https://www.google.com/search?q=site%3Abazardumanga.com+{isbn}"}
         self.assertEqual(shops.shop_domain(google_shop), "bazardumanga.com")
         self.assertEqual(shops.shop_domain({"url": "https://www.fnac.com/Search?x={isbn}"}), "fnac.com")
-        self.assertIn("site%3Afnac.com", shops.google_url('"978"', "fnac.com"))
-        found = [
-            {"title": "One Piece Tome 01", "url": "https://www.fnac.com/a1", "snippet": "EAN 9782723488525 · 7,20 €", "image": None},
-            {"title": "Autre tome", "url": "https://www.fnac.com/a2", "snippet": "EAN 9782723400000", "image": None},
-            {"title": "One Piece 1", "url": "https://livre.fnac.com/a3", "snippet": "9782723488525", "image": None},
-            {"title": "Pub", "url": "https://ads.example/x", "snippet": "9782723488525", "image": None},
-        ]
-        entries = [{"shop": "fnac", "domain": "fnac.com", "condition": "neuf"},
-                   {"shop": "amazon", "domain": "amazon.fr", "condition": "neuf"}]
-        per_shop = shops.engine_results(found, entries, isbn="9782723488525")
-        self.assertEqual([r["url"] for r in per_shop["fnac"]], ["https://www.fnac.com/a1", "https://livre.fnac.com/a3"])
-        self.assertEqual(per_shop["fnac"][0]["price"], 7.2)
-        self.assertEqual(per_shop["amazon"], [])
 
-    def test_check_reports_blocked_site(self):
-        def opener(request, timeout):
+    def test_fetch_reports_blocked_site_and_redirect(self):
+        def busy(request, timeout):
             raise urllib.error.HTTPError(request.full_url, 503, "busy", {}, None)
-        result = shops.check({"id": "x", "condition": "neuf", "url": "https://shop.example"}, opener)
-        self.assertEqual((result["status"], result["price"]), ("bloque", None))
+        self.assertEqual(shops._fetch("https://shop.example", opener=busy)[0], "bloque")
+
+        def moved(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 301, "moved", {"Location": "/fiche/1"}, None)
+        self.assertEqual(shops._fetch("https://shop.example/s", opener=moved), ("redirect", "/fiche/1", "https://shop.example/s"))
 
 
 class ExportAndAuthTests(unittest.TestCase):

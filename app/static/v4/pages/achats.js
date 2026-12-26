@@ -88,10 +88,12 @@ function renderList(body, params, ctx) {
 
   function drawSummary() {
     if (!overview) { summary.replaceChildren(); return; }
-    const over = overview.available < 0;
+    // Sans budget défini, « Disponible 0,00 € » serait faux : on l'indique et on invite à le définir.
+    const hasBudget = overview.budget_configured !== false && Number(overview.budget) > 0;
+    const over = hasBudget && overview.available < 0;
     summary.replaceChildren(h("a", { class: ["achats-summary-card", over && "is-over"], href: href("/achats", "budget") },
-      h("span", { class: "stat" }, h("span", { class: "stat-label", text: `Disponible en ${new Date().toLocaleDateString("fr-FR", { month: "long" })}` }),
-        h("span", { class: "stat-value", dataset: { testid: "liste-disponible" }, text: eur(overview.available) })),
+      h("span", { class: "stat" }, h("span", { class: "stat-label", text: hasBudget ? `Disponible en ${new Date().toLocaleDateString("fr-FR", { month: "long" })}` : "Budget du mois" }),
+        h("span", { class: "stat-value", dataset: { testid: "liste-disponible" }, text: hasBudget ? eur(overview.available) : "Non défini" })),
       h("span", { class: "achats-summary-kv" },
         h("span", {}, "Payé ", h("b", { class: "num", dataset: { testid: "liste-paye" }, text: eur(overview.paid) })),
         h("span", {}, "Engagé ", h("b", { class: "num", dataset: { testid: "liste-engage" }, text: eur(overview.committed) })),

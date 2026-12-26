@@ -69,7 +69,7 @@ function FirstRun() {
     { n: 1, title: "Ajoutez votre première série", text: "Cherchez un titre, ou créez-le vous-même : seuls le titre et les tomes possédés (ex. 1-5) sont nécessaires.", action: Button({ label: "Ajouter une série", icon: "plus", variant: "primary", href: "#/ajout" }) },
     { n: 2, title: "Ou scannez vos tomes", text: "Le code-barres au dos d'un tome suffit ; en librairie, le mode magasin vous dit si vous l'avez déjà.", action: Button({ label: "Scanner un code-barres", icon: "scan", href: "#/magasin?scan=1" }) },
     { n: 3, title: "Vous avez déjà une liste ?", text: "Importez un fichier CSV, Excel ou une liste d'ISBN.", action: Button({ label: "Importer un fichier", icon: "upload", href: "#/parametres/donnees" }) },
-    { n: 4, title: "Facultatif : votre budget du mois", text: "MangaTrack vous dira ce qu'il vous reste à dépenser et quoi acheter en priorité.", action: Button({ label: "Définir mon budget", icon: "euro", href: "#/parametres/prix" }) },
+    { n: 4, title: "Facultatif : votre budget du mois", text: "MangaTrack vous dira ce qu'il vous reste à dépenser et quoi acheter en priorité.", action: Button({ label: "Définir mon budget", icon: "euro", href: "#/achats/budget" }) },
   ];
   return h("section", { class: "first-run", "aria-labelledby": "first-run-title" },
     h("div", { class: "first-run-intro" }, icon("shelf", "empty-art"),

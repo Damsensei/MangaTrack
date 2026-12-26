@@ -127,6 +127,7 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None, demog
         series_ids[v["series"]] = edition.get("series_id")
         owned = v["state"] == "possede"
         price = v["price_new"] or 0
+        quantity = 1 + (v.get("copies") or 0)   # exemplaires en plus : comptés dans la valeur
         acquired_ok = owned and _in(v.get("acquired_at"), low, high)
         read_ok = v["read"] and _in(v.get("read_at"), low, high)
         for group, names in keys.items():
@@ -135,7 +136,7 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None, demog
                 r["series"].add(edition.get("series_id"))
                 if owned:
                     r["owned"] += 1
-                    r["value"] += price
+                    r["value"] += price * quantity
                     r["to_read"] += not v["read"]
                 r["paid"] += paid_by_volume.get(v["id"], 0.0)
                 if read_ok:
@@ -145,8 +146,8 @@ def overview(start=None, end=None, publisher=None, kind=None, series=None, demog
                 r["upcoming"] += v["state"] == "a_paraitre"
         if owned:
             owned_count += 1
-            value_new += price
-            value_used += v["price_used"] or 0
+            value_new += price * quantity
+            value_used += (v["price_used"] or 0) * quantity
             pages_owned += v["pages"] or 0
             if not v["read"]:
                 to_read += 1

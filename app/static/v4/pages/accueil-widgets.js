@@ -90,7 +90,7 @@ async function budget(src) {
   if (!hasBudget) {
     body.push(big(eur(o.paid), "payés ce mois-ci", "home-paid"),
       h("p", { class: "muted small", text: "Aucun budget mensuel défini : indiquez-en un pour savoir ce qu'il vous reste." }));
-    return { body, actions: [Button({ label: "Définir mon budget", icon: "euro", variant: "primary", href: "#/parametres/prix" }), Button({ label: "Dépenses du mois", variant: "ghost", href: href("/stats/finances", { periode: "mois" }) })] };
+    return { body, actions: [Button({ label: "Définir mon budget", icon: "euro", variant: "primary", href: "#/achats/budget" }), Button({ label: "Dépenses du mois", variant: "ghost", href: href("/stats/finances", { from: `${today().slice(0, 8)}01`, to: today() }) })] };
   }
   body.push(h("p", { class: "widget-figure" },
     h("span", { class: "stat-value", dataset: { metric: "home-available" }, text: eur(o.available) }),
@@ -110,13 +110,14 @@ async function budget(src) {
   if (later) body.push(later);
   if (o.available < 0) body.push(Notice({ tone: "warn", text: `Budget dépassé de ${eur(-o.available)} (payé et engagé).` }));
   else if (o.remaining < 0) body.push(Notice({ tone: "warn", text: `Les sorties prévues ce mois-ci dépasseraient le budget de ${eur(-o.remaining)}.` }));
-  return { body, actions: [Button({ label: "Voir le budget", icon: "euro", variant: "primary", href: "#/achats/budget" }), Button({ label: "Dépenses du mois", variant: "ghost", href: href("/stats/finances", { periode: "mois" }) })] };
+  return { body, actions: [Button({ label: "Voir le budget", icon: "euro", variant: "primary", href: "#/achats/budget" }), Button({ label: "Dépenses du mois", variant: "ghost", href: href("/stats/finances", { from: `${today().slice(0, 8)}01`, to: today() }) })] };
 }
 
 // ------------------------------------------------------------------ Quoi acheter
 async function acheter(src) {
-  const res = await src.plan();
+  const [res, overview] = await Promise.all([src.plan(), src.budget().catch(() => null)]);
   const plan = res.plan || {};
+  const hasBudget = Boolean(overview) && overview.budget_configured !== false && Number(overview.budget) > 0;
   const items = (plan.items || []).slice(0, 5);
   const body = [];
   if (items.length) {
@@ -128,12 +129,17 @@ async function acheter(src) {
     body.push(h("p", { class: "small muted" }, `${plural(plan.count, "tome")} dans le plan · total ${eur(plan.total)} · reste ${eur(plan.left)}`,
       plan.estimated_prices ? ` · ${plural(plan.estimated_prices, "prix estimé", "prix estimés")}` : ""));
   } else if ((plan.skipped || []).length) {
-    body.push(Notice({ tone: "warn", text: "Votre budget du mois est épuisé : voici les priorités pour le mois prochain." }));
+    // Sans budget défini, rien n'est « épuisé » : on montre les priorités et on invite à le définir.
+    body.push(hasBudget
+      ? Notice({ tone: "warn", text: "Votre budget du mois est épuisé : voici les priorités pour le mois prochain." })
+      : h("p", { class: "muted small", text: "Aucun budget mensuel défini : voici vos priorités. Définissez un budget pour que MangaTrack prépare le plan du mois." }));
     body.push(list(plan.skipped.slice(0, 3).map((s) => Row({ label: s.label, sub: s.why, link: volumeHref(s.id) }))));
   } else {
     body.push(h("p", { class: "muted", text: "Rien à acheter pour l'instant : aucun tome manquant ni sortie à venir dans les séries suivies." }));
   }
-  return { body, count: items.length || undefined, actions: [Button({ label: "Préparer mes achats", icon: "cart", href: "#/achats/budget" })] };
+  const actions = [Button({ label: "Préparer mes achats", icon: "cart", href: "#/achats/plan" })];
+  if (!hasBudget) actions.push(Button({ label: "Définir mon budget", icon: "euro", variant: "ghost", href: "#/achats/budget" }));
+  return { body, count: items.length || undefined, actions };
 }
 
 // ------------------------------------------------------------------ Prochaines sorties (14 jours)
@@ -199,7 +205,7 @@ async function sorties() {
       draw();
       box.querySelector(".mcal-toggle")?.focus();
       setPref(CAL_PREF, next).then((where) => { if (where !== "serveur") toast("Choix enregistré sur cet appareil seulement (serveur injoignable).", { tone: "info" }); });
-    } }), cal, listSlot);
+    } }), ...[cal, listSlot].filter(Boolean)); // un null serait écrit « null »
     drawList();
   }
   draw();
@@ -239,7 +245,7 @@ function presque() {
         link: href("/serie", e.series_id), aside: h("span", { class: "num" }, eur(e.missing_cost), " ", estTag()) });
     })));
   }
-  return { body, count: eds.length || undefined, actions: [Button({ label: "Compléter ces séries", icon: "plus", href: "#/achats/a-completer" })] };
+  return { body, count: eds.length || undefined, actions: [Button({ label: "Compléter ces séries", icon: "plus", href: href("/collection", { q: "etat:manquant" }) })] };
 }
 
 // ------------------------------------------------------------------ Manquants
@@ -253,7 +259,7 @@ function manquants() {
     body.push(h("p", { class: "widget-figure" }, h("span", { class: "stat-value", text: num(count) }), h("span", { class: "muted", text: ` ${count > 1 ? "tomes parus manquants" : "tome paru manquant"} · ${eur(cost, { round: true })} ` }), estTag()));
     body.push(list(eds.sort((a, b) => b.missing - a.missing).slice(0, 3).map((e) => Row({ label: editionLabel(e), sub: `${plural(e.missing, "tome manquant", "tomes manquants")}`, link: href("/serie", e.series_id), aside: h("span", { class: "num", text: eur(e.missing_cost) }) }))));
   }
-  return { body, count: count || undefined, actions: [Button({ label: "Voir les manquants", icon: "plus", href: "#/achats/a-completer" })] };
+  return { body, count: count || undefined, actions: [Button({ label: "Voir les manquants", icon: "plus", href: href("/collection", { q: "etat:manquant" }) })] };
 }
 
 // ------------------------------------------------------------------ Continuer ma lecture

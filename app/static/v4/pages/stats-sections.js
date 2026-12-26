@@ -45,7 +45,7 @@ export function collection(s) {
     tiles([
       StatTile({ label: "Tomes possédés", value: num(c.owned), hint: `${plural(c.editions, "édition")} dont ${num(c.complete_editions)} ${c.complete_editions > 1 ? "complètes" : "complète"}`, href: "#/collection", color: 1 }),
       StatTile({ label: "Coffrets", value: num(c.boxes), href: href("/collection", { q: "coffret:oui" }) }),
-      StatTile({ label: "Manquants (parus)", value: num(c.missing), tag: tagEst(), hint: eur0(c.missing_cost), href: "#/achats/a-completer", color: "missing" }),
+      StatTile({ label: "Manquants (parus)", value: num(c.missing), tag: tagEst(), hint: eur0(c.missing_cost), href: href("/collection", { q: "etat:manquant" }), color: "missing" }),
       StatTile({ label: "À paraître", value: num(c.upcoming), tag: tagEst(), hint: eur0(c.upcoming_cost), href: "#/achats/calendrier", color: "unreleased" }),
       StatTile({ label: "Valeur de la collection", value: eur0(c.value_new), tag: tagPublic(), hint: `occasion ≈ ${eur0(c.value_used)}` }),
       StatTile({ label: "Prix moyen d'un tome", value: eur(c.average_price), tag: tagPublic() }),
@@ -132,7 +132,7 @@ export function finances(s, ctx) {
       StatTile({ label: "Remboursé", value: eur(f.refunds) }),
       StatTile({ label: "Revente", value: eur(f.resale), hint: "à part du payé" }),
       StatTile({ label: "Prix moyen payé", value: eur(f.average_paid), tag: tagPaid(), hint: plural(f.paid_volumes, "tome payé", "tomes payés") }),
-      StatTile({ label: "Coût pour compléter", value: eur0(c.missing_cost), tag: tagEst(), hint: plural(c.missing, "tome manquant", "tomes manquants"), href: "#/achats/a-completer" }),
+      StatTile({ label: "Coût pour compléter", value: eur0(c.missing_cost), tag: tagEst(), hint: plural(c.missing, "tome manquant", "tomes manquants"), href: href("/collection", { q: "etat:manquant" }) }),
       StatTile({ label: "Valeur de la collection", value: eur0(c.value_new), tag: tagPublic() }),
     ]),
   ];

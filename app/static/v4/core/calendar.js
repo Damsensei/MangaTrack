@@ -133,7 +133,8 @@ export function MonthCalendar({ month, events = [], selected = null, onSelectDay
     }
     const present = TONE_ORDER.filter((t) => events.some((e) => e.tone === t && monthOf(e.date) === shown));
     const isNow = shown === monthOf(now);
-    root.replaceChildren(
+    // replaceChildren natif écrirait « null » en texte : blocs absents filtrés.
+    root.replaceChildren(...[
       h("header", { class: "mcal-head" },
         Button({ label: "Mois précédent", icon: "chevron-left", iconOnly: true, variant: "ghost", onClick: () => goMonth(-1) }),
         h("div", { class: "mcal-heading" },
@@ -144,7 +145,7 @@ export function MonthCalendar({ month, events = [], selected = null, onSelectDay
       h("div", { class: "mcal-week", "aria-hidden": "true" }, WEEKDAYS.map(([s, l]) => h("abbr", { class: "mcal-wd", title: l, text: s }))),
       h("div", { class: "mcal-grid", role: "group", "aria-label": `${label} : ${monthTitle(shown)}` }, cells),
       present.length ? h("ul", { class: "mcal-legend", "aria-label": "Légende" }, present.map((t) =>
-        h("li", {}, h("span", { class: "mcal-dot", dataset: { tone: t }, "aria-hidden": "true" }), CALENDAR_TONES[t]))) : null);
+        h("li", {}, h("span", { class: "mcal-dot", dataset: { tone: t }, "aria-hidden": "true" }), CALENDAR_TONES[t]))) : null].filter(Boolean));
     if (focusDay) {
       const btn = root.querySelector(`.mcal-day[data-date="${focusDay}"]`);
       focusDay = null;

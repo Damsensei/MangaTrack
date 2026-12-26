@@ -150,7 +150,7 @@ export function WhereToBuy(volume, { title = "Où l'acheter" } = {}) {
     const prices = new Map((info.prices || []).filter((p) => p.status === "ok" && p.price).map((p) => [p.shop, p.price]));
     const links = (info.links || []).filter((l) => l.id !== "mangacollec" && isHttps(l.buy_url || l.url) && !/google\.[a-z.]+\/search/.test(l.url || ""));
     if (!links.length) {
-      list.replaceChildren(h("p", { class: "muted small" }, "Aucune boutique configurée : ", h("a", { href: href("/parametres", "boutiques"), text: "Paramètres › Boutiques" }), "."));
+      list.replaceChildren(h("p", { class: "muted small" }, "Aucune boutique configurée : ", h("a", { href: href("/parametres", "prix"), text: "Paramètres › Prix et boutiques" }), "."));
       return;
     }
     list.replaceChildren(...links.map((l) => h("a", { class: "shop-pill", href: l.buy_url || l.url, target: "_blank", rel: "noopener noreferrer",

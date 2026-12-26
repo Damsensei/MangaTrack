@@ -376,9 +376,9 @@ class BrowserTests(unittest.TestCase):
         context, page, external, errors = self.open(390, 844)
         query = "Naruto Two Blue Vortex tome 1"
         try:
-            page.route("**/api/search", lambda route: route.fulfill(json={
-                "results": [{"name": "Librairie Démo", "status": "ok", "url": self.base,
-                             "results": [{"price": 7.5, "match": True, "url": self.base}]}],
+            page.route("**/api/shops/search?**", lambda route: route.fulfill(json={
+                "results": [{"shop": "demo", "name": "Librairie Démo", "status": "ok", "url_recherche": self.base,
+                             "results": [{"price": 7.5, "match": None, "url": self.base}]}],
             }))
             search = page.locator("#global-search")
             search.fill(query)
@@ -387,7 +387,8 @@ class BrowserTests(unittest.TestCase):
             page.get_by_text("Librairie Démo", exact=True).wait_for(timeout=5000)
             page.get_by_role("button", name="Ajouter à la liste d’achats").click()
             page.get_by_role("link", name="Voir la liste d’achats").wait_for(timeout=5000)
-            self.assertTrue(any(t["label"] == query for t in context.request.get("/api/todos").json()))
+            # « … tome 1 » : la page Ajout reçoit le titre seul (main.js, renderResults).
+            self.assertTrue(any(t["label"] == "Naruto Two Blue Vortex" for t in context.request.get("/api/todos").json()))
 
             data = context.request.get("/api/data").json()
             vols = {v["number"]: v for v in data["volumes"] if v["series"] == "Brume Céleste"}

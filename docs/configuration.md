@@ -39,7 +39,6 @@ présent **prime** sur l'assistant et les Réglages.
 | `admin_password` | mot de passe en clair, haché en mémoire au démarrage (mode Ansible) |
 | `session_secret` | clé HMAC des cookies de session |
 | `discord_webhook` | URL du webhook Discord (sinon celle saisie dans l'application) |
-| `brave_api_key` | clé de l'API Brave Search pour le repli des boutiques bloquées (sinon celle saisie dans Réglages) |
 | `google_books_api_key` | clé facultative de l'API Google Books (résumé et prix catalogue) ; sans clé, le quota anonyme peut être épuisé (429). Monté par `compose.yml` (`GOOGLE_BOOKS_API_KEY_FILE`) ; une clé fournie active le connecteur `googlebooks` |
 | `smtp_password` | mot de passe SMTP |
 

@@ -100,7 +100,9 @@ CREATE TABLE IF NOT EXISTS sync_log (
 );
 """
 
-# Prix éditeur moyens constatés en France ; modifiables dans Réglages.
+# price_by_type, price_default, price_special, special_keywords : ancien barème par type, plus
+# lu depuis le 26/12/2026 (un seul barème : price_reference, par catégorie, voir catalog.price_info).
+# Gardés pour la compatibilité des sauvegardes et des clients qui les envoient encore.
 DEFAULT_SETTINGS = {
     "price_by_type": {
         "Manga": 7.20, "Global Manga": 7.95, "Manhwa": 9.95, "Manhua": 9.95,

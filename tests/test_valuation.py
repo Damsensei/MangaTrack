@@ -150,7 +150,7 @@ class PrioritySourceTests(ValuationBase):
         reference = db.DEFAULT_SETTINGS["price_reference"]["poche"]
         self.assertEqual(result["estimated_value"], round(7.60 + 6.99 + 2 * reference, 2))
         self.assertEqual({k: v["count"] for k, v in result["by_source"].items()},
-                         {"boutique": 1, "editeur": 0, "googlebooks": 1, "estimation": 0, "bareme": 2})
+                         {"boutique": 1, "manuel": 0, "editeur": 0, "googlebooks": 1, "estimation": 0, "bareme": 2})
         self.assertEqual(result["unknown"], 2)
         self.assertEqual(result["coverage"], 50)
         detail = self.client.get("/api/volumes/v-n1/prices").json()
@@ -244,14 +244,15 @@ class ShopScanTests(ValuationBase):
         self.assertEqual(self.value()["by_source"]["boutique"]["count"], 1)
 
     def test_disabled_connectors_make_no_request_and_refresh_route(self):
-        with mock.patch("urllib.request.urlopen", side_effect=no_network):
+        with mock.patch("urllib.request.urlopen", side_effect=no_network), mock.patch.object(pricing, "_network", no_network):
             detail = self.client.get("/api/volumes/v-n1/prices?refresh=1").json()
             self.assertTrue(all(r["status"] == "desactive" for r in detail["shops"]))
             self.assertEqual(detail["googlebooks"]["status"], "desactive")
             self.assertEqual(self.client.post("/api/prices/refresh", headers=H, json={"series_id": "s-naruto"}).status_code, 409)
         self.enable("shops")
         web = FakeWeb(pages={"a.example": PRODUCT.format(name="Naruto 1", isbn=self.isbn["v-n1"], price="7.20")})
-        with mock.patch("urllib.request.urlopen", web), mock.patch.object(pricing, "_spawn", lambda run: run()), \
+        with mock.patch.object(pricing, "_network", lambda request, timeout, redirects=False: web(request, timeout)), \
+                mock.patch.object(pricing, "public_url", lambda url: True), mock.patch.object(pricing, "_spawn", lambda run: run()), \
                 mock.patch.object(pricing, "POLITE", pricing.Polite(delay=0)):
             r = self.client.post("/api/prices/refresh", headers=H, json={"series_id": "s-naruto"})
             self.assertEqual(r.status_code, 202, r.text)
@@ -287,7 +288,7 @@ class GoogleBooksTests(ValuationBase):
             calls.append(request)
             return Resp(json.dumps(self.PAYLOAD))
         isbn = self.isbn["v-n2"]
-        with mock.patch("urllib.request.urlopen", side_effect=no_network):
+        with mock.patch("urllib.request.urlopen", side_effect=no_network), mock.patch.object(pricing, "_network", no_network):
             self.assertEqual(pricing.googlebooks(isbn, refresh=True)["status"], "desactive")  # désactivé : aucun appel
         self.enable("googlebooks")
         card = pricing.googlebooks(isbn, refresh=False, opener=opener)
@@ -337,7 +338,7 @@ class StoreSearchTests(ValuationBase):
         self.assertNotIn("www.mangacollec.com", web.hosts())
 
     def test_search_route_disabled_isbn_and_time_budget(self):
-        with mock.patch("urllib.request.urlopen", side_effect=no_network):
+        with mock.patch("urllib.request.urlopen", side_effect=no_network), mock.patch.object(pricing, "_network", no_network):
             r = self.client.get("/api/shops/search", params={"q": "Dandadan"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(all(item["status"] == "desactive" and item["url_recherche"] for item in r.json()["results"]))
@@ -349,3 +350,138 @@ class StoreSearchTests(ValuationBase):
         self.assertLess(time.monotonic() - started, 0.6)
         self.assertEqual(result["terms"], "9782505000001")
         self.assertEqual([(r["shop"], r["status"], r["detail"]) for r in result["results"]], [("shopa", "erreur", "Délai dépassé.")])
+
+
+class PoliteNetworkTests(ValuationBase):
+    """Lot 2 de l'audit 2026-12 : robots.txt RFC 9309, redirections revérifiées, garde SSRF."""
+
+    def test_robots_rfc9309_wildcards_longest_match_and_groups(self):
+        robots = pricing.Robots("""
+# commentaire
+User-agent: *
+Disallow: /*?q=
+Disallow: /prive
+Allow: /prive/public$
+Disallow: /*.pdf$
+
+User-agent: MangaTrack
+User-agent: autre
+Disallow: /mt-interdit
+""")
+        ua, other = "MangaTrack/4.0 (+https://example)", "Mozilla/5.0"
+        self.assertFalse(robots.can_fetch(other, "https://s.example/catalog?q=naruto"))   # joker « * »
+        self.assertTrue(robots.can_fetch(other, "https://s.example/catalog"))
+        self.assertFalse(robots.can_fetch(other, "https://s.example/prive/x"))
+        self.assertTrue(robots.can_fetch(other, "https://s.example/prive/public"))         # règle la plus longue
+        self.assertFalse(robots.can_fetch(other, "https://s.example/prive/public/x"))      # « $ » = fin de chemin
+        self.assertFalse(robots.can_fetch(other, "https://s.example/doc.pdf"))
+        self.assertTrue(robots.can_fetch(other, "https://s.example/doc.pdf?x=1"))
+        # Groupe nommé : il remplace « * » pour cet agent (pas de cumul).
+        self.assertTrue(robots.can_fetch(ua, "https://s.example/catalog?q=naruto"))
+        self.assertFalse(robots.can_fetch(ua, "https://s.example/mt-interdit/1"))
+        tie = pricing.Robots("User-agent: *\nDisallow: /a\nAllow: /a\n")
+        self.assertTrue(tie.can_fetch(other, "https://s.example/a"))                      # égalité : Allow
+        self.assertTrue(pricing.Robots("User-agent: *\nDisallow:\n").can_fetch(other, "https://s.example/x"))
+        self.assertFalse(pricing.Robots(everything=False).can_fetch(other, "https://s.example/"))
+
+    def test_wildcard_disallow_is_respected_end_to_end(self):
+        web = FakeWeb(robots={"a.example": "User-agent: *\nDisallow: /*?q="},
+                      pages={"a.example": PRODUCT.format(name="Naruto 1", isbn="9782505000001", price="7.20")})
+        got = pricing.polite_get("https://a.example/s?q=9782505000001", opener=web, polite=self.polite)
+        self.assertEqual((got["status"], got["detail"]), ("refuse", "Refusé par robots.txt."))
+        self.assertEqual([u for u, _, _ in web.calls], ["https://a.example/robots.txt"])  # page jamais lue
+
+    def test_redirect_rechecks_robots_of_target_host(self):
+        calls = []
+
+        def network(request, timeout):
+            url = request.full_url
+            calls.append(url)
+            if url == "https://a.example/robots.txt":
+                raise urllib.error.HTTPError(url, 404, "absent", {}, None)
+            if url == "https://b.example/robots.txt":
+                return Resp("User-agent: *\nDisallow: /fiche", url)
+            if url.startswith("https://a.example/"):
+                raise urllib.error.HTTPError(url, 302, "ailleurs", {"Location": "https://b.example/fiche/1"}, None)
+            raise AssertionError(f"page interdite lue : {url}")
+        got = pricing.polite_get("https://a.example/s?q=1", opener=network, polite=self.polite)
+        self.assertEqual((got["status"], got["url"]), ("refuse", "https://b.example/fiche/1"))
+        self.assertEqual(calls, ["https://a.example/robots.txt", "https://a.example/s?q=1", "https://b.example/robots.txt"])
+
+    def test_redirect_to_excluded_host_and_redirect_loop(self):
+        def to_mangacollec(request, timeout):
+            if request.full_url.endswith("/robots.txt"):
+                raise urllib.error.HTTPError(request.full_url, 404, "absent", {}, None)
+            raise urllib.error.HTTPError(request.full_url, 301, "x", {"Location": "https://www.mangacollec.com/x"}, None)
+        got = pricing.polite_get("https://a.example/s", opener=to_mangacollec, polite=self.polite)
+        self.assertEqual((got["status"], got["detail"]), ("refuse", "Source exclue des relevés de prix."))
+
+        def loop(request, timeout):
+            if request.full_url.endswith("/robots.txt"):
+                raise urllib.error.HTTPError(request.full_url, 404, "absent", {}, None)
+            raise urllib.error.HTTPError(request.full_url, 302, "x", {"Location": "/s"}, None)
+        got = pricing.polite_get("https://a.example/s", opener=loop, polite=self.polite)
+        self.assertEqual((got["status"], got["detail"]), ("erreur", "Trop de redirections."))
+
+    def test_public_url_guard(self):
+        resolve = lambda ip: (lambda host, port, type=0: [(2, 1, 6, "", (ip, port))])  # noqa: E731
+        self.assertTrue(pricing.public_url("https://shop.example/x", resolver=resolve("93.184.216.34")))
+        for ip in ("127.0.0.1", "10.0.0.8", "192.168.1.20", "169.254.169.254", "::1", "fd00::1"):
+            self.assertFalse(pricing.public_url("https://shop.example/x", resolver=resolve(ip)), ip)
+        self.assertFalse(pricing.public_url("file:///etc/passwd"))
+        self.assertFalse(pricing.public_url("https://u:p@shop.example/"))
+        # Sans opener (réseau réel), une adresse non publique n'est ni lue ni interrogée pour robots.txt.
+        with mock.patch.object(pricing, "_network", no_network):
+            got = pricing.polite_get("https://127.0.0.1/admin", polite=self.polite)
+        self.assertEqual(got["status"], "refuse")
+
+    def test_shop_url_problem(self):
+        self.assertIsNone(pricing.shop_url_problem("https://www.bdfugue.com/s?q={isbn}"))
+        self.assertIsNone(pricing.shop_url_problem("https://93.184.216.34/s"))
+        for url in ("http://shop.example/s", "https://localhost/s", "https://box.lan/s", "https://192.168.0.1/s", "https://nas/s"):
+            self.assertIsNotNone(pricing.shop_url_problem(url), url)
+
+    def test_isbn_search_flags_exact_match(self):
+        self.enable("shops")
+        products = (PRODUCT.format(name="Frieren tome 1", isbn="9782000000001", price="7.45")
+                    + PRODUCT.format(name="Frieren tome 2", isbn="9782000000002", price="6.10"))
+        web = FakeWeb(pages={"a.example": products})
+        result = pricing.search("", isbn="9782000000001", wanted={"shopa"}, opener=web, polite=self.polite)
+        items = result["results"][0]["results"]
+        self.assertEqual([(r["isbn"], r["match"]) for r in items], [("9782000000001", True), ("9782000000002", False)])
+        count = len(web.calls)
+        pricing.search("", isbn="9782000000001", wanted={"shopa"}, opener=web, polite=self.polite)
+        self.assertEqual(len(web.calls), count)                     # cache 6 h
+        pricing.search("", isbn="9782000000001", wanted={"shopa"}, opener=web, polite=self.polite, refresh=True)
+        self.assertEqual(len(web.calls), count + 1)                 # refresh : page relue (robots.txt en cache)
+
+
+class SinglePriceTests(ValuationBase):
+    """Lot 3 de l'audit 2026-12 : une seule cascade de prix, la même valeur partout (R11/T3)."""
+
+    def test_same_value_everywhere_with_manual_price_and_copy(self):
+        now = timeutil.now_iso()
+        with db.session() as connection:
+            connection.execute("INSERT INTO prices(volume_id, shop, condition, price, in_stock, url, status, fetched_at) "
+                               "VALUES('v-n1','shopa','neuf',7.60,1,'https://a.example/p','ok',?)", (now,))
+            connection.execute("INSERT INTO book_info(isbn, status, price, currency, payload, fetched_at) VALUES(?,?,?,?,?,?)",
+                               (self.isbn["v-n2"], "ok", 6.99, "EUR", "{}", now))
+            edition_o = connection.execute("SELECT edition_id FROM volumes WHERE id='v-o1'").fetchone()[0]
+            # Prix saisi pour l'édition : prioritaire sur Google Books, ignoré jusqu'ici par la valorisation.
+            connection.execute("INSERT INTO edition_prices VALUES(?, 9.10)", (edition_o,))
+            connection.execute("INSERT INTO book_info(isbn, status, price, currency, payload, fetched_at) VALUES(?,?,?,?,?,?)",
+                               (self.isbn["v-o1"], "ok", 5.00, "EUR", "{}", now))
+            connection.execute("INSERT INTO copies(volume_id, status, created_at) VALUES('v-n1','possede',?)", (now,))
+        worth = self.value()["estimated_value"]
+        data = self.client.get("/api/data").json()
+        stats = self.client.get("/api/stats").json()
+        library = round(sum(e["value_new"] for e in data["editions"]), 2)
+        self.assertEqual(worth, round(2 * 7.60 + 6.99 + 9.10 + db.DEFAULT_SETTINGS["price_reference"]["poche"], 2))
+        self.assertEqual(library, worth)                                  # en-tête de la bibliothèque
+        self.assertEqual(stats["collection"]["value_new"], worth)         # tuile Stats › Finances
+        self.assertEqual(data["stats"]["totals"]["value_new"], worth)
+        volumes = {v["id"]: v for v in data["volumes"]}
+        self.assertEqual((volumes["v-o1"]["price_new"], volumes["v-o1"]["price_source"]), (9.10, "manuel"))
+        detail = self.client.get("/api/volumes/v-o1/prices").json()["valuation"]
+        self.assertEqual((detail["price"], detail["source_kind"]), (9.10, "manuel"))
+        self.assertEqual(self.value()["by_source"]["manuel"]["count"], 1)
