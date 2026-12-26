@@ -324,16 +324,20 @@ Quand vous lancez un relevé ou un aperçu, MangaTrack se présente aux boutique
 (son identité et sa langue, jamais vos cookies). Un site qui refuse quand même reste un lien : ouvrez-le,
 puis utilisez le favori ci-dessous.
 
-### Prix par défaut : prix éditeur officiel (BnF)
+### Prix par défaut : tarif éditeur par catégorie (BnF)
 
 Quand aucun prix n'est relevé en boutique, MangaTrack prend le **prix public fixé par l'éditeur**
 (en France, le prix du livre est unique), lu au catalogue de la **Bibliothèque nationale de France**.
-C'est une source de base, toujours active : MangaTrack relève ces prix une fois par jour pour les
-tomes qui n'en ont pas encore (quelques secondes par tome, mis en cache six mois). Paramètres › Budget,
-prix et boutiques › **Prix éditeur officiel (BnF)** montre l'état et propose « Relever maintenant ».
+Ce prix n'est pas cherché tome par tome : chaque tome est rangé dans une catégorie (manga poche,
+grand format, collector…) et par éditeur, et MangaTrack lit **une seule fois** le prix de trois tomes
+récents de chaque catégorie. Le tarif obtenu (par exemple « Manga poche · Kana : 7,10 € ») sert à tous
+les tomes et séries de la catégorie. C'est une source de base, automatique : une nouvelle catégorie
+(nouvel éditeur, nouveau format) est relevée au passage quotidien suivant. Paramètres › Budget, prix
+et boutiques › **Tarif éditeur par catégorie (BnF)** affiche les tarifs. Ce relevé ne fait pas partie
+du relevé des prix en boutique que vous lancez (bouton « Relever les prix ») : il n'y a rien à déclencher.
 
-À défaut : prix Google Books, puis prix éditeur moyen des autres tomes de l'édition ou de l'éditeur,
-et en dernier recours un **barème fixe** par catégorie (affiché, daté, non modifiable). Ces prix ne
+Avant ce tarif : le prix Google Books d'un tome s'il est connu. À défaut de tarif BnF,
+en dernier recours un **barème fixe** par catégorie (affiché, daté, non modifiable). Ces prix ne
 se règlent plus à la main ; restent le coefficient d'occasion et les mots-clés « édition spéciale ».
 Un prix saisi pour une édition (fiche série › Prix unitaire) reste prioritaire sur les estimations.
 

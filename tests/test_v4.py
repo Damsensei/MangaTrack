@@ -426,9 +426,11 @@ class PerformanceTests(Base):
         with db.session() as connection:
             cat = catalog.Catalog(connection)
         with mock.patch.object(catalog, "normalize", wraps=catalog.normalize) as spy:
-            for _ in range(50):
+            cat.unit_price(cat.editions["e-naruto"])
+            first = spy.call_count
+            for _ in range(49):
                 cat.unit_price(cat.editions["e-naruto"])
-        self.assertLessEqual(spy.call_count, 1)
+        self.assertEqual(spy.call_count, first)  # calculé une fois, puis mémorisé
 
     def test_plan_builds_a_single_catalog(self):
         from app import catalog

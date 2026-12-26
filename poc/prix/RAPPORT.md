@@ -90,7 +90,7 @@ surveiller) ; BnF très bonne.
 - Sécurité : URL construites seulement à partir des modèles des connecteurs (pas d'URL fournie par
   l'utilisateur côté serveur), https et hôtes de la liste blanche, protection SSRF (refus des IP privées
   après résolution DNS), limites de taille et de temps.
-- Aucune collecte planifiée pour les boutiques (le relevé BnF quotidien est déjà en place : à garder ?).
+- Aucune collecte planifiée pour les boutiques (décision du 26/12 : la BnF, source de base, reste relevée automatiquement chaque jour et ne fait pas partie du relevé ni de la comparaison à la demande).
 - Tests : unitaires sur des pages enregistrées (`poc/*/raw` anonymisés), aucun réseau ; un test d'intégration
   facultatif (`INTEGRATION=1`) ; documentation Docker (aucune nouvelle dépendance système).
 - SearXNG : non intégré. Option possible plus tard : liens « voir chez… » depuis un conteneur séparé.

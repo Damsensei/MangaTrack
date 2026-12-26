@@ -23,7 +23,7 @@ succès, dernière erreur). API : `GET /api/connectors`, `PUT /api/connectors/{i
 | `brave` | prix (repli) | `main._engine_fallback` | API officielle, clé personnelle |
 | `discord` | notifications | `notify.post` | webhook fourni |
 | `smtp` | envoi d'exports | `exports.send_mail` | serveur de l'utilisateur |
-| `bnf` | prix, isbn | `bnf.official_price`, `bnf.start` (`/api/prices/official/*`), relevé d'un tome (`pricing.refresh_volumes`) | **Source de base, toujours active** (non désactivable ; relevé automatique quotidien par le planificateur). API SRU publique du catalogue général de la BnF, sans compte ; robots.txt et 2 s entre deux requêtes ; prix éditeur (UNIMARC 010 $d) mis en cache 6 mois |
+| `bnf` | prix, isbn | `bnf.official_price`, `bnf.start` (planificateur, `/api/prices/official/*`) ; hors du relevé des prix en boutique (`pricing.refresh_volumes`) | **Source de base, toujours active** (non désactivable ; relevé automatique quotidien par le planificateur). API SRU publique du catalogue général de la BnF, sans compte ; robots.txt et 2 s entre deux requêtes ; prix éditeur (UNIMARC 010 $d) de 3 tomes témoins par catégorie × éditeur, lus une seule fois |
 | `github` | mises à jour de l'application | `updates.check` (`/api/system/update`, `/api/system/update/check`) | API publique des versions du dépôt `UPDATE_REPO`, sans compte ; au plus une lecture par 24 h hors « Vérifier maintenant » ; rien n'est téléchargé ni installé |
 
 ## Sources sans connecteur (liens seulement)

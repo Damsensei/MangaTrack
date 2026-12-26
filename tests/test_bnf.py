@@ -2,6 +2,7 @@
 connecteur désactivé = aucun réseau, place dans la cascade des prix, routes et migration v15.
 Aucun appel réseau : opener simulé, base isolée (fixtures)."""
 from datetime import timedelta
+from unittest import mock
 
 from app import bnf, catalog, config, connectors, db, migrations, pricing, timeutil
 from tests.test_features import Base, H
@@ -66,16 +67,18 @@ class FetchTests(Base):
         found = bnf.official_price(ISBN, refresh=None, opener=no_network, polite=self.polite)
         self.assertEqual(found["status"], "non_releve")
 
-    def test_price_cached_then_fresh(self):
+    def test_price_read_once_and_kept(self):
         found = bnf.official_price(ISBN, opener=self.web, polite=self.polite)
         self.assertEqual((found["status"], found["price"]), ("ok", 7.1))
         calls = len(self.web.calls)
+        with db.session() as connection:  # un an plus tard : toujours pas relu (relevé une seule fois)
+            old = (timeutil.now() - timedelta(days=400)).isoformat()
+            connection.execute("UPDATE official_prices SET fetched_at=? WHERE isbn=?", (old, ISBN))
         again = bnf.official_price(ISBN, opener=no_network, polite=self.polite)
         self.assertEqual((again["price"], again["cached"]), (7.1, True))
         self.assertEqual(len(self.web.calls), calls)
-        with db.session() as connection:  # au-delà de 6 mois : relu
-            old = (timeutil.now() - timedelta(days=bnf.TTL_DAYS["ok"] + 1)).isoformat()
-            connection.execute("UPDATE official_prices SET fetched_at=? WHERE isbn=?", (old, ISBN))
+        with db.session() as connection:  # seule une erreur est retentée, après un jour
+            connection.execute("UPDATE official_prices SET status='erreur' WHERE isbn=?", (ISBN,))
         bnf.official_price(ISBN, opener=self.web, polite=self.polite)
         self.assertGreater(len(self.web.calls), calls)
 
@@ -88,28 +91,67 @@ class FetchTests(Base):
             row = connection.execute("SELECT status, price FROM official_prices WHERE isbn=?", (ISBN,)).fetchone()
         self.assertEqual((row["status"], row["price"]), ("ok", 7.1))
 
+    def test_manual_price_refresh_does_not_query_bnf(self):
+        # La BnF est relevée seule (planificateur) : le relevé des prix lancé à la main ne l'interroge pas.
+        with db.session() as connection:
+            volume_id = next(iter(catalog.Catalog(connection).volumes))
+        with mock.patch.object(bnf, "official_price", side_effect=AssertionError("BnF interrogée")):
+            pricing.refresh_volumes([volume_id], opener=no_network, polite=self.polite)
+
     def test_status_route(self):
         bnf.official_price(ISBN, opener=self.web, polite=self.polite)
         state = self.client.get("/api/prices/official/status").json()
         self.assertEqual((state["enabled"], state["known"], state["running"]), (True, 1, False))
 
 
-class CascadeTests(Base):
-    def test_official_price_comes_before_googlebooks_and_reference(self):
+def set_official(connection, volume_id, price, status="ok"):
+    isbn = catalog.isbn_key(catalog.Catalog(connection).volumes[volume_id]["isbn"])
+    connection.execute("INSERT OR REPLACE INTO official_prices(isbn, status, price, currency, fetched_at) VALUES(?,?,?,?,?)",
+                       (isbn, status, price, "EUR", timeutil.now_iso()))
+    return isbn
+
+
+class CategoryTariffTests(Base):
+    """Le prix BnF est relevé par catégorie (catégories du barème × éditeur), une seule fois, sur
+    quelques tomes témoins ; chaque tome de la catégorie s'appuie sur ce tarif."""
+    LABEL = "tarif BnF Manga poche · Kana"
+
+    def test_category_tariff_applies_to_every_tome_of_the_category(self):
         with db.session() as connection:
-            cat = catalog.Catalog(connection)
-            isbn = catalog.isbn_key(cat.volumes["v-n1"]["isbn"])
+            set_official(connection, "v-n1", 6.85)
+            set_official(connection, "v-o1", 7.25)
+            isbn = catalog.isbn_key(catalog.Catalog(connection).volumes["v-o2"]["isbn"])
             connection.execute("INSERT INTO book_info(isbn, status, price, currency, payload, fetched_at) VALUES(?,?,?,?,?,?)",
                                (isbn, "ok", 9.99, "EUR", "{}", timeutil.now_iso()))
-            connection.execute("INSERT INTO official_prices(isbn, status, price, currency, fetched_at) VALUES(?,?,?,?,?)",
-                               (isbn, "ok", 6.85, "EUR", timeutil.now_iso()))
         volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
-        self.assertEqual((volumes["v-n1"]["price_new"], volumes["v-n1"]["price_source"]), (6.85, "editeur:bnf"))
-        # Autre tome de la même édition, sans prix propre : médiane des prix éditeur de l'édition.
-        self.assertEqual((volumes["v-n2"]["price_new"], volumes["v-n2"]["price_source"]),
-                         (6.85, "prix moyen des autres tomes (prix éditeur)"))
-        valuation = self.client.get("/api/volumes/v-n1/prices").json()["valuation"]
-        self.assertEqual((valuation["source_kind"], valuation["price"]), ("editeur", 6.85))
+        # Médiane des témoins (6,85 et 7,25) pour tous les tomes poche Kana, témoins compris.
+        for volume_id in ("v-n1", "v-n2", "v-n3", "v-o1", "v-o3"):
+            self.assertEqual((volumes[volume_id]["price_new"], volumes[volume_id]["price_source"]), (7.05, self.LABEL), volume_id)
+        # Un prix propre au tome (Google Books) reste prioritaire.
+        self.assertEqual((volumes["v-o2"]["price_new"], volumes["v-o2"]["price_source"]), (9.99, "googlebooks"))
+        valuation = self.client.get("/api/volumes/v-n3/prices").json()["valuation"]
+        self.assertEqual((valuation["source_kind"], valuation["price"], valuation["label"]), ("editeur", 7.05, self.LABEL))
+
+    def test_witnesses_are_few_recent_and_read_only_once(self):
+        with db.session() as connection:
+            cat = catalog.Catalog(connection)
+            isbn = {vid: catalog.isbn_key(v["isbn"]) for vid, v in cat.volumes.items()}
+            pending = bnf.pending_isbns(connection)
+        poche_isbns = {isbn[v] for v in ("v-n1", "v-n2", "v-n3", "v-o1", "v-o2", "v-o3")}
+        poche = [i for i in pending if i in poche_isbns]
+        # 3 témoins : le plus récent de chaque édition d'abord, jamais un tome à paraître.
+        self.assertEqual(poche, [isbn["v-o2"], isbn["v-n3"], isbn["v-o1"]])
+        with db.session() as connection:
+            for volume_id in ("v-o2", "v-n3"):
+                set_official(connection, volume_id, 7.0)
+            set_official(connection, "v-o1", None, status="introuvable")
+            # Il manque un témoin : un autre tome est pris ; un tome déjà lu n'est jamais relu.
+            self.assertIn(isbn["v-n2"], bnf.pending_isbns(connection))
+            set_official(connection, "v-n2", 7.2)
+            self.assertFalse(set(bnf.pending_isbns(connection)) & poche_isbns)  # catégorie complète : plus rien
+        state = self.client.get("/api/prices/official/status").json()
+        row = next(r for r in state["tariffs"] if r["category"] == "poche")
+        self.assertEqual((row["publisher"], row["price"], row["samples"]), ("Kana", 7.0, 3))
 
 
 class MigrationV15Tests(Base):

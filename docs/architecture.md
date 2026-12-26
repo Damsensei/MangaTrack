@@ -72,9 +72,10 @@ Une erreur sur une page n'interrompt pas la synchronisation (statut « partiel �
 - **Statut d'édition** : arrêt de commercialisation > inachevée > terminée
   (`last_volume_number` connu) > en cours.
 - **Manquant** : tome paru (date ≤ aujourd'hui, vendu) d'une édition suivie, non possédé.
-- **Prix d'un tome** : prix neuf relevé le plus bas → prix éditeur officiel (BnF, puis Google
-  Books) sauf prix manuel de l'édition → prix manuel de l'édition → médiane des prix éditeur de
-  l'édition → « édition spéciale » → médiane des prix éditeur de l'éditeur (≥ 3) → barème fixe.
+- **Prix d'un tome** : prix neuf relevé le plus bas → Google Books sauf prix manuel de l'édition →
+  prix manuel de l'édition → **tarif BnF de sa catégorie** (catégorie du barème × éditeur, à défaut
+  catégorie seule ; médiane de 3 tomes témoins lus une seule fois, `catalog.bnf_tariff`) →
+  « édition spéciale » → barème fixe.
 - **Occasion** : prix d'occasion relevé, sinon prix neuf × coefficient.
 
 ## Interface

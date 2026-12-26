@@ -3,11 +3,18 @@
 En France le prix d'un livre est fixé par l'éditeur (loi du 10 août 1981 sur le prix unique) ;
 la notice BnF le donne en zone UNIMARC 010 $d (« 7,10 EUR »), avec l'ISBN en 010 $a. C'est la base
 fiable des prix par défaut : prix neuf du catalogue (app/catalog.py) et valeur estimée
-(app/valuation.py), avant toute estimation.
+(app/valuation.py), avant le barème.
+
+Relevé **par catégorie, une seule fois** : les tomes sont rangés par catégorie de prix (celles du
+barème, valuation.category) et par éditeur ; pour chacune, quelques tomes témoins (SAMPLE, les plus
+récents, d'éditions différentes d'abord) sont lus à la BnF. Leur médiane est le tarif de la catégorie,
+sur lequel s'appuie chaque tome (catalog.bnf_tariff). Un témoin lu n'est jamais relu ; une nouvelle
+catégorie (nouvel éditeur, nouveau type) est relevée au passage quotidien suivant du planificateur.
+Ce relevé ne fait pas partie du relevé des prix en boutique lancé par l'utilisateur.
 
 API publique officielle (SRU), données ouvertes ; lecture via pricing.polite_get (robots.txt,
 2 s entre deux requêtes vers le même hôte, User-Agent de l'application). Résultats gardés dans
-`official_prices` (migration v15) : 6 mois si trouvé, 30 jours si absent, 1 jour en cas d'erreur.
+`official_prices` (migration v15) : définitif si trouvé ou absent, nouvel essai après un jour en cas d'erreur.
 """
 import html as html_lib
 import logging
@@ -22,8 +29,8 @@ log = logging.getLogger("mangatrack.bnf")
 
 CONNECTOR = "bnf"
 SRU = "https://catalogue.bnf.fr/api/SRU"
-TTL_DAYS = {"ok": 180, "introuvable": 30}
 ERROR_TTL_DAYS = 1
+SAMPLE = 3  # tomes témoins par (catégorie, éditeur)
 BATCH_MAX = 500
 _PRICE = re.compile(r"(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:EUR\b|euros?\b|€)", re.I)
 _FIELD = re.compile(r'<mxc:datafield[^>]*tag="(\d{3})"[^>]*>(.*?)</mxc:datafield>', re.S)
@@ -83,8 +90,10 @@ def fetch(isbn, opener=None, polite=None):
 
 
 def _fresh(row, now):
-    days = TTL_DAYS.get(row["status"], ERROR_TTL_DAYS)
-    return row["fetched_at"] >= (now - timedelta(days=days)).isoformat()
+    """Trouvé ou absent : définitif (relevé une seule fois). Erreur : nouvel essai après un jour."""
+    if row["status"] in ("ok", "introuvable"):
+        return True
+    return row["fetched_at"] >= (now - timedelta(days=ERROR_TTL_DAYS)).isoformat()
 
 
 def official_price(isbn, refresh=False, opener=None, polite=None):
@@ -122,23 +131,50 @@ _job = {"running": False, "started_at": None, "finished_at": None, "total": 0, "
         "missing": 0, "errors": 0, "error": None}
 
 
-def pending_isbns(connection, limit=BATCH_MAX, force=False):
-    """ISBN des tomes des éditions de la collection (possédés, manquants, à paraître) sans prix
-    officiel à jour ; possédés d'abord."""
-    cat = catalog_module.Catalog(connection)
-    now = timeutil.now()
-    known = {r["isbn"]: r for r in connection.execute("SELECT * FROM official_prices")}
-    owned, others = [], []
-    for edition_id in cat.collection_editions:
+def _candidates(cat):
+    """{(catégorie, éditeur): [tomes]} des éditions de la collection, tomes parus avec ISBN,
+    les plus récents d'abord (prix actuel)."""
+    today = timeutil.today()
+    groups = {}
+    for edition_id in sorted(cat.collection_editions):
+        edition = cat.editions[edition_id]
+        group = cat.price_group(edition)
+        if not group:
+            continue
         for volume in cat.volumes_by_edition.get(edition_id, []):
             isbn = _digits(volume.get("isbn"))
-            if len(isbn) not in (10, 13):
-                continue
-            row = known.get(isbn)
-            if not force and row and _fresh(row, now):
-                continue
-            (owned if volume["id"] in cat.possessions else others).append(isbn)
-    return list(dict.fromkeys(owned + others))[:limit]
+            released = volume.get("release_date") or ""
+            if len(isbn) in (10, 13) and released <= today:
+                groups.setdefault(group, []).append((released, isbn, edition_id))
+    for found in groups.values():
+        found.sort(key=lambda c: c[0], reverse=True)
+    return groups
+
+
+def pending_isbns(connection, limit=BATCH_MAX, force=False):
+    """ISBN témoins à lire : pour chaque (catégorie, éditeur) qui n'a pas encore SAMPLE prix
+    trouvés, des tomes jamais lus (une édition différente d'abord). `force` relit les témoins."""
+    cat = catalog_module.Catalog(connection)
+    now = timeutil.now()
+    known = {r["isbn"]: dict(r) for r in connection.execute("SELECT * FROM official_prices")}
+    picked = []
+    for candidates in _candidates(cat).values():
+        found = [c for c in candidates if (known.get(c[1]) or {}).get("status") == "ok"]
+        if force:
+            picked.extend(c[1] for c in found)
+        need = SAMPLE - len(found)
+        if need <= 0:
+            continue
+        fresh = [c for c in candidates if not (known.get(c[1]) and _fresh(known[c[1]], now))]
+        editions_done = {c[2] for c in found}
+        first = []
+        for c in fresh:  # d'abord une édition pas encore représentée
+            if c[2] not in editions_done:
+                first.append(c)
+                editions_done.add(c[2])
+        order = first + [c for c in fresh if c not in first]
+        picked.extend(c[1] for c in order[:need])
+    return list(dict.fromkeys(picked))[:limit]
 
 
 def refresh_all(force=False, limit=BATCH_MAX, opener=None, polite=None, progress=None):
@@ -188,7 +224,15 @@ def start(force=False):
 def status():
     with _lock:
         job = dict(_job)
+    from .valuation import CATEGORIES  # import local : valuation dépend du catalogue
     with db.session() as connection:
         counts = {r["status"]: r["n"] for r in connection.execute("SELECT status, COUNT(*) AS n FROM official_prices GROUP BY status")}
+        cat = catalog_module.Catalog(connection)
+        tariffs = cat.bnf_tariffs()
+        groups = _candidates(cat)
+    rows = [{"category": key, "label": CATEGORIES[key].split(" (")[0], "publisher": publisher or None,
+             "price": tariffs["pair"][(key, publisher)][0], "samples": tariffs["pair"][(key, publisher)][1]}
+            for key, publisher in sorted(tariffs["pair"], key=lambda g: (list(CATEGORIES).index(g[0]), g[1]))]
     return {**job, "enabled": connectors.is_enabled(CONNECTOR), "known": counts.get("ok", 0),
-            "not_found": counts.get("introuvable", 0)}
+            "not_found": counts.get("introuvable", 0), "tariffs": rows,
+            "categories": len(groups), "categories_priced": sum(1 for g in groups if g in tariffs["pair"])}

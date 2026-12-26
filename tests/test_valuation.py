@@ -146,19 +146,17 @@ class PrioritySourceTests(ValuationBase):
                 connection.execute("INSERT INTO book_info(isbn, status, price, currency, payload, fetched_at) VALUES(?,?,?,?,?,?)",
                                    (self.isbn[volume_id], "ok", price, "EUR", "{}", now))
         result = self.value(group="categorie")
-        # v-n3 : médiane des prix éditeur connus de son édition (Google Books 1,00 et 6,99) ;
-        # v-o1 (autre édition, moins de 3 prix éditeur chez l'éditeur) : barème.
-        estimate = round((1.0 + 6.99) / 2, 2)
+        # v-n3 et v-o1 : aucun prix propre ni tarif BnF de catégorie relevé → barème.
         reference = db.DEFAULT_SETTINGS["price_reference"]["poche"]
-        self.assertEqual(result["estimated_value"], round(7.60 + 6.99 + estimate + reference, 2))
+        self.assertEqual(result["estimated_value"], round(7.60 + 6.99 + 2 * reference, 2))
         self.assertEqual({k: v["count"] for k, v in result["by_source"].items()},
-                         {"boutique": 1, "editeur": 0, "googlebooks": 1, "estimation": 1, "bareme": 1})
+                         {"boutique": 1, "editeur": 0, "googlebooks": 1, "estimation": 0, "bareme": 2})
         self.assertEqual(result["unknown"], 2)
         self.assertEqual(result["coverage"], 50)
         detail = self.client.get("/api/volumes/v-n1/prices").json()
         self.assertEqual((detail["valuation"]["source"], detail["valuation"]["price"]), ("boutique:shopa", 7.6))
         self.assertEqual(self.client.get("/api/volumes/v-n2/prices").json()["valuation"]["source"], "googlebooks")
-        self.assertEqual(self.client.get("/api/volumes/v-n3/prices").json()["valuation"]["source"], "estimation")
+        self.assertEqual(self.client.get("/api/volumes/v-n3/prices").json()["valuation"]["source"], "bareme:poche")
         self.assertEqual(self.client.get("/api/volumes/v-o1/prices").json()["valuation"]["source"], "bareme:poche")
 
     def test_paid_is_unchanged_and_never_mixed_with_value(self):

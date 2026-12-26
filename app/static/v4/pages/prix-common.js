@@ -47,7 +47,7 @@ const shopName = (id) => (store.settings().shops || []).find((s) => s.id === id)
 export function valueSource(valuation) {
   if (!valuation) return "";
   if (valuation.source_kind === "boutique") return `Boutique ${shopName(String(valuation.source || "").split(":")[1] || "")}`;
-  if (valuation.source_kind === "editeur") return "Prix éditeur (BnF)";
+  if (valuation.source_kind === "editeur") return valuation.label ? `Tarif éditeur BnF · ${String(valuation.label).replace(/^tarif BnF /, "")}` : "Prix éditeur (BnF)";
   if (valuation.source_kind === "googlebooks") return "Google Books";
   if (valuation.source_kind === "estimation") return `Estimation · ${valuation.label || "moyenne des prix éditeur"}`;
   return `Barème · ${valuation.category_label || valuation.category || "catégorie"}`;
@@ -57,14 +57,14 @@ export function valueSource(valuation) {
 export function valueDate(valuation) {
   if (!valuation) return "";
   if (valuation.source_kind === "bareme") return valuation.date ? `barème du ${date(valuation.date)}` : "barème fixe";
-  if (valuation.source_kind === "editeur") return "catalogue de la BnF";
+  if (valuation.source_kind === "editeur") return "tarif de la catégorie, catalogue de la BnF";
   if (valuation.source_kind === "estimation") return "moyenne calculée";
   return valuation.date ? `relevé le ${dateTime(valuation.date)}` : "date inconnue";
 }
 
 export const SOURCES = [
   ["boutique", "Boutiques configurées", "observé"],
-  ["editeur", "Prix éditeur officiel (BnF)", "observé"],
+  ["editeur", "Tarif éditeur par catégorie (BnF)", "observé"],
   ["googlebooks", "Google Books", "observé"],
   ["estimation", "Moyenne des prix éditeur", "estimation"],
   ["bareme", "Barème par catégorie", "estimation"],

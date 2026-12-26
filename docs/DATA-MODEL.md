@@ -144,5 +144,5 @@ Rédigés dans Paramètres › Signaler un problème (app/reports.py) ; table in
 ## v15 — prix éditeur officiels
 
 `official_prices(isbn TEXT PK, source DEFAULT 'bnf', status ok|introuvable|refuse|erreur, price REAL|NULL, currency, title, url, fetched_at)`.
-Cache des notices BnF (app/bnf.py) : 6 mois si trouvé, 30 jours si absent, 1 jour après une erreur ; une erreur ne remplace jamais un prix trouvé.
+Prix BnF des tomes témoins (app/bnf.py, 3 par catégorie de prix × éditeur) : lus une seule fois (trouvé ou absent : définitif), une erreur est retentée après un jour et ne remplace jamais un prix trouvé. Le tarif d'une catégorie (médiane des témoins) est calculé à la lecture (`catalog.bnf_tariffs`), sans table dédiée.
 Donnée publique, recalculable : non incluse dans la sauvegarde personnelle.

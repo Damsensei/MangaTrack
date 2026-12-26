@@ -32,6 +32,7 @@ export function sourceLabel(source) {
   if (source === "édition spéciale") return "estimé : édition spéciale";
   if (/^prix moyen/i.test(source)) return `estimé : ${source}`;
   if (source === "editeur:bnf") return "prix éditeur officiel (BnF)";
+  if (/^tarif BnF /.test(source)) return `tarif éditeur BnF · ${source.slice(10)}`;
   if (source === "googlebooks") return "prix catalogue Google Books";
   const shop = (store.settings().shops || []).find((s) => s.id === source);
   return `relevé ${shop?.name || source}`;

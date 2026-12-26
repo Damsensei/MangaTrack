@@ -49,6 +49,8 @@ def author_label(row):
 
 # Sources des prix éditeur officiels (identifiants affichés par l'interface, achats-common.js).
 OFFICIAL_BNF = "editeur:bnf"
+# Libellé des prix tirés du tarif BnF d'une catégorie (prix public, pas une estimation).
+TARIFF_PREFIX = "tarif BnF"
 OFFICIAL_GOOGLE = "googlebooks"
 
 
@@ -125,13 +127,16 @@ class Catalog:
             best = self.prices[r["volume_id"]].get(r["condition"])
             if best is None or r["price"] < best["price"]:
                 self.prices[r["volume_id"]][r["condition"]] = dict(r)
-        # Prix éditeur officiels par ISBN : notice BnF (app/bnf.py), à défaut prix catalogue Google Books.
+        # Prix catalogue Google Books d'un tome (par ISBN).
         self.official = {}
         for r in q("SELECT isbn, price FROM book_info WHERE status='ok' AND currency='EUR' AND price > 0"):
             self.official[isbn_key(r["isbn"])] = (round(r["price"], 2), OFFICIAL_GOOGLE)
-        for r in q("SELECT isbn, price FROM official_prices WHERE status='ok' AND price > 0"):
-            self.official[isbn_key(r["isbn"])] = (round(r["price"], 2), OFFICIAL_BNF)
-        self._publisher_official = None
+        # Prix éditeur BnF des tomes témoins (app/bnf.py) : ils ne valent pas pour leur seul tome,
+        # ils fondent le tarif de leur catégorie (bnf_tariffs), sur lequel s'appuie chaque tome.
+        self.bnf_samples = {isbn_key(r["isbn"]): round(r["price"], 2)
+                            for r in q("SELECT isbn, price FROM official_prices WHERE status='ok' AND price > 0")}
+        self._tariffs = None
+        self._group = {}
         self.series_authors = defaultdict(list)
         self.author_series = defaultdict(set)
         self.task_jobs = {}
@@ -218,37 +223,58 @@ class Catalog:
         """(prix, source) éditeur officiel d'un tome, ou None."""
         return self.official.get(isbn_key(volume.get("isbn")))
 
-    def publisher_official(self):
-        """Médiane des prix officiels par éditeur (éditions courantes, au moins 3 tomes)."""
-        if self._publisher_official is None:
-            samples = defaultdict(list)
-            for edition in self.editions.values():
-                publisher = self.publishers.get(edition.get("publisher_id"))
-                prices = [found[0] for found in (self.official_of(v) for v in self.volumes_by_edition.get(edition["id"], [])) if found]
-                if not publisher or not prices:
-                    continue
-                if any(k in normalize(edition.get("title")) for k in self._special):
-                    continue  # éditions spéciales : prix à part, ne faussent pas la médiane
-                samples[publisher].extend(prices)
-            self._publisher_official = {p: round(median(v), 2) for p, v in samples.items() if len(v) >= 3}
-        return self._publisher_official
+    def price_group(self, edition):
+        """(catégorie, éditeur) de prix d'une édition, catégories du barème (valuation.category) ;
+        None pour un coffret (l'ISBN d'un coffret porte le prix du lot, pas d'un tome)."""
+        if edition["id"] not in self._group:
+            from . import valuation  # import local : valuation dépend de ce module
+            key = valuation.category(self, {"edition_id": edition["id"]})
+            self._group[edition["id"]] = None if key == "coffret" else (key, self.publishers.get(edition.get("publisher_id")) or "")
+        return self._group[edition["id"]]
+
+    def bnf_tariffs(self):
+        """Tarif BnF par catégorie : médiane des prix éditeur des tomes témoins, par (catégorie,
+        éditeur) et par catégorie seule. {"pair": {(cat, éditeur): (prix, n)}, "category": {cat: (prix, n)}}."""
+        if self._tariffs is None:
+            pairs, categories = defaultdict(list), defaultdict(list)
+            if self.bnf_samples:
+                for edition in self.editions.values():
+                    prices = [self.bnf_samples[k] for k in (isbn_key(v.get("isbn")) for v in self.volumes_by_edition.get(edition["id"], []))
+                              if k in self.bnf_samples]
+                    group = self.price_group(edition) if prices else None
+                    if group:
+                        pairs[group].extend(prices)
+                        categories[group[0]].extend(prices)
+            self._tariffs = {"pair": {k: (round(median(v), 2), len(v)) for k, v in pairs.items()},
+                             "category": {k: (round(median(v), 2), len(v)) for k, v in categories.items()}}
+        return self._tariffs
+
+    def bnf_tariff(self, edition):
+        """(prix, libellé) du tarif BnF de la catégorie d'une édition (avec son éditeur si connu), ou None."""
+        group = self.price_group(edition)
+        if not group:
+            return None
+        from .valuation import CATEGORIES  # import local : valuation dépend de ce module
+        name = CATEGORIES[group[0]].split(" (")[0]
+        tariffs = self.bnf_tariffs()
+        if group in tariffs["pair"] and group[1]:
+            return tariffs["pair"][group][0], f"{TARIFF_PREFIX} {name} · {group[1]}"
+        if group[0] in tariffs["category"]:
+            return tariffs["category"][group[0]][0], f"{TARIFF_PREFIX} {name}"
+        return None
 
     def _unit_price(self, edition):
-        """Prix d'une édition sans prix propre au tome : saisi par l'utilisateur, sinon tiré des
-        prix éditeur officiels (autres tomes, puis même éditeur), sinon barème fixe (non modifiable)."""
+        """Prix d'une édition sans prix propre au tome : saisi par l'utilisateur, sinon tarif BnF de
+        sa catégorie (relevé une fois sur quelques tomes témoins), sinon barème fixe (non modifiable)."""
         if edition["id"] in self.edition_prices:
             return self.edition_prices[edition["id"]], "manuel"
-        own = [found[0] for found in (self.official_of(v) for v in self.volumes_by_edition.get(edition["id"], [])) if found]
-        if own:
-            return round(median(own), 2), "prix moyen des autres tomes (prix éditeur)"
+        tariff = self.bnf_tariff(edition)
+        if tariff:
+            return tariff
         title = normalize(edition.get("title"))
         defaults = db.DEFAULT_SETTINGS
         if any(k in title for k in self._special):
             return float(defaults["price_special"]), "édition spéciale"
-        publisher = self.publishers.get(edition.get("publisher_id"))
-        by_publisher = self.publisher_official()
-        if publisher in by_publisher:
-            return by_publisher[publisher], f"prix moyen {publisher} (prix éditeur)"
         series = self.series.get(edition["series_id"], {})
         type_title = self.types.get(series.get("type_id"))
         if type_title in defaults["price_by_type"]:

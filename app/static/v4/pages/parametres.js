@@ -283,7 +283,7 @@ async function renderPrices(redraw) {
 
   // Prix des tomes : sources fiables uniquement (prix éditeur BnF, Google Books, boutiques) ; le
   // barème de dernier recours est fixe et daté. Seuls l'occasion et les mots-clés restent réglables.
-  const estimation = card("Estimation des prix", "Un tome vaut le dernier prix neuf relevé en boutique, sinon son prix éditeur officiel (BnF, puis Google Books), sinon le prix éditeur moyen des autres tomes de l'édition ou de l'éditeur, sinon le barème ci-dessous. Jamais confondu avec ce que vous avez payé.",
+  const estimation = card("Estimation des prix", "Un tome vaut le dernier prix neuf relevé en boutique, sinon son prix Google Books, sinon le tarif éditeur BnF de sa catégorie, sinon le barème ci-dessous. Jamais confondu avec ce que vous avez payé.",
     form(async (data, button) => {
       const ok = await saveSettings({
         used_ratio: toNumber(data.get("ratio")) ?? 0,
@@ -311,27 +311,26 @@ async function renderPrices(redraw) {
       Button({ label: "Ajouter une boutique", icon: "plus", onClick: () => { shops.push({ id: `boutique${shops.length + 1}`, name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false, preview: "", browser_ua: false }); editShop(shops, shops.length - 1, drawShops, expert, true); } }),
       Button({ label: "Enregistrer les boutiques", variant: "primary", onClick: (e) => saveShops(shops, e.currentTarget, redraw) })));
   // Favori « Envoyer à MangaTrack » (capture de prix par la page consultée, confirmée dans #/capture).
-  return [budget, await officialCard(redraw), estimation, await referenceCard(), shopsCard, BookmarkletCard()];
+  return [budget, await officialCard(), estimation, await referenceCard(), shopsCard, BookmarkletCard()];
 }
 
-/** Prix éditeur officiels (BnF, connecteur « bnf ») : activation, relevé groupé et état
- *  (GET /api/prices/official/status, POST /api/prices/official/refresh). */
-async function officialCard(redraw) {
+/** Tarif éditeur BnF par catégorie (connecteur « bnf », source de base) : état et tarifs, en lecture.
+ *  Relevé automatique (planificateur), une fois par catégorie : aucun bouton (GET /api/prices/official/status). */
+async function officialCard() {
   const state = await get("/api/prices/official/status", { noQueue: true }).catch(() => null);
-  if (!state) return card("Prix éditeur officiel (BnF)", "État indisponible pour le moment.");
-  const run = (force) => Button({ label: force ? "Tout relire" : "Relever maintenant", icon: force ? "download" : "refresh", variant: force ? "ghost" : "primary",
-    attrs: { disabled: state.running }, onClick: (e) => guard(e.currentTarget, async () => {
-      await send("/api/prices/official/refresh", "POST", { force });
-      toast("Relevé des prix éditeur lancé : il se poursuit en arrière-plan.");
-      setTimeout(redraw, 1500);
-    }) });
+  if (!state) return card("Tarif éditeur par catégorie (BnF)", "État indisponible pour le moment.");
+  const tariffs = state.tariffs || [];
   const lines = [
-    h("p", { class: "small", dataset: { testid: "bnf-known" }, text: `${plural(state.known, "prix éditeur connu", "prix éditeur connus")}${state.not_found ? ` · ${plural(state.not_found, "tome sans prix au catalogue", "tomes sans prix au catalogue")}` : ""}.` }),
+    h("p", { class: "small", dataset: { testid: "bnf-known" }, text: `${state.categories_priced || 0} catégorie${(state.categories_priced || 0) > 1 ? "s" : ""} sur ${state.categories || 0} avec un tarif · ${plural(state.known, "tome témoin lu", "tomes témoins lus")}.` }),
   ];
-  if (state.running) lines.push(Meter({ label: "Relevé en cours", value: state.done, max: Math.max(state.total, 1) }));
-  else if (state.finished_at) lines.push(h("p", { class: "muted xs", text: `Dernier relevé ${dateTime(state.finished_at)}${state.error ? ` : interrompu (${state.error})` : ""}.` }));
-  return card("Prix éditeur officiel (BnF)", "Le prix public fixé par l'éditeur (loi Lang sur le prix unique du livre), tel qu'il est déposé au catalogue de la Bibliothèque nationale de France. Source de base, toujours active : relevé automatique chaque jour pour les tomes sans prix à jour (une requête par ISBN, à rythme modéré, cache six mois).",
-    ...lines, h("div", { class: "form-actions" }, run(false), run(true)));
+  if (tariffs.length) lines.push(h("ul", { class: "list", dataset: { testid: "bnf-tariffs" } }, tariffs.map((t) => h("li", { class: "list-row" },
+    h("span", { class: "list-row-main", text: `${t.label}${t.publisher ? ` · ${t.publisher}` : ""}` }),
+    h("span", { class: "muted xs", text: plural(t.samples, "témoin") }),
+    h("span", { class: "num", text: `${Number(t.price).toFixed(2).replace(".", ",")} €` })))));
+  if (state.running) lines.push(Meter({ label: "Relevé automatique en cours", value: state.done, max: Math.max(state.total, 1) }));
+  else if (state.finished_at) lines.push(h("p", { class: "muted xs", text: `Dernier relevé automatique ${dateTime(state.finished_at)}${state.error ? ` : interrompu (${state.error})` : ""}.` }));
+  return card("Tarif éditeur par catégorie (BnF)", "Le prix public fixé par l'éditeur (loi Lang sur le prix unique du livre), lu au catalogue de la Bibliothèque nationale de France. MangaTrack range chaque tome dans une catégorie (manga poche, grand format, collector…) et par éditeur ; pour chacune, il lit une seule fois le prix de quelques tomes témoins récents et en garde le tarif médian. Chaque tome de la catégorie s'appuie sur ce tarif. Source de base, automatique : une nouvelle catégorie est relevée au passage quotidien suivant. Il ne fait pas partie du relevé des prix en boutique.",
+    ...lines);
 }
 
 /** Barème de dernier recours (lecture seule) : prix public neuf moyen d'un tome par catégorie,

@@ -20,18 +20,19 @@
   précommandé, commandé), aujourd'hui cerclé, un jour touché filtre la liste. Bouton « Masquer le
   calendrier » mémorisé (`calendar.achats`, `calendar.home` dans les préférences). Composant
   `MonthCalendar` (`core/calendar.js`), utilisable clavier.
-- **Prix par défaut fiables, plus modifiables** : un tome sans prix relevé en boutique prend son **prix
-  éditeur officiel**, lu au catalogue de la **BnF** (notice de dépôt légal, zone UNIMARC 010 $d ; nouveau
-  connecteur `bnf`, **source de base toujours active**, non désactivable, relevé automatique une fois par
-  jour pour les tomes sans prix à jour, une requête par ISBN, cache 6 mois), puis Google Books, puis la
-  médiane des prix éditeur des autres tomes de l'édition ou de l'éditeur (au moins 3), et seulement en
-  dernier recours un **barème fixe et daté**. Les prix par type, par éditeur, par défaut, « édition
+- **Prix par défaut fiables, plus modifiables** : un tome sans prix relevé en boutique (ni Google Books)
+  prend le **tarif éditeur de sa catégorie**, lu au catalogue de la **BnF** (notice de dépôt légal, zone
+  UNIMARC 010 $d ; nouveau connecteur `bnf`, **source de base toujours active**, non désactivable). Le prix
+  n'est pas relevé tome par tome : les tomes sont rangés par catégorie (celles du barème) et par éditeur,
+  et pour chacune MangaTrack lit **une seule fois** 3 tomes témoins récents ; leur médiane sert à tous les
+  tomes de la catégorie. Le planificateur relève chaque jour les catégories qui n'ont pas encore de tarif.
+  Seulement en dernier recours : un **barème fixe et daté**. Les prix par type, par éditeur, par défaut, « édition
   spéciale » et le barème ne se règlent plus (anciennes valeurs ignorées) ; restent le coefficient
-  d'occasion et les mots-clés « édition spéciale ». Paramètres › Budget, prix et boutiques : carte « Prix
-  éditeur officiel (BnF) » (« Relever maintenant », état). Migration v15 (`official_prices`).
+  d'occasion et les mots-clés « édition spéciale ». Paramètres › Budget, prix et boutiques : carte « Tarif
+  éditeur par catégorie (BnF) » (tarifs et témoins, en lecture seule). Migration v15 (`official_prices`).
   Routes `GET /api/prices/official/status`, `POST /api/prices/official/refresh` ; `GET /api/prices/learn`
-  retirée. Le relevé d'un tome interroge aussi la BnF. Nouvelles sources de valeur : `editeur` et
-  `estimation` (moyenne des prix éditeur, comptée comme estimée dans le taux de couverture).
+  retirée. Le relevé des prix lancé par l'utilisateur n'interroge pas la BnF (relevée seule, chaque jour). Nouvelle source de valeur : `editeur`
+  (tarif BnF de la catégorie).
 - **Relevés de prix avec votre navigateur** : un relevé ou un aperçu lancé par l'utilisateur envoie aux
   boutiques le User-Agent et la langue de son navigateur (MangaTrack agit pour lui), jamais ses cookies
   ni sa session. robots.txt reste lu avec l'identité de MangaTrack et un refus (403, défi anti-robot)

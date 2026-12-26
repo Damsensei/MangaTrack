@@ -387,8 +387,8 @@ class ReadingTests(Base):
 
 class PricingTests(Base):
     def test_publisher_official_price_applied_and_settings_ignored(self):
-        """Prix éditeur officiels (BnF) de 3 tomes Kana : un tome d'une autre édition Kana sans prix
-        prend leur médiane ; les anciens prix par défaut modifiables ne sont plus lus."""
+        """Prix éditeur BnF de 3 tomes témoins Kana : tous les tomes poche Kana prennent ce tarif de
+        catégorie ; les anciens prix par défaut modifiables ne sont plus lus."""
         from app import catalog
         with db.session() as connection:
             cat = catalog.Catalog(connection)
@@ -397,8 +397,8 @@ class PricingTests(Base):
                                    (catalog.isbn_key(cat.volumes[volume_id]["isbn"]), "ok", price, "EUR", timeutil.now_iso()))
             db.set_setting(connection, "price_by_publisher", {"Kana": 99})
         volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
-        self.assertEqual((volumes["v-n2"]["price_new"], volumes["v-n2"]["price_source"]), (7.1, "editeur:bnf"))
-        self.assertEqual((volumes["v-o2"]["price_new"], volumes["v-o2"]["price_source"]), (7.1, "prix moyen Kana (prix éditeur)"))
+        self.assertEqual((volumes["v-n1"]["price_new"], volumes["v-n1"]["price_source"]), (7.1, "tarif BnF Manga poche · Kana"))
+        self.assertEqual((volumes["v-o2"]["price_new"], volumes["v-o2"]["price_source"]), (7.1, "tarif BnF Manga poche · Kana"))
         self.assertEqual(self.client.get("/api/prices/learn").status_code, 404)
 
     def test_direct_buy_link_by_isbn10(self):

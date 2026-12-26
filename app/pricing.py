@@ -369,8 +369,10 @@ def _volume(cat, volume_id):
 
 
 def refresh_volumes(volume_ids, force=False, opener=None, polite=None, progress=None):
-    """Relève boutiques, prix éditeur (BnF) et Google Books pour ≤ 50 tomes (cache réutilisé sauf `force`)."""
-    from . import bnf  # import local : bnf dépend de ce module
+    """Relève boutiques et Google Books pour ≤ 50 tomes (cache réutilisé sauf `force`).
+
+    Le prix éditeur BnF n'en fait pas partie : source de base, il est relevé seul chaque jour
+    par le planificateur (bnf.start)."""
     volume_ids = list(dict.fromkeys(volume_ids))[:MAX_REFRESH]
     with db.session() as connection:
         cat = catalog_module.Catalog(connection)
@@ -380,8 +382,7 @@ def refresh_volumes(volume_ids, force=False, opener=None, polite=None, progress=
     for volume in targets:
         rows = shop_prices(volume, shop_list, refresh=True if force else False, opener=opener, polite=polite)
         book = googlebooks(volume["isbn"], refresh=True if force else False, opener=opener)
-        official = bnf.official_price(volume["isbn"], refresh=True if force else False, opener=opener, polite=polite)
-        if any(r["status"] == "ok" for r in rows) or book.get("status") == "ok" or official.get("status") == "ok":
+        if any(r["status"] == "ok" for r in rows) or book.get("status") == "ok":
             summary["ok"] += 1
         if all(r["status"] in ("erreur", "refuse") for r in rows) and book.get("status") in ("erreur", "refuse"):
             summary["errors"] += 1

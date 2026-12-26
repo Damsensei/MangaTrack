@@ -4,11 +4,10 @@
 - **Valeur actuelle estimée** (fictive) : ce que coûterait aujourd'hui la collection possédée,
   au prix public neuf. Pour chaque tome possédé, premier prix connu dans cet ordre :
   1. prix neuf relevé sur une boutique configurée (le relevé le plus récent ; `boutique:<id>`) ;
-  2. prix éditeur officiel, notice de dépôt légal BnF (`editeur:bnf`, app/bnf.py) ;
-  3. prix catalogue Google Books en euros (`googlebooks`) ;
-  4. estimation tirée des prix éditeur officiels des autres tomes de l'édition, puis de l'éditeur
-     (`estimation`, même calcul que le prix neuf du catalogue) ;
-  5. prix de référence de sa catégorie, barème fixe daté, non modifiable (`bareme:<catégorie>`).
+  2. prix catalogue Google Books en euros (`googlebooks`) ;
+  3. tarif BnF de sa catégorie (et de son éditeur) : médiane des prix éditeur de quelques tomes
+     témoins, relevés une seule fois (`editeur:bnf`, app/bnf.py, catalog.bnf_tariff) ;
+  4. prix de référence de sa catégorie, barème fixe daté, non modifiable (`bareme:<catégorie>`).
   MangaCollec n'est jamais une source de prix. Les exemplaires supplémentaires possédés
   (table `copies`, statut « possede ») comptent chacun pour la même valeur.
 
@@ -106,19 +105,14 @@ class Prices:
             return {**common, "price": round(found["price"], 2), "source": f"boutique:{found['shop']}",
                     "source_kind": "boutique", "date": found["fetched_at"], "url": found["url"], "estimated": False}
         edition = self.cat.editions.get(volume["edition_id"])
-        official = self.cat.official_of(volume)
-        if official and official[1] == catalog_module.OFFICIAL_BNF:
-            return {**common, "price": official[0], "source": "editeur:bnf", "source_kind": "editeur",
-                    "date": None, "url": None, "estimated": False}
         book = self.books.get(volume.get("isbn") or "")
         if book:
             return {**common, "price": round(book["price"], 2), "source": "googlebooks", "source_kind": "googlebooks",
                     "date": book["fetched_at"], "url": None, "estimated": False}
-        if edition and key not in ("collector", "coffret"):
-            price, label = self.cat.unit_price(edition)
-            if "(prix éditeur)" in label:
-                return {**common, "price": round(price, 2), "source": "estimation", "source_kind": "estimation",
-                        "label": label, "date": None, "url": None, "estimated": True}
+        tariff = self.cat.bnf_tariff(edition) if edition else None
+        if tariff:
+            return {**common, "price": tariff[0], "source": catalog_module.OFFICIAL_BNF, "source_kind": "editeur",
+                    "label": tariff[1], "date": None, "url": None, "estimated": False}
         return {**common, "price": self.reference[key], "source": f"bareme:{key}", "source_kind": "bareme",
                 "date": self.reference_date, "url": None, "estimated": True}
 
@@ -218,7 +212,8 @@ def compute(connection, cat=None, group="categorie", volume_ids=None, lines=None
     for item in by_source.values():
         item["value"] = round(item["value"], 2)
     owned = sum(s["count"] for s in by_source.values())
-    # Prix observé = boutique, prix éditeur BnF ou Google Books ; l'estimation (moyenne éditeur) n'en est pas un.
+    # Prix observé = boutique, tarif BnF de la catégorie ou Google Books ; le barème n'en est pas un.
+    # « estimation » (ancienne moyenne des prix éditeur) n'est plus produite : clé gardée pour l'API.
     known = owned - by_source["bareme"]["count"] - by_source["estimation"]["count"]
     return {
         "paid_total": paid_total,

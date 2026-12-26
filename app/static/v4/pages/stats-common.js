@@ -155,7 +155,7 @@ export function valuation(f) {
   return { total, sources, coverage: Number.isFinite(coverage) ? coverage : null };
 }
 
-const SOURCE_LABELS = { boutique: "prix neuf relevé en boutique", editeur: "prix éditeur officiel (BnF)", googlebooks: "prix catalogue Google Books",
+const SOURCE_LABELS = { boutique: "prix neuf relevé en boutique", editeur: "tarif éditeur par catégorie (BnF)", googlebooks: "prix catalogue Google Books",
   estimation: "moyenne des prix éditeur (estimé)", bareme: "barème par catégorie (estimé)" };
 const sourceLabel = (s) => SOURCE_LABELS[s] || SOURCE_LABELS[s.split(":")[0]] || s.replace(/_/g, " ");
 
