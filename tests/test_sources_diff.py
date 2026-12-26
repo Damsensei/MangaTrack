@@ -153,6 +153,8 @@ class MigrationV13Tests(Base):
             self.assertEqual(after.pop("source_decisions"), 0)
             before.pop("bug_reports", None)  # v14 : déjà présente (base de test au dernier schéma)
             after.pop("bug_reports", None)
+            before.pop("official_prices", None)  # v15 : idem
+            after.pop("official_prices", None)
             self.assertEqual(before, after)  # aucune autre table touchée
             migrations._v13(connection)  # idempotente
             self.assertEqual(migrations.apply(connection, config.DB_PATH)["applied"], [])

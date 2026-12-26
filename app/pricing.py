@@ -261,7 +261,7 @@ def shop_prices(volume, shop_list, refresh=False, opener=None, polite=None):
             todo.append(link)
     if todo:
         with ThreadPoolExecutor(max_workers=min(6, len(todo))) as pool:
-            fresh = list(pool.map(lambda link: scan_shop(link, volume.get("isbn"), volume.get("number"), opener, polite), todo))
+            fresh = list(pool.map(shops.bound(lambda link: scan_shop(link, volume.get("isbn"), volume.get("number"), opener, polite)), todo))
         ok = any(item["status"] in ("ok", "introuvable") for item in fresh)
         connectors.report("shops", ok or not fresh, None if ok else "Aucune boutique n'a répondu (refus ou erreur).")
         with db.session() as connection:
@@ -369,7 +369,8 @@ def _volume(cat, volume_id):
 
 
 def refresh_volumes(volume_ids, force=False, opener=None, polite=None, progress=None):
-    """Relève boutiques + Google Books pour ≤ 50 tomes (cache réutilisé sauf `force`)."""
+    """Relève boutiques, prix éditeur (BnF) et Google Books pour ≤ 50 tomes (cache réutilisé sauf `force`)."""
+    from . import bnf  # import local : bnf dépend de ce module
     volume_ids = list(dict.fromkeys(volume_ids))[:MAX_REFRESH]
     with db.session() as connection:
         cat = catalog_module.Catalog(connection)
@@ -379,7 +380,8 @@ def refresh_volumes(volume_ids, force=False, opener=None, polite=None, progress=
     for volume in targets:
         rows = shop_prices(volume, shop_list, refresh=True if force else False, opener=opener, polite=polite)
         book = googlebooks(volume["isbn"], refresh=True if force else False, opener=opener)
-        if any(r["status"] == "ok" for r in rows) or book.get("status") == "ok":
+        official = bnf.official_price(volume["isbn"], refresh=True if force else False, opener=opener, polite=polite)
+        if any(r["status"] == "ok" for r in rows) or book.get("status") == "ok" or official.get("status") == "ok":
             summary["ok"] += 1
         if all(r["status"] in ("erreur", "refuse") for r in rows) and book.get("status") in ("erreur", "refuse"):
             summary["errors"] += 1
@@ -389,7 +391,7 @@ def refresh_volumes(volume_ids, force=False, opener=None, polite=None, progress=
 
 
 def _spawn(target):
-    threading.Thread(target=target, name="price-refresh", daemon=True).start()
+    threading.Thread(target=shops.bound(target), name="price-refresh", daemon=True).start()
 
 
 def start_refresh(volume_ids, force=False):
@@ -491,7 +493,7 @@ def search(q="", isbn=None, wanted=None, opener=None, polite=None, budget=SEARCH
                 todo.append((shop, url))
     if todo:
         pool = ThreadPoolExecutor(max_workers=min(6, len(todo)))
-        futures = {pool.submit(_search_one, shop, url, isbn, opener, polite): (shop, url) for shop, url in todo}
+        futures = {pool.submit(shops.bound(_search_one), shop, url, isbn, opener, polite): (shop, url) for shop, url in todo}
         done, _ = wait(futures, timeout=budget)
         pool.shutdown(wait=False, cancel_futures=True)
         fresh = []

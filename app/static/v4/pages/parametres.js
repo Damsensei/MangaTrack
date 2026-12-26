@@ -18,7 +18,7 @@ import { clientContext } from "../core/diagnostics.js";
 
 const SECTIONS = [
   { id: "donnees", label: "Ma collection et données", hint: "Importer, exporter, sauvegarder, partager", icon: "database", render: renderData },
-  { id: "prix", label: "Budget, prix et boutiques", hint: "Budget du mois, prix par défaut, boutiques", icon: "euro", render: renderPrices },
+  { id: "prix", label: "Budget, prix et boutiques", hint: "Budget du mois, prix éditeur (BnF), boutiques", icon: "euro", render: renderPrices },
   { id: "notifications", label: "Notifications", hint: "Discord, e-mail", icon: "bell", render: renderNotifications },
   { id: "connecteurs", label: "Connecteurs", hint: "Sites et services externes, tous facultatifs", icon: "plug", render: renderConnectors },
   { id: "ecarts", label: "Écarts entre sources", hint: "Comparer MangaTrack et les sites synchronisés", icon: "sync", render: renderDiffs },
@@ -281,50 +281,20 @@ async function renderPrices(redraw) {
       Switch({ name: "carry", label: "Reporter le reste non dépensé sur le mois suivant", checked: Boolean(st.budget_carry_over) })),
     h("div", { class: "form-actions" }, submit())));
 
-  const types = Object.entries(st.price_by_type || {});
-  const defaults = card("Prix par défaut", "Un tome vaut le dernier prix neuf relevé en boutique, sinon le prix de son édition, sinon ces prix moyens. Sert à estimer la valeur et le coût pour compléter — jamais confondu avec ce que vous avez payé.",
+  // Prix des tomes : sources fiables uniquement (prix éditeur BnF, Google Books, boutiques) ; le
+  // barème de dernier recours est fixe et daté. Seuls l'occasion et les mots-clés restent réglables.
+  const estimation = card("Estimation des prix", "Un tome vaut le dernier prix neuf relevé en boutique, sinon son prix éditeur officiel (BnF, puis Google Books), sinon le prix éditeur moyen des autres tomes de l'édition ou de l'éditeur, sinon le barème ci-dessous. Jamais confondu avec ce que vous avez payé.",
     form(async (data, button) => {
-      const byType = Object.fromEntries(types.map(([k]) => [k, toNumber(data.get(`type:${k}`)) ?? 0]));
       const ok = await saveSettings({
-        price_by_type: byType, price_default: toNumber(data.get("default")) ?? 0, price_special: toNumber(data.get("special")) ?? 0,
         used_ratio: toNumber(data.get("ratio")) ?? 0,
         special_keywords: String(data.get("keywords") || "").split(",").map((s) => s.trim()).filter(Boolean),
-      }, button, "Prix enregistrés : valeurs recalculées.");
+      }, button, "Réglages enregistrés : valeurs recalculées.");
       if (ok) store.load({ force: true }).catch(() => {});
     },
     h("div", { class: "form-grid form-grid--compact" },
-      types.map(([k, v]) => Field({ label: `${k} (€)`, control: numberInput(`type:${k}`, v) })),
-      Field({ label: "Autres types (€)", control: numberInput("default", st.price_default) }),
-      Field({ label: "Éditions spéciales (€)", control: numberInput("special", st.price_special) }),
       Field({ label: "Coefficient occasion", control: numberInput("ratio", st.used_ratio, { max: "2" }), help: "0,55 = un tome d'occasion vaut 55 % du neuf." }),
       Field({ label: "Mots-clés « édition spéciale »", control: input({ name: "keywords", value: (st.special_keywords || []).join(", ") }), help: "Séparés par des virgules.", full: true })),
     h("div", { class: "form-actions" }, submit())));
-
-  // Prix par éditeur : lignes modifiables.
-  const publishers = [...new Set(store.editions().map((e) => e.publisher).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
-  const rows = Object.entries(st.price_by_publisher || {});
-  const pubList = h("div", { class: "stack-s" });
-  const pubRow = (name = "", price = "") => {
-    const row = h("div", { class: "row pub-row" },
-      h("div", { class: "grow" }, select({ name: "publisher", value: name, "aria-label": "Éditeur" }, [["", "Choisir un éditeur…"], ...[...new Set([name, ...publishers].filter(Boolean))].map((p) => [p, p])])),
-      h("div", { class: "pub-price" }, numberInput("price", price, { "aria-label": "Prix unitaire (€)" })),
-      Button({ label: "Retirer", icon: "trash", variant: "ghost", iconOnly: true, onClick: () => row.remove() }));
-    return row;
-  };
-  rows.forEach(([n, p]) => pubList.append(pubRow(n, p)));
-  const byPublisher = card("Prix par éditeur", "Prix unitaire appliqué aux éditions d'un éditeur quand aucun prix plus précis n'est connu.",
-    form(async (_data, button, el) => {
-      const values = {};
-      el.querySelectorAll(".pub-row").forEach((row) => {
-        const name = row.querySelector("[name=publisher]").value;
-        const price = toNumber(row.querySelector("[name=price]").value);
-        if (name && price !== null) values[name] = price;
-      });
-      const ok = await saveSettings({ price_by_publisher: values }, button, "Prix par éditeur enregistrés.");
-      if (ok) store.load({ force: true }).catch(() => {});
-    }, pubList,
-    h("div", { class: "form-actions" }, Button({ label: "Ajouter un éditeur", icon: "plus", onClick: () => pubList.append(pubRow()) }),
-      Button({ label: "Proposer depuis mes prix payés", icon: "euro", variant: "ghost", onClick: (e) => learnPrices(e.currentTarget, redraw) }), submit())));
 
   const shops = (st.shops || []).map((s) => ({ ...s }));
   const shopList = h("ul", { class: "list" });
@@ -335,61 +305,49 @@ async function renderPrices(redraw) {
         s.search_url ? Tag("Recherche directe", { icon: "store" }) : null)),
     Button({ label: `Modifier ${s.name}`, icon: "edit", variant: "ghost", iconOnly: true, onClick: () => editShop(shops, i, drawShops, expert) }))));
   drawShops();
-  const shopsCard = card("Boutiques", "Liens « Où l'acheter » des fiches, relevés de prix et recherche directe du mode magasin. {isbn}, {isbn10} et {query} (série + tome, ou saisie en magasin) sont remplacés dans l'adresse.",
+  const shopsCard = card("Boutiques", "Liens « Où l'acheter » des fiches, relevés de prix et recherche directe du mode magasin. {isbn}, {isbn10} et {query} (série + tome, ou saisie en magasin) sont remplacés dans l'adresse. Quand vous lancez un relevé, MangaTrack se présente aux boutiques avec votre navigateur (son identité et sa langue, jamais vos cookies) ; un site qui refuse reste un lien.",
     shopList,
     h("div", { class: "form-actions" },
       Button({ label: "Ajouter une boutique", icon: "plus", onClick: () => { shops.push({ id: `boutique${shops.length + 1}`, name: "Nouvelle boutique", condition: "neuf", url: "https://", auto: false, preview: "", browser_ua: false }); editShop(shops, shops.length - 1, drawShops, expert, true); } }),
       Button({ label: "Enregistrer les boutiques", variant: "primary", onClick: (e) => saveShops(shops, e.currentTarget, redraw) })));
   // Favori « Envoyer à MangaTrack » (capture de prix par la page consultée, confirmée dans #/capture).
-  return [budget, await referenceCard(st), defaults, byPublisher, shopsCard, BookmarkletCard()];
+  return [budget, await officialCard(redraw), estimation, await referenceCard(), shopsCard, BookmarkletCard()];
 }
 
-/** Barème de la valeur estimée (price_reference) : prix public neuf moyen d'un tome par catégorie.
- *  Libellés et date : GET /api/valuation (reference_labels, reference_date) ; « Rétablir » = PUT {price_reference: {}}
- *  (le serveur complète un barème partiel par les valeurs par défaut). */
-async function referenceCard(st) {
+/** Prix éditeur officiels (BnF, connecteur « bnf ») : activation, relevé groupé et état
+ *  (GET /api/prices/official/status, POST /api/prices/official/refresh). */
+async function officialCard(redraw) {
+  const state = await get("/api/prices/official/status", { noQueue: true }).catch(() => null);
+  if (!state) return card("Prix éditeur officiel (BnF)", "État indisponible pour le moment.");
+  const run = (force) => Button({ label: force ? "Tout relire" : "Relever maintenant", icon: force ? "download" : "refresh", variant: force ? "ghost" : "primary",
+    attrs: { disabled: state.running }, onClick: (e) => guard(e.currentTarget, async () => {
+      await send("/api/prices/official/refresh", "POST", { force });
+      toast("Relevé des prix éditeur lancé : il se poursuit en arrière-plan.");
+      setTimeout(redraw, 1500);
+    }) });
+  const lines = [
+    h("p", { class: "small", dataset: { testid: "bnf-known" }, text: `${plural(state.known, "prix éditeur connu", "prix éditeur connus")}${state.not_found ? ` · ${plural(state.not_found, "tome sans prix au catalogue", "tomes sans prix au catalogue")}` : ""}.` }),
+  ];
+  if (state.running) lines.push(Meter({ label: "Relevé en cours", value: state.done, max: Math.max(state.total, 1) }));
+  else if (state.finished_at) lines.push(h("p", { class: "muted xs", text: `Dernier relevé ${dateTime(state.finished_at)}${state.error ? ` : interrompu (${state.error})` : ""}.` }));
+  return card("Prix éditeur officiel (BnF)", "Le prix public fixé par l'éditeur (loi Lang sur le prix unique du livre), tel qu'il est déposé au catalogue de la Bibliothèque nationale de France. Source de base, toujours active : relevé automatique chaque jour pour les tomes sans prix à jour (une requête par ISBN, à rythme modéré, cache six mois).",
+    ...lines, h("div", { class: "form-actions" }, run(false), run(true)));
+}
+
+/** Barème de dernier recours (lecture seule) : prix public neuf moyen d'un tome par catégorie,
+ *  fixe et daté (GET /api/valuation : reference, reference_labels, reference_date). */
+async function referenceCard() {
   const info = await get("/api/valuation", { noQueue: true }).catch(() => null);
-  const current = { ...(info?.reference || {}), ...(st.price_reference || {}) };
-  const labels = info?.reference_labels || Object.fromEntries(Object.keys(current).map((k) => [k, k]));
-  const keys = Object.keys(labels);
-  const fields = keys.map((k) => Field({ label: `${labels[k]} (€)`, control: numberInput(`ref:${k}`, current[k], { min: "0.01", max: "1000", required: true }) }));
-  const status = h("p", { class: "muted xs", dataset: { testid: "bareme-date" }, text: info?.reference_date
-    ? `Valeurs par défaut du ${date(info.reference_date)}.` : info ? "Barème modifié par vous." : "" });
-  const reset = Button({ label: "Rétablir les valeurs par défaut", icon: "refresh", variant: "ghost", onClick: async (event) => {
-    const button = event.currentTarget;
-    if (!await confirmDialog({ title: "Rétablir le barème par défaut ?", text: "Vos prix de référence sont remplacés par les valeurs par défaut. Les prix observés (boutiques, Google Books) ne changent pas.", confirmLabel: "Rétablir" })) return;
-    const all = await saveSettings({ price_reference: {} }, button, "Barème par défaut rétabli.");
-    if (all) { const now = await get("/api/valuation", { noQueue: true }).catch(() => null); fill(all.price_reference || {}, now?.reference_date); }
-  } });
-  const el = form(async (data, button, formEl) => {
-    const values = {};
-    const bad = [];
-    for (const k of keys) {
-      const control = formEl.elements[`ref:${k}`];
-      const n = toNumber(data.get(`ref:${k}`));
-      const ok = n !== null && Number.isFinite(n) && n > 0 && n <= 1000;
-      control.setAttribute("aria-invalid", String(!ok));
-      if (ok) values[k] = Math.round(n * 100) / 100; else bad.push(labels[k]);
-    }
-    if (bad.length) { toast(`Prix de référence entre 0,01 et 1 000 € : ${bad.join(", ")}.`, { tone: "error" }); return; }
-    const all = await saveSettings({ price_reference: values }, button, "Barème enregistré : valeur estimée recalculée.");
-    if (all) { const now = await get("/api/valuation", { noQueue: true }).catch(() => null); fill(all.price_reference || values, now?.reference_date); }
-  },
-  h("div", { class: "form-grid form-grid--compact" }, fields), status,
-  h("div", { class: "form-actions" }, reset, submit()));
-  el.setAttribute("novalidate", "");
-  function fill(values, refDate) {
-    for (const k of keys) {
-      const control = el.elements[`ref:${k}`];
-      if (control && values[k] != null) { control.value = values[k]; control.removeAttribute("aria-invalid"); }
-    }
-    status.textContent = refDate ? `Valeurs par défaut du ${date(refDate)}.` : "Barème modifié par vous.";
-  }
+  const values = info?.reference || {};
+  const labels = info?.reference_labels || Object.fromEntries(Object.keys(values).map((k) => [k, k]));
+  const rows = Object.keys(labels).filter((k) => values[k] != null).map((k) => h("li", { class: "list-row" },
+    h("span", { class: "list-row-main", text: labels[k] }),
+    h("span", { text: `${Number(values[k]).toFixed(2).replace(".", ",")} €` })));
   return h("section", { class: "card stack", dataset: { testid: "bareme" } },
-    h("div", { class: "stack-s" }, h("h3", { text: "Barème de la valeur estimée" }),
-      h("p", { class: "muted small", text: "Une estimation, modifiable : le prix public neuf moyen d'un tome par catégorie. Il ne sert qu'à la « valeur actuelle estimée » des tomes sans prix observé (boutique configurée, puis Google Books) ; il n'entre jamais dans ce que vous avez payé." }),
-      h("p", { class: "muted xs", text: "Valeurs par défaut : ordre de grandeur des prix publics constatés en France, sans source officielle." })),
-    el);
+    h("div", { class: "stack-s" }, h("h3", { text: "Barème de dernier recours" }),
+      h("p", { class: "muted small", text: "Utilisé seulement quand aucun prix éditeur ni relevé n'est connu pour le tome, son édition ou son éditeur. Il n'entre jamais dans ce que vous avez payé et n'est pas modifiable, pour que les valeurs restent comparables." })),
+    h("ul", { class: "list" }, rows),
+    h("p", { class: "muted xs", dataset: { testid: "bareme-date" }, text: info?.reference_date ? `Ordre de grandeur des prix publics constatés en France au ${date(info.reference_date)}.` : "" }));
 }
 
 function editShop(shops, index, redrawList, expert, isNew = false) {
@@ -414,7 +372,7 @@ function editShop(shops, index, redrawList, expert, isNew = false) {
       Field({ label: "Recherche directe (mode magasin)", control: f.search, help: "{query} = titre ou ISBN saisi en magasin. Laisser vide = pas de recherche directe (lien seulement). Un site qui refuse la lecture automatique reste un simple lien." }),
       h("div", { class: "form-grid" }, Field({ label: "État", control: f.condition }), Field({ label: "Aperçu des résultats", control: f.preview })),
       h("label", { class: "check" }, auto, h("span", { text: "Relevé de prix automatique" })),
-      expert ? h("label", { class: "check" }, ua, h("span", { text: "Se présenter comme un navigateur (certains sites refusent sinon)" })) : null,
+      expert ? h("label", { class: "check" }, ua, h("span", { text: "Relevés automatiques (nuit) : se présenter comme un navigateur. Les relevés que vous lancez utilisent déjà votre navigateur." })) : null,
       expert ? Field({ label: "Identifiant technique", control: f.id }) : null),
     actions: [
       isNew ? null : { label: "Supprimer", variant: "danger", icon: "trash", onClick: (_e, m) => { shops.splice(index, 1); m.close(); redrawList(); toast("Boutique retirée : pensez à enregistrer."); } },
@@ -486,7 +444,7 @@ async function renderNotifications(redraw) {
 async function renderConnectors(redraw) {
   const [list, sources, status] = await Promise.all([get("/api/connectors"), get("/api/sources"), store.loadStatus().catch(() => ({}))]);
   const expert = isExpert();
-  const intro = Notice({ text: "Tous facultatifs : votre collection, vos achats et votre budget fonctionnent sans eux, même sans Internet. Un connecteur désactivé ne fait aucune requête." });
+  const intro = Notice({ text: "Votre collection, vos achats et votre budget fonctionnent sans eux, même sans Internet. Un connecteur désactivé ne fait aucune requête. Les sources de base (prix éditeur de la BnF) restent toujours actives." });
   const rows = h("ul", { class: "list" }, list.map((c) => {
     const health = c.last_error && (!c.last_ok || c.last_error_at > c.last_ok)
       ? Tag("Erreur récente", { tone: "missing", icon: "alert", title: c.last_error })
@@ -496,7 +454,7 @@ async function renderConnectors(redraw) {
         h("span", { class: "row" }, h("strong", { text: c.name }), c.enabled ? health : null),
         h("small", { text: c.capabilities.map((x) => x.label).join(" · ") }),
         expert ? h("small", { text: c.terms }) : null),
-      Switch({ label: c.enabled ? "Actif" : "Inactif", checked: c.enabled, onChange: (checked, e) => guard(null, async () => {
+      c.always_on ? Tag("Source de base", { tone: "read", icon: "check", title: "Toujours active" }) : Switch({ label: c.enabled ? "Actif" : "Inactif", checked: c.enabled, onChange: (checked, e) => guard(null, async () => {
         e.target.disabled = true;
         try { await send(`/api/connectors/${encodeURIComponent(c.id)}`, "PUT", { enabled: checked }); } finally { e.target.disabled = false; }
         toast(`${c.name} ${checked ? "activé" : "désactivé"}.`, { tone: "success" });
@@ -682,34 +640,6 @@ export function syncMenu(anchor) {
     { label: "Complète", hint: "Possessions, éditions et tomes", icon: "refresh", onClick: () => run("complet", "complète") },
     { label: "Tout relire", hint: "Ignore le cache : plus long", icon: "download", onClick: () => run("force", "intégrale") },
   ]);
-}
-
-/** Prix moyens proposés depuis les prix payés et relevés (GET /api/prices/learn) ; rien n'est écrit sans validation. */
-async function learnPrices(button, redraw) {
-  const r = await guard(button, () => get("/api/prices/learn"));
-  if (!r) return;
-  const rows = [...r.publishers.map((x) => ({ ...x, kind: "publisher" })), ...r.types.map((x) => ({ ...x, kind: "type" }))];
-  if (!rows.length) {
-    toast(`Pas assez de prix connus : il faut au moins ${r.min_samples} prix payés ou relevés par éditeur ou par type (${plural(r.samples, "prix connu", "prix connus")}).`);
-    return;
-  }
-  const checks = rows.map((x) => ({ x, box: h("input", { type: "checkbox", checked: x.current == null || Math.abs(x.current - x.median) >= 0.01 }) }));
-  Modal({
-    title: "Prix proposés depuis vos achats",
-    content: h("div", { class: "stack" },
-      h("p", { class: "muted small", text: `Médiane de ${plural(r.samples, "prix payé ou relevé", "prix payés ou relevés")} (neuf, hors éditions spéciales). Cochez les prix à appliquer.` }),
-      h("ul", { class: "list" }, checks.map(({ x, box }) => h("li", { class: "list-row" },
-        h("label", { class: "check" }, box, h("span", { text: `${x.kind === "type" ? "Type" : "Éditeur"} ${x.name} : ${x.median.toFixed(2).replace(".", ",")} €` })),
-        h("small", { class: "muted", text: `${plural(x.samples, "prix")}${x.current != null ? ` · actuel ${Number(x.current).toFixed(2).replace(".", ",")} €` : ""}` }))))),
-    actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: "Appliquer", variant: "primary", onClick: async (e, modal) => {
-      const st = store.settings();
-      const byPub = { ...(st.price_by_publisher || {}) };
-      const byType = { ...(st.price_by_type || {}) };
-      for (const { x, box } of checks) if (box.checked) (x.kind === "type" ? byType : byPub)[x.name] = x.median;
-      const ok = await saveSettings({ price_by_publisher: byPub, price_by_type: byType }, e.currentTarget, "Prix appliqués : valeurs recalculées.");
-      if (ok) { modal.close(true); store.load({ force: true }).catch(() => {}); redraw(); }
-    } }],
-  });
 }
 
 // ------------------------------------------------------------------ Apparence

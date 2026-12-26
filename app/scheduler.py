@@ -2,7 +2,7 @@
 import logging
 import threading
 
-from . import backup, config, db, enrich, notify, runtime, sync, timeutil
+from . import backup, bnf, config, db, enrich, notify, runtime, sync, timeutil
 
 log = logging.getLogger("mangatrack.scheduler")
 _stop = threading.Event()
@@ -25,6 +25,16 @@ def tick():
         sync.run("complet", notifier=notify.notify_new_volumes)
         enrich.enrich_collection(limit=40)  # AniList/Wikipédia, par lots polis
         backup.run_scheduled()
+    with db.session() as connection:
+        last_bnf_day = db.get_meta(connection, "scheduled_bnf_day")
+    if last_bnf_day != today and not sync.state["running"]:
+        # Prix éditeur officiels (source de base) : une fois par jour, tomes sans prix à jour seulement.
+        with db.session() as connection:
+            db.set_meta(connection, "scheduled_bnf_day", today)
+        try:
+            bnf.start()
+        except RuntimeError:
+            pass  # relevé déjà en cours
     if now.hour >= config.NOTIFY_HOUR and last_notify_day != today and not sync.state["running"]:
         with db.session() as connection:
             db.set_meta(connection, "scheduled_notify_day", today)

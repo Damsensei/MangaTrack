@@ -5,10 +5,15 @@ direct reste proposé. Formats lus :
 - « jsonld » : données produit standard schema.org (Product/Offer, ItemList), microdonnées ;
 - « vinted » : cartes d'annonces rendues côté serveur (image, titre, état, prix).
 
-Par défaut l'application s'annonce avec son propre User-Agent. Certaines boutiques
-(ex. BDfugue) le refusent : l'option « browser_ua » d'une boutique, désactivée par
-défaut, utilise alors un User-Agent de navigateur. C'est un choix de l'utilisateur.
+En-têtes envoyés : quand l'utilisateur lance lui-même un relevé ou un aperçu, MangaTrack agit
+comme son navigateur et transmet le User-Agent et la langue de ce navigateur (`VISITOR`, posé
+par le middleware de main.py) — jamais ses cookies ni aucune donnée de session. Sans visiteur
+(tâches planifiées), l'application s'annonce avec son propre User-Agent, ou un User-Agent de
+navigateur générique si l'option « browser_ua » de la boutique est cochée. Dans tous les cas
+robots.txt est lu avec l'identité de l'application, et un refus (403, défi anti-robot) n'est
+jamais réessayé autrement.
 """
+import contextvars
 import html as html_lib
 import json
 import re
@@ -18,6 +23,42 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from . import config, timeutil
+
+VISITOR = contextvars.ContextVar("mangatrack_visitor_headers", default=None)
+_HEADER_OK = re.compile(r"^[\x20-\x7e]{1,400}$")
+
+
+def visitor_headers(user_agent, accept_language=None):
+    """En-têtes transmissibles du navigateur de l'utilisateur ; None si le User-Agent est absent ou invalide."""
+    if not user_agent or not _HEADER_OK.match(user_agent):
+        return None
+    headers = {"User-Agent": user_agent}
+    if accept_language and _HEADER_OK.match(accept_language):
+        headers["Accept-Language"] = accept_language[:200]
+    return headers
+
+
+def bound(fn):
+    """Emporte les en-têtes du visiteur courant dans un autre fil (pool, tâche de fond)."""
+    value = VISITOR.get()
+
+    def run(*args, **kwargs):
+        token = VISITOR.set(value)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            VISITOR.reset(token)
+    return run
+
+
+def request_headers(browser_ua=False):
+    visitor = VISITOR.get()
+    headers = {"User-Agent": BROWSER_UA if browser_ua else config.USER_AGENT,
+               "Accept": "text/html,application/xhtml+xml", "Accept-Language": "fr-FR,fr;q=0.9"}
+    if visitor:
+        headers.update(visitor)
+    return headers
+
 
 BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 MAX_RESULTS = 12
@@ -185,9 +226,7 @@ def _fetch(url, browser_ua=False, opener=None, timeout=20):
     """(statut, page, url finale) ; statut ∈ ok, bloque, http_XXX, injoignable.
     L'activation du connecteur « shops » est vérifiée par les routes appelantes (main.py)
     ou par app/pricing.py (qui ajoute robots.txt, délai par domaine et délai court)."""
-    request = urllib.request.Request(url, headers={
-        "User-Agent": BROWSER_UA if browser_ua else config.USER_AGENT,
-        "Accept": "text/html,application/xhtml+xml", "Accept-Language": "fr-FR,fr;q=0.9"})
+    request = urllib.request.Request(url, headers=request_headers(browser_ua))
     try:
         with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
             page = response.read(6_000_000).decode("utf-8", errors="replace")
@@ -233,7 +272,7 @@ def preview(link, opener=None):
 
 def preview_all(link_list, opener=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
-        return list(pool.map(lambda link: preview(link, opener), link_list))
+        return list(pool.map(bound(lambda link: preview(link, opener)), link_list))
 
 
 # ---- repli par moteur de recherche (opérateurs site: / guillemets) ------------------

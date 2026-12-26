@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import auth, connectors, db, enrich, library, migrations, overrides, purchases, reading, stats, updates
+from . import auth, bnf, connectors, db, enrich, library, migrations, overrides, purchases, reading, stats, updates
 
 router = APIRouter()
 Auth = [Depends(auth.require_user)]
@@ -165,9 +165,23 @@ def detailed_stats(start: Optional[str] = Query(default=None, alias="from", patt
     return _guard(stats.overview, start, end, publisher, kind, series, demographic)
 
 
-@router.get("/api/prices/learn", dependencies=Auth)
-def prices_learn():
-    return purchases.learn_prices()
+# ---- prix éditeur officiels (BnF) -------------------------------------------------------------
+class OfficialRefreshInput(BaseModel):
+    force: bool = False
+
+
+@router.get("/api/prices/official/status", dependencies=Auth)
+def official_status():
+    return bnf.status()
+
+
+@router.post("/api/prices/official/refresh", dependencies=Auth, status_code=202)
+def official_refresh(values: OfficialRefreshInput = OfficialRefreshInput()):
+    """Relève en tâche de fond le prix éditeur (BnF) des tomes de la collection ; 409 si inactif ou déjà en cours."""
+    try:
+        return _guard(bnf.start, values.force)
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 # ---- lecture ---------------------------------------------------------------------------------

@@ -411,7 +411,6 @@ details.disclosure[open] > summary::before { rotate: 45deg; }
   .settings-layout.is-index .settings-content { display: flex; }
   .settings-chevron { display: none; }
 }
-.pub-price { width: 120px; flex: none; }
 .tool-row { flex-wrap: nowrap; }
 .tool-check { width: 20px; height: 20px; accent-color: var(--brand); flex: none; }
 .tool-name { flex: 1 1 30%; }
@@ -452,3 +451,51 @@ details.disclosure[open] > summary::before { rotate: 45deg; }
 /* Split (charts.js) : légende compacte sur une ligne qui passe à la ligne si besoin */
 .split-legend.split-legend--compact { flex-direction: row; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
 .split-legend.split-legend--compact .split-name { flex: 0 1 auto; }
+
+/* ------------------------------------------------------------------ Calendrier mensuel (core/calendar.js)
+   Grille lundi → dimanche ; pastilles = états de tome (§6) : à réserver (hachures, contour neutre),
+   précommandé (contour pointillé), commandé (contour plein). Sélection = --brand (règle 2). */
+.mcal { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.mcal-head { display: flex; align-items: center; gap: var(--sp-1); }
+.mcal-heading { flex: 1 1 auto; min-width: 0; text-align: center; }
+.mcal-title { margin: 0; font-size: var(--fs-l); text-transform: capitalize; }
+.mcal-sum { margin: 0; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.mcal-today { flex: none; }
+.mcal-week, .mcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.mcal-wd { text-align: center; font-size: var(--fs-xs); font-weight: var(--fw-semi); color: var(--muted); text-decoration: none; cursor: default; }
+.mcal-pad { min-height: var(--tap); }
+.mcal-day {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+  min-width: 0; min-height: var(--tap); padding: var(--sp-1) 0; margin: 0;
+  border: 1px solid transparent; border-radius: var(--r-s); background: transparent; color: var(--text);
+  font: inherit; font-size: var(--fs-s); font-variant-numeric: tabular-nums; cursor: default;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.mcal-day.has-events { cursor: pointer; background: var(--surface-2); }
+.mcal-day.has-events:hover { border-color: var(--border-strong); }
+.mcal-day.is-past { color: var(--muted); }
+.mcal-day[aria-pressed="true"] { background: var(--brand-soft); border: 2px solid var(--brand); }
+.mcal-num { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: var(--r-pill); line-height: 1; }
+.mcal-day[aria-current="date"] .mcal-num { border: 2px solid var(--text); font-weight: var(--fw-bold); }
+.mcal-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.mcal-dot {
+  display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; border-radius: var(--r-pill);
+  font-size: var(--fs-xs); font-weight: var(--fw-semi); line-height: 1; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--st-unreleased); color: var(--text);
+  background: repeating-linear-gradient(45deg, var(--st-unreleased-soft) 0 2px, var(--surface) 2px 4px);
+}
+.mcal-dot.has-count { width: auto; min-width: 18px; height: 18px; padding: 0 3px; }
+.mcal-dot[data-tone="preorder"] { border: 2px dotted var(--st-ordered); background: var(--st-ordered-soft); color: var(--st-ordered); }
+.mcal-dot[data-tone="ordered"] { border: 2px solid var(--st-ordered); background: var(--st-ordered-soft); color: var(--st-ordered); }
+.mcal-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: var(--muted); }
+.mcal-legend li { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.mcal--compact .mcal-title { font-size: var(--fs-m); }
+.mcal--compact .mcal-day, .mcal--compact .mcal-pad { min-height: 40px; }
+.mcal--compact .mcal-num { min-width: 22px; height: 22px; font-size: var(--fs-xs); }
+@media (min-width: 1024px) {
+  .mcal:not(.mcal--compact) .mcal-day, .mcal:not(.mcal--compact) .mcal-pad { min-height: 56px; }
+}
+.mcal-toggle { align-self: flex-start; color: var(--muted); }
+/* Bascule et « Ce mois-ci » : boutons discrets mais cibles ≥ 40 px, même en mode ordinateur dense. */
+.btn--small.mcal-toggle, .btn--small.mcal-today { min-height: var(--control-h); }
+.mcal-toggle:hover { color: var(--text); }

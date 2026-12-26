@@ -275,8 +275,20 @@ def _v14(connection):
     """)
 
 
+def _v15(connection):
+    """Prix éditeur officiels (app/bnf.py) : prix public lu dans la notice de dépôt légal de la BnF
+    (zone 010 $d), par ISBN. Base fiable des prix par défaut (catalogue et valeur estimée), à la place
+    des barèmes modifiables. status : ok | introuvable | erreur | refuse."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS official_prices (
+        isbn TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT 'bnf', status TEXT NOT NULL,
+        price REAL, currency TEXT, title TEXT, url TEXT, fetched_at TEXT NOT NULL
+    )
+    """)
+
+
 MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9), (10, _v10),
-              (11, _v11), (12, _v12), (13, _v13), (14, _v14)]
+              (11, _v11), (12, _v12), (13, _v13), (14, _v14), (15, _v15)]
 LATEST = MIGRATIONS[-1][0]
 
 

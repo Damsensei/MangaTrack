@@ -69,6 +69,13 @@ la liste correspondante. Puis quatre rubriques :
 | **Suivi** | Priorités et favoris, dernières évolutions (30 jours) |
 
 « Personnaliser » permet de masquer ou réordonner les blocs à l'intérieur de chaque rubrique.
+
+**Prochaines sorties** affiche un **mini-calendrier** du mois : une pastille marque chaque jour de
+sortie (contour neutre hachuré = à réserver, pointillé bleu = précommandé, plein bleu = commandé ;
+un chiffre si plusieurs tomes sortent ce jour-là), aujourd'hui est cerclé. Toucher un jour montre
+ses sorties ; le toucher à nouveau, ou « Les 14 prochains jours », revient à la liste habituelle.
+**Masquer le calendrier** / **Afficher le calendrier** : le choix est mémorisé (préférences du
+compte, ou de l'appareil si le serveur est injoignable).
 Les statistiques détaillées sont dans **Statistiques**.
 
 ## Collection
@@ -108,7 +115,8 @@ Les statistiques détaillées sont dans **Statistiques**.
 - Toucher une ligne ouvre la **fiche** : grille des tomes (vert = possédé, pointillés
   rouges = manquant, orange = à paraître), valeur, coût pour compléter.
 - **Prix unitaire** : remplace le prix moyen pour toute l'édition (utile pour les
-  perfect editions, coffrets, imports). « Prix par défaut » annule la saisie.
+  perfect editions, coffrets, imports). « Prix par défaut » annule la saisie et revient au prix
+éditeur officiel (BnF), sinon à une estimation (voir Paramètres › Budget, prix et boutiques).
 - **Mangas liés** (bas de la fiche) : séries des mêmes auteurs ou du même univers, avec
   « ✓ Dans la collection · N tomes » ou « Pas dans la collection ». Une série possédée
   ouvre sa fiche ; sinon, sa page MangaCollec.
@@ -135,6 +143,13 @@ son stock ne sera pas renouvelé. Cocher des lignes puis :
 Tomes à paraître des éditions suivies sur l'horizon choisi (90 jours par défaut),
 regroupés par mois avec le budget mensuel. **＋** ajoute un tome à la liste ;
 **Envoyer sur Discord** publie le planning des 30 prochains jours.
+
+**Calendrier du mois** (Achats › Calendrier) : au-dessus de la liste sur téléphone, à côté sur
+grand écran. Flèches pour changer de mois, « Ce mois-ci » pour revenir. Les pastilles reprennent
+les états de tome (à réserver, précommandé, commandé). Toucher un jour filtre la liste sur ses
+sorties (« Sorties du 21 janvier 2027 ») ; un second toucher ou « Toutes les sorties » retire le
+filtre. Au clavier : flèches (jour, semaine), Début / Fin (semaine), Page préc. / suiv. (mois),
+Entrée pour choisir. **Masquer le calendrier** le replie ; le choix est mémorisé.
 
 ## Découvrir
 
@@ -304,6 +319,23 @@ d'une sauvegarde personnelle. Sauvegarde automatique chaque nuit dans le dossier
 - **Actualiser** ignore le cache de 6 h.
 
 Détails, constats par site et limites : [sources-et-limites](sources-et-limites.md).
+
+Quand vous lancez un relevé ou un aperçu, MangaTrack se présente aux boutiques avec **votre navigateur**
+(son identité et sa langue, jamais vos cookies). Un site qui refuse quand même reste un lien : ouvrez-le,
+puis utilisez le favori ci-dessous.
+
+### Prix par défaut : prix éditeur officiel (BnF)
+
+Quand aucun prix n'est relevé en boutique, MangaTrack prend le **prix public fixé par l'éditeur**
+(en France, le prix du livre est unique), lu au catalogue de la **Bibliothèque nationale de France**.
+C'est une source de base, toujours active : MangaTrack relève ces prix une fois par jour pour les
+tomes qui n'en ont pas encore (quelques secondes par tome, mis en cache six mois). Paramètres › Budget,
+prix et boutiques › **Prix éditeur officiel (BnF)** montre l'état et propose « Relever maintenant ».
+
+À défaut : prix Google Books, puis prix éditeur moyen des autres tomes de l'édition ou de l'éditeur,
+et en dernier recours un **barème fixe** par catégorie (affiché, daté, non modifiable). Ces prix ne
+se règlent plus à la main ; restent le coefficient d'occasion et les mots-clés « édition spéciale ».
+Un prix saisi pour une édition (fiche série › Prix unitaire) reste prioritaire sur les estimations.
 
 ### Envoyer un prix depuis la page d'une boutique (favori « Envoyer à MangaTrack »)
 

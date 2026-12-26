@@ -4,6 +4,7 @@ import math
 import re
 import unicodedata
 from collections import Counter, defaultdict
+from statistics import median
 
 from . import connectors, db, demographics, ledger, overrides, timeutil
 
@@ -44,6 +45,15 @@ def franchise_key(title):
 
 def author_label(row):
     return " ".join(part for part in (row["first_name"], row["name"]) if part) or "?"
+
+
+# Sources des prix éditeur officiels (identifiants affichés par l'interface, achats-common.js).
+OFFICIAL_BNF = "editeur:bnf"
+OFFICIAL_GOOGLE = "googlebooks"
+
+
+def isbn_key(isbn):
+    return re.sub(r"[^0-9Xx]", "", str(isbn or "")).upper()
 
 
 class Catalog:
@@ -115,6 +125,13 @@ class Catalog:
             best = self.prices[r["volume_id"]].get(r["condition"])
             if best is None or r["price"] < best["price"]:
                 self.prices[r["volume_id"]][r["condition"]] = dict(r)
+        # Prix éditeur officiels par ISBN : notice BnF (app/bnf.py), à défaut prix catalogue Google Books.
+        self.official = {}
+        for r in q("SELECT isbn, price FROM book_info WHERE status='ok' AND currency='EUR' AND price > 0"):
+            self.official[isbn_key(r["isbn"])] = (round(r["price"], 2), OFFICIAL_GOOGLE)
+        for r in q("SELECT isbn, price FROM official_prices WHERE status='ok' AND price > 0"):
+            self.official[isbn_key(r["isbn"])] = (round(r["price"], 2), OFFICIAL_BNF)
+        self._publisher_official = None
         self.series_authors = defaultdict(list)
         self.author_series = defaultdict(set)
         self.task_jobs = {}
@@ -197,27 +214,54 @@ class Catalog:
             found = self._unit[edition["id"]] = self._unit_price(edition)
         return found
 
+    def official_of(self, volume):
+        """(prix, source) éditeur officiel d'un tome, ou None."""
+        return self.official.get(isbn_key(volume.get("isbn")))
+
+    def publisher_official(self):
+        """Médiane des prix officiels par éditeur (éditions courantes, au moins 3 tomes)."""
+        if self._publisher_official is None:
+            samples = defaultdict(list)
+            for edition in self.editions.values():
+                publisher = self.publishers.get(edition.get("publisher_id"))
+                prices = [found[0] for found in (self.official_of(v) for v in self.volumes_by_edition.get(edition["id"], [])) if found]
+                if not publisher or not prices:
+                    continue
+                if any(k in normalize(edition.get("title")) for k in self._special):
+                    continue  # éditions spéciales : prix à part, ne faussent pas la médiane
+                samples[publisher].extend(prices)
+            self._publisher_official = {p: round(median(v), 2) for p, v in samples.items() if len(v) >= 3}
+        return self._publisher_official
+
     def _unit_price(self, edition):
+        """Prix d'une édition sans prix propre au tome : saisi par l'utilisateur, sinon tiré des
+        prix éditeur officiels (autres tomes, puis même éditeur), sinon barème fixe (non modifiable)."""
         if edition["id"] in self.edition_prices:
             return self.edition_prices[edition["id"]], "manuel"
+        own = [found[0] for found in (self.official_of(v) for v in self.volumes_by_edition.get(edition["id"], [])) if found]
+        if own:
+            return round(median(own), 2), "prix moyen des autres tomes (prix éditeur)"
         title = normalize(edition.get("title"))
+        defaults = db.DEFAULT_SETTINGS
         if any(k in title for k in self._special):
-            return float(self.settings["price_special"]), "édition spéciale"
+            return float(defaults["price_special"]), "édition spéciale"
         publisher = self.publishers.get(edition.get("publisher_id"))
-        by_publisher = self.settings.get("price_by_publisher") or {}
+        by_publisher = self.publisher_official()
         if publisher in by_publisher:
-            return float(by_publisher[publisher]), "prix moyen " + publisher
+            return by_publisher[publisher], f"prix moyen {publisher} (prix éditeur)"
         series = self.series.get(edition["series_id"], {})
         type_title = self.types.get(series.get("type_id"))
-        by_type = self.settings["price_by_type"]
-        if type_title in by_type:
-            return float(by_type[type_title]), "prix moyen " + type_title
-        return float(self.settings["price_default"]), "prix moyen"
+        if type_title in defaults["price_by_type"]:
+            return float(defaults["price_by_type"][type_title]), f"prix moyen {type_title} (barème)"
+        return float(defaults["price_default"]), "prix moyen (barème)"
 
     def volume_price(self, volume, edition):
         found = self.prices.get(volume["id"], {})
+        official = self.official_of(volume)
         if "neuf" in found:
             new, source = found["neuf"]["price"], found["neuf"]["shop"]
+        elif official and edition["id"] not in self.edition_prices:
+            new, source = official
         else:
             new, source = self.unit_price(edition)
         used = found["occasion"]["price"] if "occasion" in found else round(new * float(self.settings["used_ratio"]), 2)

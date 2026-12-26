@@ -118,22 +118,19 @@ class CategoryTests(ValuationBase):
                 cat = self.cat(type_title, edition_title, series_title)
                 self.assertEqual(valuation.category(cat, {"edition_id": "e"}), expected)
 
-    def test_reference_is_editable_partial_and_validated(self):
-        settings = self.client.get("/api/settings").json()
-        self.assertEqual(set(settings["price_reference"]), set(valuation.CATEGORIES))
+    def test_reference_is_fixed_and_not_editable(self):
         before = self.value()
-        self.assertEqual(before["by_source"]["bareme"]["count"], 4)  # 4 tomes possédés, aucun prix relevé
+        self.assertEqual(before["by_source"]["bareme"]["count"], 4)  # 4 tomes possédés, aucun prix connu
         self.assertEqual(before["estimated_value"], round(4 * db.DEFAULT_SETTINGS["price_reference"]["poche"], 2))
         self.assertEqual(before["reference_date"], valuation.REFERENCE_DATE)
-        r = self.client.put("/api/settings", headers=H, json={"price_reference": {"poche": 8}})
+        # Une ancienne interface qui envoie encore le barème : champ ignoré, valeur inchangée.
+        r = self.client.put("/api/settings", headers=H, json={"price_reference": {"poche": 8}, "price_default": 1})
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()["price_reference"]["poche"], 8)
-        self.assertEqual(r.json()["price_reference"]["kanzenban"], db.DEFAULT_SETTINGS["price_reference"]["kanzenban"])
+        with db.session() as connection:  # même un barème resté en base n'est plus lu
+            db.set_setting(connection, "price_reference", {"poche": 8})
         after = self.value()
-        self.assertEqual(after["estimated_value"], 32.0)
-        self.assertIsNone(after["reference_date"])  # barème modifié : plus la date des valeurs par défaut
-        self.assertEqual(self.client.put("/api/settings", headers=H, json={"price_reference": {"inconnue": 5}}).status_code, 422)
-        self.assertEqual(self.client.put("/api/settings", headers=H, json={"price_reference": {"poche": 0}}).status_code, 422)
+        self.assertEqual(after["estimated_value"], before["estimated_value"])
+        self.assertEqual(after["reference_date"], valuation.REFERENCE_DATE)
 
 
 class PrioritySourceTests(ValuationBase):
@@ -149,16 +146,20 @@ class PrioritySourceTests(ValuationBase):
                 connection.execute("INSERT INTO book_info(isbn, status, price, currency, payload, fetched_at) VALUES(?,?,?,?,?,?)",
                                    (self.isbn[volume_id], "ok", price, "EUR", "{}", now))
         result = self.value(group="categorie")
+        # v-n3 : médiane des prix éditeur connus de son édition (Google Books 1,00 et 6,99) ;
+        # v-o1 (autre édition, moins de 3 prix éditeur chez l'éditeur) : barème.
+        estimate = round((1.0 + 6.99) / 2, 2)
         reference = db.DEFAULT_SETTINGS["price_reference"]["poche"]
-        self.assertEqual(result["estimated_value"], round(7.60 + 6.99 + 2 * reference, 2))
+        self.assertEqual(result["estimated_value"], round(7.60 + 6.99 + estimate + reference, 2))
         self.assertEqual({k: v["count"] for k, v in result["by_source"].items()},
-                         {"boutique": 1, "googlebooks": 1, "bareme": 2})
+                         {"boutique": 1, "editeur": 0, "googlebooks": 1, "estimation": 1, "bareme": 1})
         self.assertEqual(result["unknown"], 2)
         self.assertEqual(result["coverage"], 50)
         detail = self.client.get("/api/volumes/v-n1/prices").json()
         self.assertEqual((detail["valuation"]["source"], detail["valuation"]["price"]), ("boutique:shopa", 7.6))
         self.assertEqual(self.client.get("/api/volumes/v-n2/prices").json()["valuation"]["source"], "googlebooks")
-        self.assertEqual(self.client.get("/api/volumes/v-n3/prices").json()["valuation"]["source"], "bareme:poche")
+        self.assertEqual(self.client.get("/api/volumes/v-n3/prices").json()["valuation"]["source"], "estimation")
+        self.assertEqual(self.client.get("/api/volumes/v-o1/prices").json()["valuation"]["source"], "bareme:poche")
 
     def test_paid_is_unchanged_and_never_mixed_with_value(self):
         self.client.post("/api/ledger", headers=H, json={"kind": "achat", "amount": 6.5, "booked_on": "2026-03-02",

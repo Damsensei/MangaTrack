@@ -228,7 +228,7 @@ function PriceValue(v) {
           r.url ? ExternalLink(r.url, r.status === "ok" ? "Ouvrir" : "Voir sur le site", { cls: "value-shop-link", srLabel: ` ${r.name || r.shop} (nouvel onglet)` }) : null)))
         : h("p", { class: "muted small", text: "Aucune boutique neuve relevable (Paramètres › Budget, prix et boutiques)." }),
       googleCard(data.googlebooks || {}),
-      data.bareme ? h("p", { class: "muted xs", text: `Barème ${data.bareme.label} : ${eur(data.bareme.price)} (estimation${data.bareme.date ? ` du ${date(data.bareme.date)}` : ", modifiée"}), utilisé faute de prix observé.` }) : null,
+      data.bareme ? h("p", { class: "muted xs", text: `Barème ${data.bareme.label} : ${eur(data.bareme.price)} (estimation${data.bareme.date ? ` du ${date(data.bareme.date)}` : ""}), utilisé faute de prix observé.` }) : null,
       h("div", { class: "btn-row" }, relever,
         on.shops || on.googlebooks ? null : h("small", { class: "muted" }, "Relevés coupés : ", h("a", { href: href("/parametres", "connecteurs"), text: "activer les connecteurs" }), "."))].filter(Boolean));
   };

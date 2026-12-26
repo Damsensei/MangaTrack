@@ -82,3 +82,11 @@ a.widget-link:hover .list-row-main > span:first-child { text-decoration: underli
 .first-run-num { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-pill); border: 2px solid var(--text); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 
 
+/* Prochaines sorties : mini-calendrier du mois (core/calendar.js), masquable, puis l'étagère. */
+.home-releases { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.home-releases-list { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.home-releases-day {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2);
+  padding: var(--sp-1) var(--sp-2); border: 1px solid var(--brand); border-radius: var(--r-m); background: var(--brand-soft); font-size: var(--fs-s);
+}
+.home-releases-day p { margin: 0; }

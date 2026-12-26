@@ -140,3 +140,9 @@ nocturne vers `BACKUP_DIR` reste intégrale (reprise après sinistre).
 
 `bug_reports(id INTEGER PK AUTOINCREMENT, kind bug|idee, title, description, steps, expected, context JSON|NULL, status ouvert|traite, created_at, updated_at)`.
 Rédigés dans Paramètres › Signaler un problème (app/reports.py) ; table incluse dans la sauvegarde personnelle (`backup.PERSONAL_TABLES`).
+
+## v15 — prix éditeur officiels
+
+`official_prices(isbn TEXT PK, source DEFAULT 'bnf', status ok|introuvable|refuse|erreur, price REAL|NULL, currency, title, url, fetched_at)`.
+Cache des notices BnF (app/bnf.py) : 6 mois si trouvé, 30 jours si absent, 1 jour après une erreur ; une erreur ne remplace jamais un prix trouvé.
+Donnée publique, recalculable : non incluse dans la sauvegarde personnelle.

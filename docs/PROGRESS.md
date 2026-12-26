@@ -155,3 +155,12 @@ Reprise : relire docs/MISSION-REFONTE.md, ce tableau, puis les rapports docs/aud
 - Rapports de bug : migration v14 `bug_reports`, `app/reports.py`, `core/diagnostics.js`, Paramètres › Signaler un problème.
 - Preuves : 308 tests OK (62 ignorés), dont `tests/test_reports.py` (5) et `RetiredShopTests` ; `check_css_classes` 0 ; Playwright 1440/2560 px (pleine largeur, barre collante, détail de tome sous la grille, changement de tome, fermeture), 390 px (volet du bas), rapport enregistré puis téléchargé (.md), liens GitHub et mailto préremplis, 0 erreur console ; favori testé sur des pages simulées (Amazon : 6,95 € → 6.95, ISBN et ASIN).
 - Non testé : favori sur les vraies pages Amazon/FNAC dans un navigateur connecté ; envoi SMTP réel ; ticket GitHub réel.
+
+## Prix éditeur officiels et calendrier — 26 décembre 2026 (Claude)
+
+- Prix par défaut fiables : `app/bnf.py` (API SRU de la BnF, UNIMARC 010 $d), connecteur `bnf` désactivé par défaut, migration v15 `official_prices`, routes `/api/prices/official/status|refresh`. Cascade `catalog._unit_price` et `valuation.Prices.value` : boutique → BnF → Google Books → médiane prix éditeur (édition, puis éditeur ≥ 3) → barème fixe. Prix par type/éditeur/défaut et barème plus modifiables ; `/api/prices/learn` et `purchases.learn_prices` retirés. Paramètres › Budget, prix et boutiques réécrit (carte BnF, barème en lecture seule).
+- Calendrier du mois (`core/calendar.js`) dans Achats › Calendrier et le widget « Prochaines sorties », masquable (préférences `calendar.achats`, `calendar.home`).
+- Refus de se faire passer pour un navigateur auprès des boutiques (voir DECISIONS, 26/12).
+- Preuves : 319 tests OK (63 ignorés) dont `tests/test_bnf.py` (10) et e2e `tests/e2e/test_v4_calendrier.py` ; `check_css_classes` 0 ; Playwright Paramètres › prix (1440, 390) et Achats › Budget sans erreur console.
+- Non testé : relevé BnF réel depuis l'application (requêtes SRU vérifiées à la main : Boruto t.18 → 7,10 EUR) ; relevé nocturne automatique (non ajouté : le relevé se lance depuis Paramètres ou depuis un tome).
+- Suite (retour utilisateur) : BnF = source de base toujours active (`always_on`, non désactivable, relevé quotidien dans `scheduler.tick`) ; relevés lancés par l'utilisateur envoyés avec le User-Agent et la langue de son navigateur (`shops.VISITOR`, `shops.bound` pour les fils), jamais les cookies. Tests : `tests/test_bnf.py` (14). Non testé : effet réel sur les boutiques avec l'en-tête d'un vrai navigateur (le test du 26/12 avec un User-Agent Chrome n'avait débloqué aucun site refusant).

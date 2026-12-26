@@ -3,7 +3,8 @@
 Chaque connecteur déclare ses capacités. Il est actif seulement si l'utilisateur l'a activé
 (table `connectors`) ; sans choix explicite, il ne l'est que s'il a été configuré par
 l'utilisateur ou le déploiement (pseudo MangaCollec, webhook Discord, SMTP, clé Brave).
-Une installation neuve sans configuration ne fait donc aucun appel réseau externe.
+Une installation neuve sans configuration ne fait donc aucun appel réseau externe, sauf vers les
+sources « de base » (`always_on`) : la BnF, qui fournit le prix éditeur officiel des tomes.
 
 Tout appel réseau passe par `guard(id)` puis `report(id, ok, error)` (état de santé).
 Aucune exécution de code tiers : la liste est fixe.
@@ -50,6 +51,11 @@ CONNECTORS = {
                 "terms": "Webhook fourni par l'utilisateur.", "configured": lambda: bool(runtime.discord_webhook())},
     "smtp": {"name": "E-mail (SMTP)", "capabilities": ["export", "notifications"],
              "terms": "Serveur SMTP de l'utilisateur.", "configured": lambda: bool(config.SMTP_HOST)},
+    "bnf": {"name": "BnF (prix éditeur officiel)", "capabilities": ["prix", "isbn"],
+            "terms": "API SRU officielle du catalogue général de la BnF, données ouvertes (Licence Ouverte) ; "
+                     "recherche par ISBN, robots.txt respecté, 2 s entre deux requêtes, cache 6 mois. "
+                     "Source de base : toujours active.",
+            "configured": lambda: True, "always_on": True},
     "github": {"name": "GitHub (mises à jour)", "capabilities": ["mises_a_jour"],
                "terms": "API publique des versions du dépôt, sans compte ; au plus une vérification par jour, "
                         "ou à la demande. Rien n'est installé automatiquement.", "configured": lambda: False},
@@ -67,6 +73,8 @@ def _row(connection, connector_id):
 def is_enabled(connector_id, connection=None):
     if connector_id not in CONNECTORS:
         return False
+    if CONNECTORS[connector_id].get("always_on"):
+        return True
     if connection is None:
         with db.session() as own:
             row = _row(own, connector_id)
@@ -86,6 +94,8 @@ def guard(connector_id):
 def set_enabled(connector_id, enabled):
     if connector_id not in CONNECTORS:
         raise ValueError("Connecteur inconnu.")
+    if CONNECTORS[connector_id].get("always_on"):
+        raise ValueError(f"« {CONNECTORS[connector_id]['name']} » est une source de base : toujours active.")
     with db.session() as connection:
         connection.execute(
             """INSERT INTO connectors(id, enabled, updated_at) VALUES(?,?,?)
@@ -119,7 +129,7 @@ def listing():
                 "id": connector_id, "name": spec["name"], "terms": spec["terms"],
                 "capabilities": [{"id": c, "label": CAPABILITIES[c]} for c in spec["capabilities"]],
                 "enabled": is_enabled(connector_id, connection), "explicit": row.get("enabled") is not None,
-                "configured": bool(spec["configured"]()),
+                "configured": bool(spec["configured"]()), "always_on": bool(spec.get("always_on")),
                 "last_ok": row.get("last_ok"), "last_error": row.get("last_error"), "last_error_at": row.get("last_error_at"),
             })
     return result

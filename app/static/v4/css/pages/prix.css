@@ -64,6 +64,10 @@
 .value-split-part + .value-split-part { border-left: 2px solid var(--surface); }
 .value-split-part[data-source="boutique"], .value-swatch[data-source="boutique"] { background: var(--st-owned); }
 .value-split-part[data-source="googlebooks"], .value-swatch[data-source="googlebooks"] { background: var(--st-ordered); }
+.value-split-part[data-source="editeur"], .value-swatch[data-source="editeur"] { background: var(--st-read); }
+.value-split-part[data-source="estimation"], .value-swatch[data-source="estimation"] {
+  background: repeating-linear-gradient(45deg, var(--st-read) 0 3px, var(--st-read-soft) 3px 6px);
+}
 .value-split-part[data-source="bareme"], .value-swatch[data-source="bareme"] {
   background: repeating-linear-gradient(45deg, var(--st-unreleased) 0 3px, var(--st-unreleased-soft) 3px 6px);
 }

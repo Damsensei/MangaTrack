@@ -83,7 +83,7 @@ export function ValueCard() {
           h("th", { scope: "col", class: "num", text: "Payé réel" }), h("th", { scope: "col", class: "num", text: "Valeur estimée" }),
           h("th", { scope: "col", class: "num", text: "Prix observés" }))),
         h("tbody", {}, shown.map((g) => {
-          const observed = g.count ? Math.round((100 * (g.count - (g.by_source?.bareme?.count || 0))) / g.count) : null;
+          const observed = g.count ? Math.round((100 * (g.count - (g.by_source?.bareme?.count || 0) - (g.by_source?.estimation?.count || 0))) / g.count) : null;
           const label = res.group === "serie" && g.key && g.key !== "non_rattache" ? h("a", { href: href("/serie", g.key), text: g.label }) : g.label;
           return h("tr", { dataset: { key: g.key } },
             h("th", { scope: "row", class: "value-table-label" }, label),

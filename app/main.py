@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 from fastapi.exceptions import RequestValidationError
 
 from . import (api_sources, api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading, reports,
-               runtime, scheduler, shops, standalone, sync, timeutil, valuation)
+               runtime, scheduler, shops, standalone, sync, timeutil)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 STATIC = Path(__file__).parent / "static"
@@ -97,7 +97,14 @@ async def security(request: Request, call_next):
     if (request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD")
             and request.headers.get("x-requested-with") != "fetch"):
         return JSONResponse({"detail": "En-tête X-Requested-With manquant."}, status_code=403)
-    response = await call_next(request)
+    # Relevés de prix lancés par l'utilisateur : MangaTrack agit comme son navigateur (User-Agent et
+    # langue seulement, jamais les cookies) — voir app/shops.py.
+    token = shops.VISITOR.set(shops.visitor_headers(request.headers.get("user-agent"), request.headers.get("accept-language"))
+                              if request.url.path.startswith("/api/") else None)
+    try:
+        response = await call_next(request)
+    finally:
+        shops.VISITOR.reset(token)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; "
         "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -708,10 +715,9 @@ class ToolInput(BaseModel):
 
 
 class SettingsInput(BaseModel):
-    price_by_type: Optional[dict[str, float]] = None
-    price_default: Optional[float] = Field(default=None, ge=0, le=1000)
-    price_by_publisher: Optional[dict[str, float]] = Field(default=None, max_length=300)
-    price_special: Optional[float] = Field(default=None, ge=0, le=1000)
+    # Prix par défaut (par type, éditeur, défaut, édition spéciale) et barème de la valeur : plus
+    # modifiables (26/12/2026) — ils viennent des prix éditeur officiels (app/bnf.py), sinon d'un
+    # barème fixe. Une ancienne interface qui les envoie encore est ignorée (champs inconnus).
     special_keywords: Optional[list[str]] = Field(default=None, max_length=50)
     used_ratio: Optional[float] = Field(default=None, ge=0, le=2)
     monthly_budget: Optional[float] = Field(default=None, ge=0, le=100000)
@@ -725,14 +731,6 @@ class SettingsInput(BaseModel):
     upcoming_days: Optional[int] = Field(default=None, ge=1, le=730)
     shops: Optional[list[ShopInput]] = Field(default=None, max_length=30)
     tools: Optional[list[ToolInput]] = Field(default=None, max_length=20)
-    # Barème de la valeur estimée {catégorie: prix} (partiel accepté ; app/valuation.py).
-    price_reference: Optional[dict[str, float]] = Field(default=None, max_length=20)
-
-    @field_validator("price_reference")
-    @classmethod
-    def reference(cls, values):
-        return valuation.check_reference(values)
-
     @field_validator("notify_days_before")
     @classmethod
     def days(cls, values):

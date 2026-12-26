@@ -4,8 +4,11 @@
 - **Valeur actuelle estimée** (fictive) : ce que coûterait aujourd'hui la collection possédée,
   au prix public neuf. Pour chaque tome possédé, premier prix connu dans cet ordre :
   1. prix neuf relevé sur une boutique configurée (le relevé le plus récent ; `boutique:<id>`) ;
-  2. prix catalogue Google Books en euros (`googlebooks`) ;
-  3. prix de référence de sa catégorie, barème national modifiable (`bareme:<catégorie>`).
+  2. prix éditeur officiel, notice de dépôt légal BnF (`editeur:bnf`, app/bnf.py) ;
+  3. prix catalogue Google Books en euros (`googlebooks`) ;
+  4. estimation tirée des prix éditeur officiels des autres tomes de l'édition, puis de l'éditeur
+     (`estimation`, même calcul que le prix neuf du catalogue) ;
+  5. prix de référence de sa catégorie, barème fixe daté, non modifiable (`bareme:<catégorie>`).
   MangaCollec n'est jamais une source de prix. Les exemplaires supplémentaires possédés
   (table `copies`, statut « possede ») comptent chacun pour la même valeur.
 
@@ -28,7 +31,7 @@ CATEGORIES = {
 # Date des valeurs par défaut du barème (ordre de grandeur des prix publics constatés).
 REFERENCE_DATE = "2026-11-29"
 GROUPS = ("categorie", "serie", "editeur", "demographie")
-SOURCES = ("boutique", "googlebooks", "bareme")
+SOURCES = ("boutique", "editeur", "googlebooks", "estimation", "bareme")
 
 # Mots-clés (normalisés : minuscules, sans accents) du titre d'édition, du plus spécifique au plus général.
 _EDITION_KEYWORDS = (
@@ -42,22 +45,11 @@ _TYPE_CATEGORY = {"roman": "light_novel", "light novel": "light_novel", "guidebo
                   "manhwa": "manhwa", "manhua": "manhwa", "webtoon": "manhwa", "bd": "bd", "comics": "bd", "comic": "bd"}
 
 
-def check_reference(values):
-    """Validation d'un barème saisi (PUT /api/settings) : catégories connues, prix 0 < p ≤ 1000."""
-    if values is None:
-        return values
-    unknown = sorted(set(values) - set(CATEGORIES))
-    if unknown:
-        raise ValueError(f"Catégorie(s) inconnue(s) : {', '.join(unknown)} (attendu : {', '.join(CATEGORIES)}).")
-    if any(not 0 < float(v) <= 1000 for v in values.values()):
-        raise ValueError("Prix de référence entre 0 et 1000 €.")
-    return {k: round(float(v), 2) for k, v in values.items()}
-
-
-def reference(settings):
-    stored = settings.get("price_reference") or {}
+def reference(settings=None):
+    """Barème fixe (dernier recours, daté REFERENCE_DATE). Il n'est plus modifiable : une valeur
+    `price_reference` encore enregistrée par une ancienne version est ignorée."""
     base = db.DEFAULT_SETTINGS["price_reference"]
-    return {k: float(stored.get(k, base[k])) for k in CATEGORIES}
+    return {k: float(base[k]) for k in CATEGORIES}
 
 
 def _has(text, words):
@@ -90,8 +82,8 @@ class Prices:
 
     def __init__(self, connection, cat):
         self.cat = cat
-        self.reference = reference(cat.settings)
-        self.reference_date = REFERENCE_DATE if self.reference == reference({}) else None
+        self.reference = reference()
+        self.reference_date = REFERENCE_DATE
         shop_ids = {s["id"] for s in pricing.price_shops(cat.settings.get("shops") or [])}
         self.shops = {}
         for r in connection.execute("SELECT volume_id, shop, price, url, fetched_at FROM prices "
@@ -113,10 +105,20 @@ class Prices:
         if found:
             return {**common, "price": round(found["price"], 2), "source": f"boutique:{found['shop']}",
                     "source_kind": "boutique", "date": found["fetched_at"], "url": found["url"], "estimated": False}
+        edition = self.cat.editions.get(volume["edition_id"])
+        official = self.cat.official_of(volume)
+        if official and official[1] == catalog_module.OFFICIAL_BNF:
+            return {**common, "price": official[0], "source": "editeur:bnf", "source_kind": "editeur",
+                    "date": None, "url": None, "estimated": False}
         book = self.books.get(volume.get("isbn") or "")
         if book:
             return {**common, "price": round(book["price"], 2), "source": "googlebooks", "source_kind": "googlebooks",
                     "date": book["fetched_at"], "url": None, "estimated": False}
+        if edition and key not in ("collector", "coffret"):
+            price, label = self.cat.unit_price(edition)
+            if "(prix éditeur)" in label:
+                return {**common, "price": round(price, 2), "source": "estimation", "source_kind": "estimation",
+                        "label": label, "date": None, "url": None, "estimated": True}
         return {**common, "price": self.reference[key], "source": f"bareme:{key}", "source_kind": "bareme",
                 "date": self.reference_date, "url": None, "estimated": True}
 
@@ -216,15 +218,16 @@ def compute(connection, cat=None, group="categorie", volume_ids=None, lines=None
     for item in by_source.values():
         item["value"] = round(item["value"], 2)
     owned = sum(s["count"] for s in by_source.values())
-    known = owned - by_source["bareme"]["count"]
+    # Prix observé = boutique, prix éditeur BnF ou Google Books ; l'estimation (moyenne éditeur) n'en est pas un.
+    known = owned - by_source["bareme"]["count"] - by_source["estimation"]["count"]
     return {
         "paid_total": paid_total,
         "estimated_value": round(estimated_value, 2),
         "difference": round(estimated_value - paid_total, 2),
         "owned": owned,
         "by_source": by_source,
-        # Tomes sans prix observé (ni boutique ni Google Books) : valeur du barème seulement.
-        "unknown": by_source["bareme"]["count"],
+        # Tomes sans prix observé : valeur estimée (moyenne des prix éditeur) ou barème.
+        "unknown": by_source["bareme"]["count"] + by_source["estimation"]["count"],
         "coverage": round(100 * known / owned) if owned else 0,
         "group": group,
         "groups": rows,

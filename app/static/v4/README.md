@@ -17,6 +17,7 @@ v4/
     search.js        recherche unifiée (une seule implémentation)
     state.js         état de vue par route (sessionStorage) + défilement
     ui.js            composants (renvoient des éléments DOM)
+    calendar.js      calendrier mensuel (MonthCalendar) et bouton Masquer / Afficher (CalendarToggle)
     format.js        euros, dates, pluriels, intervalles
     offline.js       service worker, instantané IndexedDB, file d'écritures, purge à la déconnexion
   pages/<nom>.js     une page par module
@@ -139,6 +140,7 @@ Un ISBN seul est reconnu. **Ne pas réimplémenter de filtre texte dans une page
 | `Notice` | `Notice({ tone: "info"\|"warn"\|"ok", text, children }, ...enfants)` |
 | `PageHead` | `PageHead({ title, subtitle, actions: [nœuds], back: { href, label } })` |
 | `SectionHead` | `SectionHead({ title, action })` |
+| `MonthCalendar` (`core/calendar.js`) | `MonthCalendar({ month: "AAAA-MM", events: [{ date, tone: "unreleased"\|"preorder"\|"ordered" }], selected, onSelectDay(iso\|null), onMonthChange(ym), today, compact, label })` ; `CalendarToggle({ shown, onToggle, controls })` |
 
 Formats (`core/format.js`) : `num`, `eur(v, {round})`, `date(iso, {style, year})`, `dateNum`,
 `dateTime`, `month`, `relative`, `plural(n, sing, plur)`, `percent`, `ranges`, `bytes`.

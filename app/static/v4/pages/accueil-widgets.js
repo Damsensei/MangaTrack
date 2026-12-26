@@ -11,6 +11,8 @@ import { href } from "../core/router.js";
 import { Button, Cover, Notice, Tag, h, toast } from "../core/ui.js";
 import { date, eur, num, plural, ranges, relative } from "../core/format.js";
 import { Split } from "../charts.js";
+import { CalendarToggle, MonthCalendar, calendarDate } from "../core/calendar.js";
+import { getPref, setPref } from "./accueil-prefs.js";
 
 // ------------------------------------------------------------------ utilitaires
 const pad = (n) => String(n).padStart(2, "0");
@@ -136,27 +138,72 @@ async function acheter(src) {
 
 // ------------------------------------------------------------------ Prochaines sorties (14 jours)
 const UPCOMING_DAYS = 14;
-function sorties() {
+const CAL_PREF = "calendar.home";
+/** Mois affiché et jour choisi du mini-calendrier : gardés quand le widget se recharge. */
+const homeCal = { month: null, selected: null };
+const releaseTone = (st) => (st === "precommande" ? "preorder" : st === "commande" ? "ordered" : "unreleased");
+
+function releaseShelf(rows) {
+  return Shelf(rows.slice(0, 5).map((v) => {
+    const st = store.volumeState(v).state;
+    const tag = st === "precommande" ? Tag("Précommandé", { tone: "ordered", icon: "clock" })
+      : st === "commande" ? Tag("Commandé", { tone: "ordered", icon: "package" })
+        : Tag("À réserver", { tone: "unreleased", icon: "calendar" });
+    return { cover: v.image, title: v.series, number: v.number, label: `${v.series} — t. ${v.number}`, sub: `${date(v.release_date, { year: false })} · ${relative(v.release_date)}`, link: volumeHref(v.id), action: tag };
+  }));
+}
+
+async function sorties() {
   const from = today();
   const to = addDays(from, UPCOMING_DAYS);
-  const rows = store.volumes().filter((v) => {
-    if (!v.release_date || v.release_date < from || v.release_date > to || v.state === "possede") return false;
+  // Toutes les sorties à venir (le calendrier peut avancer de plusieurs mois), dont les 14 prochains jours.
+  const all = store.volumes().filter((v) => {
+    if (!v.release_date || v.release_date < from || v.state === "possede") return false;
     const st = store.volumeState(v).state;
     return store.edition(v.edition_id)?.following === "suivie" || st === "precommande" || st === "commande";
   }).sort((a, b) => a.release_date.localeCompare(b.release_date));
-  const body = [];
-  if (!rows.length) body.push(h("p", { class: "muted", text: `Aucune sortie dans les ${UPCOMING_DAYS} prochains jours pour vos séries suivies.` }));
-  else {
-    body.push(Shelf(rows.slice(0, 5).map((v) => {
-      const st = store.volumeState(v).state;
-      const tag = st === "precommande" ? Tag("Précommandé", { tone: "ordered", icon: "clock" })
-        : st === "commande" ? Tag("Commandé", { tone: "ordered", icon: "package" })
-          : Tag("À réserver", { tone: "unreleased", icon: "calendar" });
-      return { cover: v.image, title: v.series, number: v.number, label: `${v.series} — t. ${v.number}`, sub: `${date(v.release_date, { year: false })} · ${relative(v.release_date)}`, link: volumeHref(v.id), action: tag };
-    })));
-    if (rows.length > 5) body.push(h("p", { class: "small muted", text: `Et ${plural(rows.length - 5, "autre sortie", "autres sorties")}.` }));
+  const rows = all.filter((v) => v.release_date <= to);
+  let shown = true;
+  try { shown = (await getPref(CAL_PREF, true)) !== false; } catch { /* visible par défaut */ }
+  if (homeCal.selected && !all.some((v) => v.release_date === homeCal.selected)) homeCal.selected = null;
+
+  const box = h("div", { class: "home-releases" });
+  const listSlot = h("div", { class: "home-releases-list" });
+  function drawList() {
+    const day = homeCal.selected;
+    const picked = day ? all.filter((v) => v.release_date === day) : rows;
+    const out = [];
+    if (day) {
+      out.push(h("div", { class: "home-releases-day", role: "status" },
+        h("p", {}, h("b", { text: `Sorties du ${calendarDate(day)}` }), h("span", { class: "muted", text: ` · ${plural(picked.length, "tome")}` })),
+        Button({ label: `Les ${UPCOMING_DAYS} prochains jours`, icon: "x", variant: "ghost", size: "small", onClick: () => { homeCal.selected = null; draw(); } })));
+    }
+    if (!picked.length) out.push(h("p", { class: "muted", text: `Aucune sortie dans les ${UPCOMING_DAYS} prochains jours pour vos séries suivies.` }));
+    else {
+      out.push(releaseShelf(picked));
+      if (picked.length > 5) out.push(h("p", { class: "small muted", text: `Et ${plural(picked.length - 5, "autre sortie", "autres sorties")}.` }));
+    }
+    listSlot.replaceChildren(...out);
   }
-  return { body, count: rows.length, actions: [Button({ label: "Calendrier des sorties", icon: "calendar", href: "#/achats/calendrier" })] };
+  function draw() {
+    const cal = shown ? MonthCalendar({
+      month: homeCal.month, selected: homeCal.selected, today: from, compact: true, label: "Prochaines sorties",
+      events: all.map((v) => ({ date: v.release_date, tone: releaseTone(store.volumeState(v).state) })),
+      onMonthChange: (ym) => { homeCal.month = ym; },
+      onSelectDay: (d) => { homeCal.selected = d; drawList(); },
+    }) : null;
+    if (cal) cal.id = "cal-home";
+    box.replaceChildren(CalendarToggle({ shown, controls: shown ? "cal-home" : null, onToggle: (next) => {
+      shown = next;
+      if (!next) homeCal.selected = null;
+      draw();
+      box.querySelector(".mcal-toggle")?.focus();
+      setPref(CAL_PREF, next).then((where) => { if (where !== "serveur") toast("Choix enregistré sur cet appareil seulement (serveur injoignable).", { tone: "info" }); });
+    } }), cal, listSlot);
+    drawList();
+  }
+  draw();
+  return { body: [box], count: rows.length, actions: [Button({ label: "Calendrier des sorties", icon: "calendar", href: "#/achats/calendrier" })] };
 }
 
 // ------------------------------------------------------------------ Engagé (commandes + précommandes)

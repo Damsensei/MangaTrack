@@ -1,6 +1,8 @@
 /* Achats › Calendrier (lot L5) : sorties à venir des séries suivies (par semaine ou par mois),
    précommande en un geste, prévisionnel 12 mois (serveur : sorties estimées + précommandes engagées)
-   et abonnement .ics (/api/calendar, adresse secrète révocable). */
+   et abonnement .ics (/api/calendar, adresse secrète révocable).
+   Calendrier mensuel (core/calendar.js) à côté de la liste (au-dessus sur téléphone) : un jour
+   choisi filtre la liste ; masquable, choix mémorisé dans les préférences (`calendar.achats`). */
 
 import * as store from "../core/store.js";
 import { get, send } from "../core/api.js";
@@ -9,6 +11,14 @@ import { href } from "../core/router.js";
 import { Button, Cover, EmptyState, Field, Notice, Segmented, Tag, guard, h, input, toast } from "../core/ui.js";
 import { date, eur, month as fmtMonth, num, plural } from "../core/format.js";
 import { PriceTag, fetchOverview, preorderVolume, today } from "./achats-common.js";
+import { CalendarToggle, MonthCalendar, calendarDate } from "../core/calendar.js";
+import { getPref, setPref } from "./accueil-prefs.js";
+
+const CAL_PREF = "calendar.achats";
+/** Ton de pastille du calendrier selon l'état du tome (docs/DESIGN-SYSTEM.md §6). */
+export function releaseTone(st) {
+  return st === "precommande" ? "preorder" : st === "commande" ? "ordered" : "unreleased";
+}
 
 function weekStart(iso) {
   const d = new Date(`${iso}T00:00:00`);
@@ -34,8 +44,14 @@ export function render(body) {
     return { dated, undated };
   }
 
+  let calShown = true;
+  let selectedDay = null;
+  let calMonth = null;
+
   function drawList() {
-    const { dated, undated } = upcoming();
+    const { dated: all, undated } = upcoming();
+    if (selectedDay && !all.some((v) => v.release_date === selectedDay)) selectedDay = null;
+    const dated = selectedDay ? all.filter((v) => v.release_date === selectedDay) : all;
     const shown = dated.slice(0, view.limit);
     const groups = new Map();
     for (const v of shown) {
@@ -44,6 +60,11 @@ export function render(body) {
       groups.get(key).push(v);
     }
     const section = h("section", { class: "stack", dataset: { testid: "calendrier-sorties" } });
+    if (selectedDay) {
+      section.append(h("div", { class: "cal-day-filter", role: "status" },
+        h("p", {}, h("b", { text: `Sorties du ${calendarDate(selectedDay)}` }), h("span", { class: "muted", text: ` · ${plural(dated.length, "tome")}` })),
+        Button({ label: "Toutes les sorties", icon: "x", variant: "ghost", size: "small", onClick: () => { selectedDay = null; draw(); } })));
+    }
     if (!dated.length) section.append(EmptyState({ icon: "calendar", title: "Aucune sortie annoncée", text: "Les sorties datées des séries que vous suivez apparaîtront ici." }));
     for (const [key, vols] of groups) {
       const title = view.by === "semaine" ? `Semaine du ${date(key, { year: false })}` : new Date(`${key}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
@@ -53,7 +74,7 @@ export function render(body) {
         h("ul", { class: "todo-list" }, vols.map(row))));
     }
     if (dated.length > shown.length) section.append(Button({ label: `Afficher plus (${plural(dated.length - shown.length, "restante")})`, variant: "ghost", onClick: () => { view.limit += 60; setView("achats-calendrier", { limit: view.limit }); draw(); } }));
-    if (undated.length) section.append(Notice({ text: `${plural(undated.length, "tome annoncé", "tomes annoncés")} sans date de sortie (non comptés dans le prévisionnel).` }));
+    if (undated.length && !selectedDay) section.append(Notice({ text: `${plural(undated.length, "tome annoncé", "tomes annoncés")} sans date de sortie (non comptés dans le prévisionnel).` }));
     return section;
   }
 
@@ -114,21 +135,43 @@ export function render(body) {
     paint(info.token);
   }
 
+  function calendar() {
+    const events = upcoming().dated.map((v) => ({ date: v.release_date, tone: releaseTone(store.volumeState(v).state) }));
+    return h("aside", { id: "cal-achats", class: "cal-aside card", "aria-label": "Calendrier des sorties" },
+      MonthCalendar({
+        month: calMonth, events, selected: selectedDay, today: today(),
+        onMonthChange: (ym) => { calMonth = ym; },
+        onSelectDay: (day) => { selectedDay = day; listSlot.replaceChildren(drawList()); },
+      }));
+  }
+
+  const listSlot = h("div", { class: "cal-list" });
+  function toggleCalendar(next) {
+    calShown = next;
+    if (!next) selectedDay = null;
+    draw();
+    host.querySelector(".mcal-toggle")?.focus();
+    setPref(CAL_PREF, next).then((where) => { if (where !== "serveur") toast("Choix enregistré sur cet appareil seulement (serveur injoignable).", { tone: "info" }); });
+  }
+
   function draw() {
+    listSlot.replaceChildren(drawList());
     host.replaceChildren(
-      h("div", { class: "row-between" },
+      h("div", { class: "row-between cal-toolbar" },
         Segmented({ label: "Regrouper", value: view.by, options: [{ value: "semaine", label: "Par semaine" }, { value: "mois", label: "Par mois" }], onChange: (v) => { view.by = v; setView("achats-calendrier", { by: v }); draw(); } }),
         // Planning des sorties envoyé sur Discord (webhook de Paramètres › Notifications).
-        Button({ label: "Envoyer sur Discord", icon: "bell", variant: "ghost", size: "small", onClick: (e) => guard(e.currentTarget, async () => {
+        h("div", { class: "btn-row cal-toolbar-actions" }, Button({ label: "Envoyer sur Discord", icon: "bell", variant: "ghost", size: "small", onClick: (e) => guard(e.currentTarget, async () => {
           const r = await send("/api/notify/digest", "POST", {}, { noQueue: true });
           toast(r.sent ? "Planning des sorties envoyé sur Discord." : "Aucune sortie à annoncer pour l'instant.", { tone: "success" });
-        }) })),
-      drawList(),
+        }) }),
+        CalendarToggle({ shown: calShown, controls: calShown ? "cal-achats" : null, onToggle: toggleCalendar }))),
+      h("div", { class: ["cal-layout", calShown && "has-calendar"] }, calShown ? calendar() : null, listSlot),
       forecastEl,
       icsEl);
   }
 
-  draw();
+  // Préférence lue avant le premier dessin (cache après le premier appel) : pas de calendrier qui clignote.
+  getPref(CAL_PREF, true).then((v) => { calShown = v !== false; }, () => {}).finally(draw);
   drawForecast();
   drawIcs();
   const off = store.subscribe(() => { draw(); drawForecast(); }, "todos");

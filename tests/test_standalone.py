@@ -14,7 +14,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, backup, config, connectors, db, main, migrations, sync  # noqa: E402
+from app import auth, backup, config, connectors, db, main, migrations, sync, timeutil  # noqa: E402
 from tests import fixtures as fx  # noqa: E402
 from tests.test_features import Base, H  # noqa: E402
 
@@ -116,6 +116,7 @@ class MigrationTests(unittest.TestCase):
             self.assertIsNone(connection.execute("SELECT 1 FROM sqlite_master WHERE name='connectors'").fetchone())
 
     def test_fresh_install_has_every_connector_disabled_and_no_network(self):
+        """Seules les sources de base (BnF, prix éditeur) sont actives ; aucune n'est appelée par ces routes."""
         config.MANGACOLLEC_USER = ""
         config.ADMIN_HASH = auth.hash_password("motdepasse")
         config.SESSION_SECRET, config.COOKIE_SECURE = "z" * 40, False
@@ -127,7 +128,8 @@ class MigrationTests(unittest.TestCase):
             with TestClient(main.app) as client:
                 client.post("/api/login", json={"username": "admin", "password": "motdepasse"}, headers=H)
                 listed = client.get("/api/connectors").json()
-                self.assertTrue(listed and not any(c["enabled"] for c in listed), listed)
+                self.assertTrue(listed and not any(c["enabled"] for c in listed if not c["always_on"]), listed)
+                self.assertEqual({c["id"] for c in listed if c["enabled"]}, {"bnf"})
                 created = client.post("/api/local/series/create", headers=H, json={
                     "title": "Série maison", "publisher": "Indé", "released": 4, "owned": "1-2", "status": "en_cours"}).json()
                 self.assertEqual(client.get("/api/data").status_code, 200)
@@ -384,15 +386,20 @@ class ReadingTests(Base):
 
 
 class PricingTests(Base):
-    def test_publisher_price_learned_and_applied(self):
-        for volume_id, price in (("v-n1", 6.9), ("v-n2", 7.1), ("v-n3", 7.3)):
-            self.client.put(f"/api/volumes/{volume_id}/personal", headers=H, json={"paid_price": price})
-        learned = self.client.get("/api/prices/learn").json()
-        kana = {r["name"]: r for r in learned["publishers"]}["Kana"]
-        self.assertEqual((kana["median"], kana["samples"]), (7.1, 3))
-        self.client.put("/api/settings", headers=H, json={"price_by_publisher": {"Kana": kana["median"]}})
-        volume = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}["v-o2"]
-        self.assertEqual((volume["price_new"], volume["price_source"]), (7.1, "prix moyen Kana"))
+    def test_publisher_official_price_applied_and_settings_ignored(self):
+        """Prix éditeur officiels (BnF) de 3 tomes Kana : un tome d'une autre édition Kana sans prix
+        prend leur médiane ; les anciens prix par défaut modifiables ne sont plus lus."""
+        from app import catalog
+        with db.session() as connection:
+            cat = catalog.Catalog(connection)
+            for volume_id, price in (("v-n1", 6.9), ("v-n2", 7.1), ("v-n3", 7.3)):
+                connection.execute("INSERT INTO official_prices(isbn, status, price, currency, fetched_at) VALUES(?,?,?,?,?)",
+                                   (catalog.isbn_key(cat.volumes[volume_id]["isbn"]), "ok", price, "EUR", timeutil.now_iso()))
+            db.set_setting(connection, "price_by_publisher", {"Kana": 99})
+        volumes = {v["id"]: v for v in self.client.get("/api/data").json()["volumes"]}
+        self.assertEqual((volumes["v-n2"]["price_new"], volumes["v-n2"]["price_source"]), (7.1, "editeur:bnf"))
+        self.assertEqual((volumes["v-o2"]["price_new"], volumes["v-o2"]["price_source"]), (7.1, "prix moyen Kana (prix éditeur)"))
+        self.assertEqual(self.client.get("/api/prices/learn").status_code, 404)
 
     def test_direct_buy_link_by_isbn10(self):
         from app import shops

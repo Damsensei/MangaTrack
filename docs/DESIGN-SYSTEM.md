@@ -182,6 +182,7 @@ si paru ; sinon non paru (`a_paraitre`, `date_inconnue`, `non_suivi`).
 - **Modal** : formulaires courts et confirmations uniquement. **Sheet** : panneau latéral 480 px (≥ 768) / feuille du bas (mobile) — fiche tome. Les deux sont des `<dialog>` modaux.
 - **Notice** : message contextuel (info / avertissement / succès). **Section** : titre + filet vertical d'encre + séparateur.
 - **Graphiques** (`charts.js`, §2 bis) : `BarChart` (histogramme ou aire, hauteur 200 px), `HBars`, `StackBar` (barre 100 %, règle graduée), `Donut`, `Ring`, `Sparkline`, `StatTile` (+ mini-courbe), `Split` (budget). Libellés 12 px non mis à l'échelle, valeurs inscrites avec parcimonie, grille `--border`. Couleur : `color: 1..8` (palette `--viz-*`) ou un état (`"read"`, `"missing"`…).
+- **Calendrier mensuel** (`MonthCalendar`, `core/calendar.js`) : grille lundi → dimanche, jour = bouton ≥ 40 px avec `aria-label` complet, aujourd'hui cerclé d'encre, sélection `--brand-soft` + contour `--brand`, pastilles d'état (à réserver : hachures + contour `--st-unreleased` ; précommandé : pointillé `--st-ordered` ; commandé : plein `--st-ordered`), légende des seuls états présents. Toujours masquable (`CalendarToggle`, choix mémorisé).
 - **Stats › Vue d'ensemble** : tableau de bord de blocs choisis, ordonnés et masqués par l'utilisateur (« Personnaliser » : cases, ↑ ↓, glisser-déposer) ; préférence `stats_blocks` de `/api/preferences` (`pages/stats-blocks.js`).
 
 ## 8. Interactions

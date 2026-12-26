@@ -254,7 +254,7 @@ export function render(root, params, ctx) {
     }
     const item = (label, value, note, tone) => h("div", { class: "serie-spend-item", dataset: { tone } },
       h("dt", { text: label }), h("dd", {}, h("span", { class: "num", text: value }), note ? h("small", { class: "serie-spend-note", text: note }) : null));
-    const observed = worth ? worth.count - (worth.by_source?.bareme?.count || 0) : 0;
+    const observed = worth ? worth.count - (worth.by_source?.bareme?.count || 0) - (worth.by_source?.estimation?.count || 0) : 0;
     spend.replaceChildren(...[
       paid ? item("Payé", eur(paid.paid || 0), paid.lines ? plural(paid.lines, "ligne au registre", "lignes au registre") : "aucun achat enregistré", "paid") : null,
       worth?.count ? item("Valeur estimée", eur(worth.value || 0), `estimation · ${coverageText(worth.count ? (100 * observed) / worth.count : 0)}`, "value") : null,
