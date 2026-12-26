@@ -4,8 +4,20 @@
 
 - **Mode ordinateur** (grand écran et souris) : barre latérale complète avec les sous-écrans de Collection,
   Achats, Statistiques et Paramètres (les onglets de page disparaissent), pastille du nombre d'écarts à
-  arbitrer. Une fiche série s'ouvre dans un **panneau à droite** sans quitter la liste ; ↑/↓ (ou j/k)
-  passent à la série précédente ou suivante, Échap ferme. Tablette et téléphone gardent l'affichage actuel.
+  arbitrer, barre qui reste visible au défilement, contenu sur **toute la largeur** de l'écran.
+  Tablette et téléphone gardent l'affichage actuel.
+- **Détail d'un tome sous la grille** (tablette et ordinateur) : cliquer un tome affiche son détail juste
+  sous la grille de son édition, la case du tome est encadrée ; un autre clic change de tome, « ✕ » ferme.
+  Sur téléphone, le détail reste un volet qui monte du bas. Les fiches s'ouvrent en pleine page (plus de
+  volet latéral).
+- **Paramètres › Signaler un problème** : rapport de bug ou idée (titre, description, étapes, résultat
+  attendu, informations techniques facultatives et visibles avant l'envoi), gardé dans MangaTrack
+  (migration v14, table `bug_reports`, incluse dans les sauvegardes). Chaque rapport, ou tous, se
+  télécharge en Markdown, part par e-mail (SMTP configuré, sinon votre messagerie) ou s'ouvre en ticket
+  GitHub prérempli ; « Marquer traité » quand c'est corrigé.
+- Boutique **Decitre retirée** (fermée), y compris des listes de boutiques déjà enregistrées.
+- Favori « Envoyer à MangaTrack » : lit aussi le prix affiché des pages sans données produit (Amazon,
+  FNAC…), l'ISBN dans le texte de la page et l'ASIN dans l'adresse Amazon.
 - **Accueil restructuré** : bande de chiffres clés (séries, tomes possédés, à lire, manquants, à paraître),
   puis quatre rubriques titrées : À lire, Budget et achats, Compléter ma collection, Suivi. La
   personnalisation (masquer, réordonner) se fait à l'intérieur de chaque rubrique.

@@ -61,6 +61,7 @@ export const TREE = [
     { label: "Notifications", path: "/parametres/notifications" },
     { label: "Connecteurs", path: "/parametres/connecteurs" },
     { label: "Application et mises à jour", path: "/parametres/application" },
+    { label: "Signaler un problème", path: "/parametres/rapport" },
     { label: "Apparence", path: "/parametres/apparence" },
     { label: "Compte", path: "/parametres/compte" },
     { label: "Avancé", path: "/parametres/avance" },

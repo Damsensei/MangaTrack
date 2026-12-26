@@ -95,3 +95,10 @@ Suites possibles : choix de l'édition dans « Ajouter à mes achats » quand un
 | P2 | Applications Android et iPhone (coque native) | publiées sur les stores, scan natif, notifications | comptes développeur à ouvrir |
 | P2 | Publier des versions (releases) GitHub numérotées | `GET /api/system/update` trouve la version courante | aucune release ni étiquette publiée à ce jour |
 | P2 | Pastille « mise à jour disponible » dans la navigation | visible sans ouvrir Paramètres | le message au démarrage suffit pour l'instant |
+
+## Retours du 26 décembre 2026 (suite)
+
+| Prio | Élément | Critère d'acceptation | Motif du report |
+| --- | --- | --- | --- |
+| P2 | Bouton « Signaler » sur les écrans d'erreur | ouvre Paramètres › Signaler un problème avec l'erreur préremplie | — |
+| P2 | Vérifier le favori sur les vraies pages Amazon, FNAC, BDfugue, Cultura | prix et ISBN reconnus sur une fiche produit de chaque site | à faire par l'utilisateur dans son navigateur |

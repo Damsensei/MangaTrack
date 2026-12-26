@@ -262,8 +262,21 @@ def _v13(connection):
     """)
 
 
+def _v14(connection):
+    """Rapports de bug et idées (app/reports.py) : rédigés dans Paramètres › Signaler un problème,
+    gardés pour être exportés (Markdown), envoyés par e-mail ou ouverts en ticket GitHub.
+    kind : bug | idee ; status : ouvert | traite ; context : informations techniques jointes (JSON)."""
+    _script(connection, """
+    CREATE TABLE IF NOT EXISTS bug_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '', steps TEXT NOT NULL DEFAULT '', expected TEXT NOT NULL DEFAULT '',
+        context TEXT, status TEXT NOT NULL DEFAULT 'ouvert', created_at TEXT NOT NULL, updated_at TEXT
+    )
+    """)
+
+
 MIGRATIONS = [(1, _v1), (2, _v2), (3, _v3), (4, _v4), (5, _v5), (6, _v6), (7, _v7), (8, _v8), (9, _v9), (10, _v10),
-              (11, _v11), (12, _v12), (13, _v13)]
+              (11, _v11), (12, _v12), (13, _v13), (14, _v14)]
 LATEST = MIGRATIONS[-1][0]
 
 

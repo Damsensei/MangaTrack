@@ -14,6 +14,7 @@ import {
 } from "../core/ui.js";
 import { date, dateTime, num, plural } from "../core/format.js";
 import { BookmarkletCard } from "./capture.js";
+import { clientContext } from "../core/diagnostics.js";
 
 const SECTIONS = [
   { id: "donnees", label: "Ma collection et données", hint: "Importer, exporter, sauvegarder, partager", icon: "database", render: renderData },
@@ -23,6 +24,7 @@ const SECTIONS = [
   { id: "ecarts", label: "Écarts entre sources", hint: "Comparer MangaTrack et les sites synchronisés", icon: "sync", render: renderDiffs },
   { id: "apparence", label: "Apparence", hint: "Thème clair, sombre ou automatique", icon: "palette", render: renderAppearance },
   { id: "application", label: "Application et mises à jour", hint: "Version, mises à jour, téléphone, mobile (à venir)", icon: "download", render: renderApplication },
+  { id: "rapport", label: "Signaler un problème", hint: "Rapport de bug ou idée, à télécharger ou envoyer", icon: "alert", render: renderReports },
   { id: "compte", label: "Compte", hint: "Mot de passe, déconnexion", icon: "user", render: renderAccount },
   { id: "avance", label: "Avancé", hint: "Système, journal, intégrations", icon: "terminal", render: renderAdvanced },
 ];
@@ -746,6 +748,113 @@ async function renderAccount() {
   const logout = card("Session", "La déconnexion efface aussi la copie hors ligne enregistrée sur cet appareil.",
     h("div", {}, Button({ label: "Se déconnecter", icon: "logout", variant: "danger", onClick: (e) => guard(e.currentTarget, () => offline.logout()) })));
   return [account, logout];
+}
+
+// ------------------------------------------------------------------ Signaler un problème
+const REPORT_KINDS = { bug: "Bug", idee: "Idée" };
+const MAILTO_MAX = 1800;   // au-delà, certains logiciels de messagerie tronquent le lien mailto
+const ISSUE_MAX = 6000;    // longueur raisonnable d'une adresse de ticket GitHub prérempli
+
+function reportText(r) {
+  const parts = [`[${REPORT_KINDS[r.kind] || r.kind}] ${r.title}`, ""];
+  if (r.description) parts.push(r.description, "");
+  if (r.steps) parts.push("Étapes pour reproduire :", r.steps, "");
+  if (r.expected) parts.push("Résultat attendu :", r.expected, "");
+  if (r.context) parts.push("Informations techniques :", JSON.stringify(r.context, null, 2));
+  return parts.join("\n");
+}
+const shorten = (text, max) => (text.length > max ? `${text.slice(0, max)}\n\n(texte tronqué : rapport complet dans le fichier téléchargé)` : text);
+
+function issueUrl(repo, r) {
+  const body = shorten(reportText(r).split("\n").slice(2).join("\n"), ISSUE_MAX);
+  const label = r.kind === "bug" ? "bug" : "enhancement";
+  return `https://github.com/${repo}/issues/new?${new URLSearchParams({ title: r.title, body, labels: label })}`;
+}
+const mailtoUrl = (to, r) => `mailto:${encodeURIComponent(to || "")}?${new URLSearchParams({ subject: `MangaTrack : ${r.title}`, body: shorten(reportText(r), MAILTO_MAX) }).toString().replace(/\+/g, "%20")}`;
+
+async function mailReports(button, data, ids, redraw) {
+  const field = input({ name: "to", type: "email", value: data.mail_default_to || "", required: true, autocomplete: "email" });
+  const choice = await Modal({ title: "Envoyer par e-mail", content: h("div", { class: "stack-s" },
+    Field({ label: "Destinataire", control: field, help: "Le rapport est joint en fichier Markdown." })),
+  actions: [{ label: "Annuler", variant: "ghost", value: false }, { label: "Envoyer", variant: "primary", icon: "mail", value: true }] }).closed;
+  const to = choice === true ? field.value.trim() : "";
+  if (!to) return;
+  await guard(button, () => send("/api/reports/mail", "POST", { to: [to], ids }), { success: `Envoyé à ${to}.` });
+  redraw?.();
+}
+
+function ReportForm(redraw) {
+  let kind = "bug";
+  let preview = null;
+  const title = input({ name: "title", required: true, minlength: "3", maxlength: "160", placeholder: "Ex. La recherche « Boruto tome 4 » ne trouve rien" });
+  const description = textarea({ name: "description", rows: "4", maxlength: "8000", placeholder: "Ce qui se passe, ce que vous faisiez juste avant." });
+  const steps = textarea({ name: "steps", rows: "3", maxlength: "4000", placeholder: "1. Ouvrir…\n2. Cliquer sur…" });
+  const expected = textarea({ name: "expected", rows: "2", maxlength: "4000" });
+  const bugOnly = h("div", { class: "form-grid" },
+    Field({ label: "Étapes pour reproduire (facultatif)", control: steps }),
+    Field({ label: "Ce que vous attendiez (facultatif)", control: expected }));
+  let withContext = true;
+  const previewBox = h("pre", { class: "release-notes report-context" });
+  const details = h("details", { class: "disclosure" }, h("summary", { text: "Voir les informations jointes" }), previewBox);
+  details.addEventListener("toggle", async () => {
+    if (!details.open) return;
+    preview = preview || await get("/api/reports/context").catch(() => null);
+    previewBox.textContent = JSON.stringify({ server: preview, client: clientContext() }, null, 2);
+  });
+  const kindSwitch = Segmented({ label: "Type", value: kind, options: [{ value: "bug", label: "Un problème" }, { value: "idee", label: "Une idée" }],
+    onChange: (v) => { kind = v; bugOnly.hidden = v !== "bug"; } });
+  return card("Nouveau rapport", "Décrivez le problème ou l'idée : le rapport est gardé ici, puis vous le téléchargez, l'envoyez par e-mail ou l'ouvrez en ticket GitHub pour la prochaine version.",
+    form(async (_data, button, el) => {
+      const ok = await guard(button, () => send("/api/reports", "POST", {
+        kind, title: title.value.trim(), description: description.value.trim(),
+        steps: kind === "bug" ? steps.value.trim() : "", expected: kind === "bug" ? expected.value.trim() : "",
+        include_context: withContext, client: withContext ? clientContext() : null,
+      }), { success: "Rapport enregistré : choisissez maintenant comment l'envoyer." });
+      if (ok) { el.reset(); redraw(); }
+    }, kindSwitch,
+    Field({ label: "Titre", control: title }),
+    Field({ label: "Description", control: description }),
+    bugOnly,
+    Check({ label: "Joindre les informations techniques (version, appareil, erreurs récentes ; ni mot de passe ni contenu de la collection)", checked: true, onChange: (v) => { withContext = v; details.hidden = !v; } }),
+    details,
+    h("div", { class: "form-actions" }, submit("Enregistrer le rapport"))));
+}
+
+function ReportList(data, redraw) {
+  const items = data.items || [];
+  if (!items.length) return card("Mes rapports", null, h("p", { class: "small muted", text: "Aucun rapport pour l'instant." }));
+  const open = items.filter((r) => r.status === "ouvert");
+  const all = items.map((r) => r.id).join(",");
+  const tools = h("div", { class: "btn-row" },
+    Button({ label: "Tout télécharger", icon: "download", onClick: (e) => guard(e.currentTarget, () => download(`/api/reports/export.md?ids=${all}`, "mangatrack-rapports.md")) }),
+    data.mail ? Button({ label: "Tout envoyer par e-mail", icon: "mail", onClick: (e) => mailReports(e.currentTarget, data, items.map((r) => r.id)) }) : null);
+  const row = (r) => h("li", { class: "list-row report-row" },
+    h("div", { class: "list-row-main" },
+      h("div", { class: "row" }, h("strong", { text: r.title }), Tag(REPORT_KINDS[r.kind] || r.kind, { tone: r.kind === "bug" ? "missing" : "unreleased" }),
+        r.status === "traite" ? Tag("Traité", { tone: "read", icon: "check" }) : null),
+      h("small", { text: `N° ${r.id} · ${dateTime(r.created_at)}${r.context ? " · infos techniques jointes" : ""}` })),
+    h("div", { class: "btn-row" },
+      Button({ label: "Télécharger", icon: "download", size: "small", onClick: (e) => guard(e.currentTarget, () => download(`/api/reports/export.md?ids=${r.id}`, `mangatrack-rapport-${r.id}.md`)) }),
+      data.mail
+        ? Button({ label: "E-mail", icon: "mail", size: "small", onClick: (e) => mailReports(e.currentTarget, data, [r.id]) })
+        : Button({ label: "E-mail", icon: "mail", size: "small", href: mailtoUrl(data.mail_default_to, r) }),
+      Button({ label: "Ticket GitHub", icon: "external", size: "small", href: issueUrl(data.repo, r), attrs: { target: "_blank", rel: "noopener noreferrer" } }),
+      Button({ label: r.status === "traite" ? "Rouvrir" : "Marquer traité", variant: "ghost", size: "small",
+        onClick: (e) => guard(e.currentTarget, async () => { await send(`/api/reports/${r.id}`, "PATCH", { status: r.status === "traite" ? "ouvert" : "traite" }); redraw(); }) }),
+      Button({ label: `Supprimer le rapport ${r.id}`, icon: "trash", variant: "ghost", size: "small", iconOnly: true,
+        onClick: async (e) => {
+          if (!await confirmDialog({ title: "Supprimer ce rapport ?", text: `« ${r.title} » sera effacé.`, confirmLabel: "Supprimer", danger: true })) return;
+          await guard(e.currentTarget, () => send(`/api/reports/${r.id}`, "DELETE"));
+          redraw();
+        } })));
+  return card(`Mes rapports (${open.length} ouvert${open.length > 1 ? "s" : ""} sur ${items.length})`,
+    data.mail ? "L'e-mail part par le serveur (SMTP configuré), rapport joint en fichier." : "E-mail : ouvre votre messagerie avec le rapport (texte raccourci si trop long ; joignez le fichier téléchargé). Ticket GitHub : nécessite un compte GitHub.",
+    tools, h("ul", { class: "list" }, items.map(row)));
+}
+
+async function renderReports(redraw) {
+  const data = await get("/api/reports");
+  return [ReportForm(redraw), ReportList(data, redraw)];
 }
 
 // ------------------------------------------------------------------ Application et mises à jour

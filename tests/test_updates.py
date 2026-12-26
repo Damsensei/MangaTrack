@@ -1,4 +1,4 @@
-"""Vérification des mises à jour sur GitHub (app/updates.py). Aucun appel réseau : faux opener."""
+"""Vérification des mises à jour sur GitHub (app/updates.py) et boutiques retirées. Aucun appel réseau : faux opener."""
 import io
 import json
 import urllib.error
@@ -77,3 +77,15 @@ class UpdateCheckTests(Base):
         state = updates.check(force=True, opener=opener_for({"releases/latest": 404, "tags?per_page=20": 404}))
         self.assertIsNone(state["latest"])
         self.assertIsNone(state["error"])
+
+
+class RetiredShopTests(Base):
+    def test_decitre_removed_from_saved_shop_list(self):
+        from app import db
+        with db.session() as connection:
+            saved = [{"id": "bdfugue", "name": "BDfugue", "url": "https://www.bdfugue.com/?q={isbn}"},
+                     {"id": "decitre", "name": "Decitre", "url": "https://www.decitre.fr/?q={isbn}"}]
+            db.set_setting(connection, "shops", saved)
+            shops = db.all_settings(connection)["shops"]
+        self.assertEqual([s["id"] for s in shops], ["bdfugue"])
+        self.assertNotIn("decitre", [s["id"] for s in db.DEFAULT_SETTINGS["shops"]])

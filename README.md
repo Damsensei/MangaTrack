@@ -20,7 +20,7 @@ application auto-hébergée, gratuite et sans publicité.
   quoi acheter en priorité.
 - 🏪 **Mode magasin** : scannez un code-barres en librairie, MangaTrack vous dit si vous l'avez déjà.
 - 🔄 **Écarts entre sources** : MangaTrack compare votre collection à MangaCollec et vous guide pour la mettre à jour.
-- 📱 **Ordinateur et téléphone** : barre latérale et panneau de fiche sur grand écran,
+- 📱 **Ordinateur et téléphone** : barre latérale complète et pleine largeur sur grand écran,
   application installable sur le téléphone.
 - 🔒 **Rien ne sort sans votre accord** : une installation neuve ne contacte aucun site ;
   chaque connecteur s'active un par un.
@@ -30,7 +30,7 @@ application auto-hébergée, gratuite et sans publicité.
 | Je veux… | Où |
 | --- | --- |
 | Voir l'essentiel d'un coup d'œil | **Accueil** : chiffres clés, puis À lire, Budget et achats, Compléter ma collection, Suivi |
-| Parcourir mes séries | **Collection** : mur de couvertures ou liste, fiche détaillée par série (panneau à droite sur ordinateur) |
+| Parcourir mes séries | **Collection** : mur de couvertures ou liste, fiche détaillée par série, détail d'un tome affiché sous sa grille |
 | Savoir quoi lire ensuite | **Collection › Lecture** et « Continuer ma lecture » sur l'accueil |
 | Gérer mes achats | **Achats** : liste d'achats, envies, budget du mois, plan d'achat, calendrier des sorties (.ics) |
 | Ne pas racheter un tome en boutique | **Mode magasin** : scan ou « titre tome N » |
@@ -39,11 +39,12 @@ application auto-hébergée, gratuite et sans publicité.
 | Garder MangaCollec à jour | **Écarts entre sources** : choisir qui a raison, puis « Mettre à jour MangaCollec » |
 | Sauvegarder, importer, exporter | **Paramètres › Ma collection et données** (CSV, Excel, sauvegarde complète) |
 | Savoir s'il existe une nouvelle version | **Paramètres › Application et mises à jour** |
+| Signaler un bug ou proposer une idée | **Paramètres › Signaler un problème** : rapport à télécharger, envoyer par e-mail ou ouvrir en ticket GitHub |
 
 Le guide complet des écrans est dans [docs/utilisation.md](docs/utilisation.md).
 
 <p align="center">
-  <img src="docs/images/collection-fiche.png" alt="Collection avec la fiche d'une série ouverte à droite" width="70%">
+  <img src="docs/images/collection-fiche.png" alt="Fiche d'une série avec le détail d'un tome sous la grille" width="70%">
   &nbsp;
   <img src="docs/images/accueil-telephone.png" alt="Accueil sur téléphone" width="22%">
 </p>

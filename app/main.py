@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from fastapi.exceptions import RequestValidationError
 
-from . import (api_sources, api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading,
+from . import (api_sources, api_v4, auth, catalog, config, connectors, db, exports, features, ics_feed, ledger, notify, reading, reports,
                runtime, scheduler, shops, standalone, sync, timeutil, valuation)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -80,6 +80,7 @@ app.include_router(features.router)  # fonctions collectionneur v2 (app/features
 app.include_router(standalone.router)  # v3 : corrections, connecteurs, exemplaires, commandes, budget
 app.include_router(api_v4.router)  # 4.0 : registre, achat direct, fiche série, listes, préférences
 app.include_router(api_sources.router)  # 4.1 : notes, casting, liens, capture
+app.include_router(reports.router)  # rapports de bug et idées (Paramètres › Signaler un problème)
 
 
 @app.exception_handler(RequestValidationError)

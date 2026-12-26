@@ -158,7 +158,10 @@ def record(volume_id=None, isbn=None, shop_id=None, price=None, url=None, condit
 # Lecture de la page ouverte par l'utilisateur, puis ouverture de MangaTrack (navigation, pas de
 # fetch : la CSP `connect-src` des boutiques ne s'applique pas). Aucun « % » dans le code (un
 # favori `javascript:` est décodé comme une URL).
-BOOKMARKLET = """(function(){var d=document,P=null,O=null,I='';
+# Ordre de lecture du prix : données produit schema.org, balises meta, attribut itemprop="price",
+# puis prix affiché des pages sans données structurées (Amazon, FNAC). ISBN : données, meta, sinon
+# premier ISBN-13 du texte de la page ; ASIN tiré de l'adresse Amazon (/dp/…).
+BOOKMARKLET = r"""(function(){var d=document,P=null,O=null,I='';
 function T(n){var t=n&&n['@type'];return t?[].concat(t).join(' '):''}
 function W(n,f){if(!n||typeof n!='object')return;if(Array.isArray(n)){n.forEach(function(i){W(i,f)});return}f(n);
 ['@graph','mainEntity','offers','itemOffered','workExample','hasVariant'].forEach(function(k){if(n[k])W(n[k],f)})}
@@ -167,8 +170,13 @@ if(!P&&/Product|Book/.test(y))P=n;if(!O&&/Offer/.test(y)&&(n.price!=null||n.lowP
 function M(k){var e=d.querySelector('meta[property="'+k+'"],meta[name="'+k+'"]');return e?e.getAttribute('content')||'':''}
 var p=O?(O.price!=null?O.price:O.lowPrice):(M('product:price:amount')||M('og:price:amount'));
 var c=(O&&O.priceCurrency)||M('product:price:currency')||M('og:price:currency');
+var e=d.querySelector('[itemprop="price"]');if(p==null||p===''){if(e)p=e.getAttribute('content')||e.textContent}
+if(p==null||p===''){e=d.querySelector('#corePrice_feature_div .a-offscreen,#corePriceDisplay_desktop_feature_div .a-offscreen,.priceToPay .a-offscreen,#price,.f-faPriceBox__price,.userPrice');if(e){p=e.textContent;c=c||'EUR'}}
+p=String(p==null?'':p).replace(/[^0-9,.]/g,'').replace(',','.');
+if(!I&&!M('books:isbn')&&!M('book:isbn')){var x=(d.body.innerText||'').match(/97[89][- ]?\d[- ]?\d{2,5}[- ]?\d{2,7}[- ]?\d{1,7}[- ]?\d/);if(x)I=x[0]}
+var A=(location.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)||[])[1]||'';
 var q=new URLSearchParams({url:location.href,title:String((P&&P.name)||M('og:title')||d.title).slice(0,200),
-price:String(p||''),currency:String(c||''),isbn:String(I||M('books:isbn')||M('book:isbn')).replace(/[^0-9Xx]/g,'')});
+price:p,currency:String(c||''),asin:A,isbn:String(I||M('books:isbn')||M('book:isbn')).replace(/[^0-9Xx]/g,'')});
 window.open(__ORIGIN__+'/capture?'+q.toString(),'_blank');})();"""
 
 

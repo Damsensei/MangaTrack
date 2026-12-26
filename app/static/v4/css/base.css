@@ -133,7 +133,7 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
   .brand-name { display: inline; }
   .app-nav {
     grid-column: 1; grid-row: 1 / span 2;
-    position: sticky; top: 0; inset: auto; height: 100dvh;
+    position: sticky; inset: auto; top: 0; height: 100dvh; /* inset avant top : sinon top est annulé */
     display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: var(--sp-2);
     padding: var(--sp-4) var(--sp-2);
     border-top: 0; border-right: 1px solid var(--border);
@@ -224,12 +224,13 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
 
 /* ------------------------------------------------------------------ mode ordinateur
    Grand écran ET souris (core/nav.js › isDesktop, classe « is-desktop » sur <html>) : barre latérale
-   complète (rubriques et sous-écrans) et fiche de série dans un panneau à droite. Une tablette au
+   complète (rubriques et sous-écrans) ; les fiches s'ouvrent en pleine page. Une tablette au
    doigt garde le rail ou la barre latérale simple ci-dessus. */
 .nav-tree { display: none; }
-.app-detail { display: none; }
 
 .is-desktop .app-nav { overflow-y: auto; gap: var(--sp-1); }
+/* Toute la largeur disponible : pas de colonne centrée bridée à --content-max sur grand écran. */
+.is-desktop .app-main { max-width: none; margin: 0; padding: var(--sp-5) var(--sp-6) var(--sp-7); }
 .is-desktop .app-nav > .nav-link { display: none; }
 .is-desktop .nav-tree { display: flex; flex-direction: column; gap: 2px; }
 .nav-tree-group { display: flex; flex-direction: column; }
@@ -274,27 +275,6 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
 .is-desktop .settings-layout { grid-template-columns: minmax(0, 1fr); }
 .is-desktop .settings-layout .settings-content { display: flex; }
 
-/* Panneau de fiche : liste à gauche, fiche à droite, chacune défile seule. */
-.is-desktop .app.has-detail { grid-template-columns: var(--sidebar-w) minmax(400px, 1fr) minmax(560px, 54%); }
-.is-desktop .app.has-detail .app-header { grid-column: 2 / span 2; }
-.is-desktop .app.has-detail .app-main { padding: var(--sp-5); }
-.is-desktop .app-detail {
-  grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-width: 0;
-  position: sticky; top: var(--header-h); height: calc(100dvh - var(--header-h));
-  border-left: 1px solid var(--border); background: var(--bg);
-}
-.is-desktop .app-detail[hidden] { display: none; }
-.app-detail:focus { outline: none; }
-.app-detail-bar {
-  display: flex; align-items: center; gap: var(--sp-2); flex: none;
-  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
-  border-bottom: 1px solid var(--border); background: var(--surface);
-}
-.app-detail-hint { flex: 1 1 auto; color: var(--muted); font-size: var(--fs-xs); }
-.app-detail-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
-.app-detail-body .back-link { display: none; }
-.app-main .is-selected { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: var(--r-m); }
-
 /* Report guidé vers un site synchronisé (Paramètres › Écarts entre sources). */
 .report-guide[hidden] { display: none; }
 .report-guide-card { background: var(--surface-2); }
@@ -308,3 +288,13 @@ h4 { font-size: var(--fs-m); font-weight: var(--fw-semi); }
 .roadmap-step { padding-left: var(--sp-4); border-left: 3px solid var(--border-strong); }
 .roadmap-head { justify-content: space-between; flex-wrap: wrap; gap: var(--sp-2); }
 .roadmap-step p { margin: var(--sp-1) 0 0; }
+
+/* Fiche série : détail du tome sous la grille de son édition (tablette, ordinateur). */
+.serie-grids { min-width: 0; }
+.tome-inline { max-width: 1100px; border: 2px solid var(--brand); background: var(--surface); scroll-margin-top: calc(var(--header-h) + var(--sp-3)); }
+.tome-inline-title { margin: 0; font-size: var(--fs-l); }
+.vol-grid .is-current { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: var(--r-s); }
+
+/* Paramètres › Signaler un problème */
+.report-row { flex-wrap: wrap; gap: var(--sp-2); }
+.report-context { max-height: 20rem; }

@@ -61,7 +61,7 @@ def mail_enabled():
     return bool(config.SMTP_HOST and config.SMTP_FROM)
 
 
-def send_mail(recipients, subject, body, filename, content, sender=None):
+def send_mail(recipients, subject, body, filename, content, sender=None, mimetype=XLSX):
     if not mail_enabled():
         raise RuntimeError("SMTP non configuré (SMTP_HOST, SMTP_FROM).")
     if not connectors.is_enabled("smtp"):
@@ -71,7 +71,7 @@ def send_mail(recipients, subject, body, filename, content, sender=None):
     message["To"] = ", ".join(recipients)
     message["Subject"] = subject
     message.set_content(body)
-    maintype, subtype = XLSX.split("/")
+    maintype, subtype = mimetype.split("/")
     message.add_attachment(content, maintype=maintype, subtype=subtype, filename=filename)
     factory = sender or smtplib.SMTP
     with factory(config.SMTP_HOST, config.SMTP_PORT, timeout=30) as smtp:

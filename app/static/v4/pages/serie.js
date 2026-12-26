@@ -85,6 +85,28 @@ function renderCatalog(root, params, ctx) {
 let sheet = null;
 let currentId = null;
 let currentTab = "tomes";
+// Tablette et ordinateur : le détail du tome s'affiche sous la grille de son édition (pas de volet
+// latéral) ; téléphone : volet qui monte du bas (Sheet).
+const INLINE = "(min-width: 768px)";
+let inline = null; // { node, body, vid, editionId }
+
+/** Place le détail du tome ouvert sous la grille de son édition et repère la case du tome. */
+function placeInline() {
+  for (const el of document.querySelectorAll(".vol-grid .is-current")) el.classList.remove("is-current");
+  if (!inline) return;
+  const section = document.querySelector(`.serie-grids [data-edition-id="${CSS.escape(inline.editionId)}"]`);
+  const grid = section?.querySelector(".vol-grid");
+  if (!grid) return;
+  if (grid.nextElementSibling !== inline.node) grid.after(inline.node);
+  const target = `/tome/${inline.vid}`;
+  for (const a of grid.querySelectorAll("a[href]")) if (a.getAttribute("href").endsWith(target)) a.classList.add("is-current");
+}
+
+function closeInline() {
+  inline?.node.remove();
+  inline = null;
+  placeInline();
+}
 
 /** Recharge le store en attendant d'abord un chargement déjà en vol (lancé avant l'écriture). */
 async function fresh() {
@@ -117,7 +139,7 @@ export function render(root, params, ctx) {
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab : "tomes";
   currentTab = tab;
   const view = getView("serie", { mode: "collection", covers: false });
-  const grids = h("div", { class: "stack" });
+  const grids = h("div", { class: "stack serie-grids" });
   const gauge = h("div");
   const status = h("div", { class: "stack-s" });
   const legend = h("div", { class: "serie-legend" });
@@ -299,6 +321,7 @@ export function render(root, params, ctx) {
         el);
     }), editionsBlock);
     legend.replaceChildren(Legend({ mode: view.mode }));
+    placeInline();
     drawSpend();
   }
   const owning = ownedNow();
@@ -368,22 +391,52 @@ export function render(root, params, ctx) {
   loadLists().then(() => { if (alive && !info?.personal) { favorite = isFavorite(s.id); favButton.setAttribute("aria-pressed", String(favorite)); } }).catch(() => {});
   update(params);
   const unsubscribe = store.subscribe(draw);
-  return () => { alive = false; unsubscribe(); sheet?.close("route"); sheet = null; };
+  return () => { alive = false; unsubscribe(); sheet?.close("route"); sheet = null; inline?.node.remove(); inline = null; };
+}
+
+/** Détail du tome sous la grille (tablette, ordinateur) : on garde la grille sous les yeux et on
+    passe d'un tome à l'autre d'un clic ; « Fermer » revient à la fiche de la série. */
+function openInline(v) {
+  const vid = v.id;
+  const body = h("div", {});
+  const refresh = async (open = null) => {
+    await fresh();
+    if (inline?.vid !== vid) return;
+    const now = store.volume(vid);
+    if (now) body.replaceChildren(VolumePanel(now, { open, refresh }));
+    else navigate(href("/serie", currentId), { fresh: false, replace: true });
+  };
+  body.append(VolumePanel(v, { refresh }));
+  const node = h("section", { class: "card stack-s tome-inline", "aria-label": `Détail du tome ${v.number}` },
+    h("div", { class: "row-between" }, h("h4", { class: "tome-inline-title", text: `${v.series} — tome ${v.number}` }),
+      Button({ label: "Fermer le détail", icon: "x", variant: "ghost", iconOnly: true, onClick: () => navigate(href("/serie", currentId), { fresh: false, replace: true }) })),
+    body);
+  inline?.node.remove();
+  inline = { node, body, vid, editionId: v.edition_id };
+  placeInline();
+  requestAnimationFrame(() => node.isConnected && node.scrollIntoView({ block: "nearest", behavior: "smooth" }));
 }
 
 /** Ouverture/fermeture du panneau tome sans redessiner la page (contenu : serie-tome.js). */
 export function update(params) {
   if (params.id !== currentId || !store.series(currentId)) return false;
   if ((TABS.some((t) => t.id === params.tab) ? params.tab : "tomes") !== currentTab) return false;
-  if (!params.volumeId) { sheet?.close("route"); sheet = null; return true; }
+  if (!params.volumeId) { sheet?.close("route"); sheet = null; closeInline(); return true; }
   const v = store.volume(params.volumeId);
   if (!v || store.seriesOfVolume(v)?.id !== currentId) {
     sheet?.close("route");
     sheet = null;
+    closeInline();
     return true;
   }
   sheet?.close("route");
+  sheet = null;
   const vid = v.id;
+  if (window.matchMedia?.(INLINE).matches) {
+    openInline(v);
+    return true;
+  }
+  closeInline();
   const back = cameFrom();
   let panel = null;
   const refresh = async (open = null) => {

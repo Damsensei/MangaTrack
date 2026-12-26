@@ -7,8 +7,11 @@ gauche sur tablette ; les rubriques d'une page sont des onglets en haut de la pa
 
 **Ordinateur** (grand écran et souris) : barre latérale complète. Chaque groupe (Collection, Achats,
 Statistiques, Paramètres) se déplie sur ses sous-écrans ; Mode magasin et Écarts entre sources
-(avec le nombre d'écarts à arbitrer) sont en bas. Cliquer une série ouvre sa fiche **à droite**,
-la liste reste visible : ↑/↓ passent à la série précédente ou suivante, Échap ferme la fiche.
+(avec le nombre d'écarts à arbitrer) sont en bas. Le contenu occupe toute la largeur de l'écran.
+
+Dans une fiche série (tablette et ordinateur), cliquer un tome affiche son **détail juste sous la
+grille** de son édition ; cliquer un autre tome change le détail, « ✕ » le ferme. Sur téléphone, le
+détail s'ouvre dans un volet qui monte du bas.
 
 En haut : recherche globale (raccourci `/`) et Paramètres ⚙. Le bouton ＋ ajoute une série, scanne
 un tome ou importe un fichier. Sur téléphone, « Sur l'écran d'accueil » (iPhone) ou « Installer
@@ -238,6 +241,17 @@ versions publiées sur GitHub (à activer ; une fois par jour au plus, ou « Vé
 Quand une version plus récente existe, un message s'affiche au démarrage avec un lien vers ses
 notes ; la mise à jour se fait ensuite sur le serveur ([installation](installation.md#mise-à-jour)).
 La même page explique l'installation sur téléphone et ce qui est en préparation pour le mobile.
+
+## Signaler un problème
+
+**Paramètres › Signaler un problème** : choisissez « Un problème » ou « Une idée », donnez un titre et
+une description (les étapes et le résultat attendu sont facultatifs). « Joindre les informations
+techniques » ajoute la version, l'appareil, la taille d'écran, la page et les dernières erreurs ;
+« Voir les informations jointes » les montre avant l'enregistrement (jamais de mot de passe ni le
+contenu de votre collection). Les rapports restent dans « Mes rapports » : **Télécharger** (fichier
+Markdown), **E-mail** (par le serveur si l'e-mail est configuré, sinon votre messagerie), **Ticket
+GitHub** (prérempli, compte GitHub nécessaire), **Marquer traité** une fois corrigé. « Tout
+télécharger » regroupe tous les rapports dans un seul fichier.
 
 ## Mode magasin
 

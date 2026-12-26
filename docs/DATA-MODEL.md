@@ -135,3 +135,8 @@ nocturne vers `BACKUP_DIR` reste intégrale (reprise après sinistre).
 - Export CSV : Série, Édition, Éditeur, Tome, ISBN, Possédé, Lu, Date de lecture, Date de sortie
   (jamais la sentinelle interne `0001-01-01`), Ajouté le, Prix payé (registre), État,
   Particularités, Emplacement, Prêté à, Commande, Note.
+
+## v14 — rapports de bug et idées
+
+`bug_reports(id INTEGER PK AUTOINCREMENT, kind bug|idee, title, description, steps, expected, context JSON|NULL, status ouvert|traite, created_at, updated_at)`.
+Rédigés dans Paramètres › Signaler un problème (app/reports.py) ; table incluse dans la sauvegarde personnelle (`backup.PERSONAL_TABLES`).

@@ -147,10 +147,12 @@ class MigrationV13Tests(Base):
             connection.commit()
             before = migrations.inventory(connection)
             report = migrations.apply(connection, config.DB_PATH)
-            self.assertEqual(report["applied"], [13])
+            self.assertEqual(report["applied"], list(range(13, migrations.LATEST + 1)))
             self.assertTrue(report["backup"])
             after = migrations.inventory(connection)
             self.assertEqual(after.pop("source_decisions"), 0)
+            before.pop("bug_reports", None)  # v14 : déjà présente (base de test au dernier schéma)
+            after.pop("bug_reports", None)
             self.assertEqual(before, after)  # aucune autre table touchée
             migrations._v13(connection)  # idempotente
             self.assertEqual(migrations.apply(connection, config.DB_PATH)["applied"], [])

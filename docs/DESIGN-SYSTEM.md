@@ -135,14 +135,14 @@ Interlignage 1.5 (corps) / 1.2 (titres). Graisses 400 / 600 / 700 uniquement. Ti
 | ≥ 1280 px au doigt | barre latérale 232 px, « ＋ Ajouter » en tête | idem |
 | ≥ 1280 px **et souris** (mode ordinateur, `core/nav.js`, classe `is-desktop`) | barre latérale complète : groupes repliables avec les sous-écrans (Collection, Achats, Statistiques, Paramètres), Mode magasin, Écarts entre sources (pastille du nombre à arbitrer) ; onglets de page masqués | idem |
 
-Mode ordinateur : une fiche série s'ouvre dans un panneau à droite (`aside#detail`, grille
-`liste | fiche`), la liste reste en place et la série ouverte est encadrée. ↑/↓ ou j/k : série
-précédente / suivante ; Échap : fermer. Le routeur (`core/router.js`) monte la page principale et
-le panneau séparément (`mainRoute()`, `detailRoute()`, `closePanel()`).
+Mode ordinateur : contenu sur toute la largeur (pas de `--content-max`), barre latérale collante.
+Les fiches s'ouvrent en pleine page. Détail d'un tome (≥ 768 px) : carte `.tome-inline` insérée
+sous la grille de son édition, case du tome encadrée (`.is-current`) ; < 768 px : `Sheet` du bas.
+(Un volet latéral de fiche a été essayé puis retiré le 26/12/2026 à la demande de l'utilisateur.)
 
 Recherche globale : titres, auteurs, éditeurs, **ISBN** (tome ouvert directement, ou mode magasin
 si absent), syntaxe avancée (`core/search.js`). Raccourci `/`. Le menu ＋ propose : Ajouter une
-série · Scanner · Mode magasin · Importer. Contenu centré, largeur max 1 680 px.
+série · Scanner · Mode magasin · Importer. Contenu centré, largeur max 1 680 px ; en mode ordinateur, toute la largeur.
 
 ## 6. Les 7 états de tome
 

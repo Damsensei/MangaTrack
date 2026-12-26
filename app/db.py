@@ -170,9 +170,6 @@ DEFAULT_SETTINGS = {
         {"id": "cultura", "name": "Cultura", "condition": "neuf",
          "url": "https://www.cultura.com/search/results?search_query={isbn}", "auto": False, "preview": "", "browser_ua": False,
          "search_url": "https://www.cultura.com/search/results?search_query={query}"},
-        {"id": "decitre", "name": "Decitre", "condition": "neuf",
-         "url": "https://www.decitre.fr/rechercher/result?q={isbn}", "auto": False, "preview": "", "browser_ua": False,
-         "search_url": "https://www.decitre.fr/rechercher/result?q={query}"},
     ],
 }
 
@@ -251,12 +248,18 @@ def reset_for_tests():
         _connection = None
 
 
+# Boutiques fermées : retirées aussi des listes déjà enregistrées (les anciens relevés restent en base).
+RETIRED_SHOPS = {"decitre"}
+
+
 def _complete(key, value):
     """Boutiques enregistrées avant l'ajout d'un champ (ex. buy_url) : le champ manquant
-    reprend la valeur par défaut de la même boutique ; les choix enregistrés priment."""
+    reprend la valeur par défaut de la même boutique ; les choix enregistrés priment.
+    Les boutiques de RETIRED_SHOPS disparaissent de la liste."""
     if key == "shops" and isinstance(value, list):
         defaults = {shop["id"]: shop for shop in DEFAULT_SETTINGS["shops"]}
-        return [{**{k: v for k, v in defaults.get(shop.get("id"), {}).items() if k not in shop}, **shop} for shop in value]
+        return [{**{k: v for k, v in defaults.get(shop.get("id"), {}).items() if k not in shop}, **shop}
+                for shop in value if shop.get("id") not in RETIRED_SHOPS]
     if key == "price_reference" and isinstance(value, dict):
         # Barème partiel enregistré : les catégories absentes gardent leur valeur par défaut.
         return {**DEFAULT_SETTINGS["price_reference"], **value}
