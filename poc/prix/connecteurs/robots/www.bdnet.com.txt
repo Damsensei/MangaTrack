@@ -1,0 +1,305 @@
+# --- Pass Google Merchant Center ---
+# Googlebot ne lit que son propre groupe et ignore « User-agent: * » : les exclusions générales sont donc
+# répétées ici (2026-12-08), les pages produits restent ouvertes pour Merchant Center.
+User-agent: Googlebot
+Disallow: /*/recherche/
+Disallow: /recherche/
+Disallow: /contact-librairie/
+Disallow: /*/contact-librairie/
+Disallow: /*?next_url=
+Disallow: /*?next=
+Disallow: /*/panier/
+Disallow: /panier/
+Disallow: /*/auth/
+Disallow: /auth/
+Disallow: /*/admin/
+Disallow: /admin/
+
+User-agent: Googlebot-Image
+Disallow:
+
+# --- Applebot (Spotlight, Siri Search) - ralentissement ---
+User-agent: Applebot
+Crawl-delay: 10
+Disallow: /*_catalogue_
+Disallow: /*_critique_
+Disallow: /*_vignettes_
+
+
+
+# --- Applebot-Extended (Apple Intelligence, entraînement IA) - bloqué ---
+User-agent: Applebot-Extended
+Disallow: /
+
+
+# --- Bingbot - ralentissement ---
+User-agent: Bingbot
+Crawl-delay: 5
+Disallow: /*_catalogue_
+Disallow: /*_critique_
+Disallow: /*_vignettes_
+
+# --- Robots IA sans valeur SEO - bloqués ---
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ChatGPT-User
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: TikTokSpider
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Exabot
+Disallow: /
+
+User-agent: JikeSpider
+Disallow: /
+
+User-agent: Nutch
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: BLEXbot
+Disallow: /
+
+User-Agent: The Knowledge AI
+Disallow: /
+
+User-Agent: coccocbot
+Disallow: /
+
+User-Agent: CCbot
+Disallow: /
+
+User-Agent: SemrushBot
+Disallow: /
+
+User-Agent: AddThis.com
+Disallow: /
+
+User-Agent: Barkrowler
+Disallow: /
+
+User-Agent: VelenPublicWebCrawler
+Disallow: /
+
+User-agent: Pinterestbot
+Disallow: /
+
+User-agent: ltx71 - (http://ltx71.com/)
+Disallow: /
+
+User-agent: ltx71
+Disallow: /
+
+User-agent: Sogou web spider/4.0(+http://www.sogou.com/docs/help/webmasters.htm#07)
+Disallow: /
+
+User-agent: aragna.net_bot
+Disallow: /
+
+User-agent: deepnoc
+Disallow: /
+
+User-agent: archive.org_bot
+Disallow: /
+
+User-agent: VelenPublicWebCrawler
+Disallow: /
+
+User-agent: MojeekBot
+Disallow: /
+
+User-agent: adsbot
+Disallow: /
+
+User-agent: DataForSeoBot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: Neevabot
+Disallow: /
+
+User-agent: PetalBot
+Disallow: /
+
+User-agent: Mail.RU_Bot/2.0
+Disallow: /
+
+User-agent: Mail.RU_Bot/Img/2.0
+Disallow: /
+
+User-agent: Mail.RU
+Disallow: /
+
+User-agent: Mail.RU_Bot/2.0; +http://go.mail.ru/help/robots
+Disallow: /
+
+User-Agent: MJ12bot
+Disallow: /
+
+User-Agent: MJ12bot/v1.4.3
+Disallow: /
+
+User-Agent: Linespider
+Disallow: /
+
+User-agent: MegaIndex.ru/2.0
+Disallow: /
+
+User-agent: MegaIndex.ru
+Disallow: /
+
+User-agent: megaIndex.ru
+Disallow: /
+
+User-agent: dotbot
+Disallow: /
+
+User-agent: Seekport
+Disallow: /
+
+User-agent: SemjiBot
+Disallow: /
+
+User-agent: SeznamBot
+Disallow: /
+
+User-agent: riddler
+Disallow: /
+
+User-agent: Discordbot
+Disallow: /
+
+User-agent: ZoominfoBot
+Disallow: /
+
+User-agent: Neevabot
+Disallow: /
+
+User-agent: ZoomBot
+Disallow: /
+
+User-agent: SiteScoreBot
+Disallow: /
+
+User-agent: fidget-spinner-bot
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+User-agent: claudebot
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: ZoomBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Diffbot
+Disallow: /
+
+User-agent: FacebookBot
+Disallow: /
+
+User-agent: FriendlyCrawler
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: GoogleOther
+Disallow: /
+
+User-agent: GoogleOther-Image
+Disallow: /
+
+User-agent: GoogleOther-Video
+Disallow: /
+
+User-agent: ICC-Crawler
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+User-agent: Meta-ExternalAgent
+Disallow: /
+
+User-agent: Meta-ExternalFetcher
+Disallow: /
+
+User-agent: OAI-SearchBot
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /
+
+User-agent: PetalBot
+Disallow: /
+
+User-agent: Scrapy
+Disallow: /
+
+User-agent: Timpibot
+Disallow: /
+
+User-agent: VelenPublicWebCrawler
+Disallow: /
+
+User-agent: Webzio-Extended
+Disallow: /
+
+User-agent: YouBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: cohere-ai
+Disallow: /
+
+User-agent: facebookexternalhit
+Disallow: /
+
+User-agent: img2dataset
+Disallow: /
+
+User-agent: omgili
+Disallow: /
+
+User-agent: omgilibot
+Disallow: /
+
+# --- Règles générales pour les autres robots ---
+User-agent: *
+Disallow: /*/recherche/
+Disallow: /recherche/
+Disallow: /contact-librairie/
+Disallow: /*/contact-librairie/
+Disallow: /*?next_url=
+Disallow: /*?next=
+Disallow: /*/panier/
+Disallow: /panier/
+Disallow: /*/auth/
+Disallow: /auth/
+Disallow: /*/admin/
+Disallow: /admin/

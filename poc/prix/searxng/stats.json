@@ -1,0 +1,3000 @@
+{
+ "autre:forum.doctissimo.fr": {
+  "resultats": 20,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:chasse-aux-livres.fr": {
+  "resultats": 38,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344031759",
+   "9782344071137",
+   "9782344072226",
+   "9782380710243",
+   "9782380714340",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782723478991",
+   "9782723486729",
+   "9782820341280",
+   "9791032721216",
+   "9791039121613",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 19,
+  "resultats_tome_ok": 0,
+  "offres_prix": 4,
+  "offres_prix_fiables": 1,
+  "suspects": []
+ },
+ "autre:hachette.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:furet.com": {
+  "resultats": 6,
+  "isbn_trouves": [
+   "9782344031759",
+   "9782344071137",
+   "9782380710243",
+   "9782723448147",
+   "9791039121613"
+  ],
+  "resultats_isbn_ok": 5,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:onepark.co": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:entreprises.lefigaro.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lireka.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lamartine.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "leboncoin": {
+  "resultats": 12,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "fnac": {
+  "resultats": 84,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344031759",
+   "9782344071137",
+   "9782344072226",
+   "9782344074886",
+   "9782380710243",
+   "9782380714340",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782723478991",
+   "9782723486729",
+   "9782820341280",
+   "9791032721216",
+   "9791032724170",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 15,
+  "resultats_tome_ok": 7,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "cultura": {
+  "resultats": 85,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344031759",
+   "9782344071137",
+   "9782344072226",
+   "9782344074886",
+   "9782380710243",
+   "9782380714340",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782723478991",
+   "9782723486729",
+   "9782820341280",
+   "9791032721216",
+   "9791032724170",
+   "9791039121613",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 28,
+  "resultats_tome_ok": 3,
+  "offres_prix": 4,
+  "offres_prix_fiables": 4,
+  "suspects": [
+   "9782380710243 4.68 € écart 4.68 vs prix éditeur BnF 6.9 — https://www.cultura.com/p-spy-x-family-t-1-9782380710243.html?ae=120",
+   "9782723478991 8.69 € écart 8.69 vs prix éditeur BnF 6.9 — https://www.cultura.com/p-one-piece-t-56-merci-9782723478991.html?ae=120"
+  ],
+  "montants_exclus": 1
+ },
+ "amazon": {
+  "resultats": 17,
+  "isbn_trouves": [
+   "9782344031759",
+   "9782344074886",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9791039121613"
+  ],
+  "resultats_isbn_ok": 7,
+  "resultats_tome_ok": 1,
+  "offres_prix": 1,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:cdiscount.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 1,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ebay.fr": {
+  "resultats": 28,
+  "isbn_trouves": [
+   "9782344074886",
+   "9782380710243",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782723478991",
+   "9782820341280"
+  ],
+  "resultats_isbn_ok": 7,
+  "resultats_tome_ok": 5,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:tokyopop.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "momox": {
+  "resultats": 11,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782380710243",
+   "9782380714340",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782723478991",
+   "9782820341280"
+  ],
+  "resultats_isbn_ok": 8,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": [],
+  "montants_exclus": 10
+ },
+ "autre:translate.google.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:glenat.com": {
+  "resultats": 24,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344031759",
+   "9782344071137",
+   "9782344072226",
+   "9782344074886",
+   "9782723448147",
+   "9782723486729"
+  ],
+  "resultats_isbn_ok": 9,
+  "resultats_tome_ok": 1,
+  "offres_prix": 3,
+  "offres_prix_fiables": 3,
+  "suspects": []
+ },
+ "autre:reverso.net": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:deepl.com": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:translate.google.fr": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:librairie-gallimard.com": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344031759",
+   "9791032724170"
+  ],
+  "resultats_isbn_ok": 3,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:manga-news.com": {
+  "resultats": 8,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344072226"
+  ],
+  "resultats_isbn_ok": 2,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:e.leclerc": {
+  "resultats": 23,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344071137",
+   "9782344072226",
+   "9782344074886",
+   "9782380710243",
+   "9782380714340",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782820341280",
+   "9791032721216",
+   "9791032724170",
+   "9791039121613",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 16,
+  "resultats_tome_ok": 1,
+  "offres_prix": 1,
+  "offres_prix_fiables": 1,
+  "suspects": []
+ },
+ "autre:ma-revue-technique.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782344012406"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:wordreference.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:translate.google.es": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:translate.google.be": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:translate.google.it": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "abebooks": {
+  "resultats": 25,
+  "isbn_trouves": [
+   "9782344012406",
+   "9782344031759",
+   "9782344071137",
+   "9782344072226",
+   "9782344074886",
+   "9782380710243",
+   "9782380714340",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723464567",
+   "9782723478991",
+   "9782723486729",
+   "9782820341280",
+   "9791032721216"
+  ],
+  "resultats_isbn_ok": 25,
+  "resultats_tome_ok": 0,
+  "offres_prix": 2,
+  "offres_prix_fiables": 2,
+  "suspects": []
+ },
+ "placedeslibraires": {
+  "resultats": 5,
+  "isbn_trouves": [
+   "9782344012406"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:reddit.com": {
+  "resultats": 19,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:zhidao.baidu.com": {
+  "resultats": 8,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.m.wikipedia.org": {
+  "resultats": 5,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:en.m.wikipedia.org": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:allocine.fr": {
+  "resultats": 7,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:shopakira.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:akira.pro": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:netflix.com": {
+  "resultats": 5,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:m.youtube.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:safeboy.net": {
+  "resultats": 10,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:amazon.co.uk": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782344031759"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:babelio.com": {
+  "resultats": 10,
+  "isbn_trouves": [
+   "9782344031759",
+   "9782380710243",
+   "9782505068723",
+   "9782505117438",
+   "9782723478991",
+   "9782723486729",
+   "9791032721216"
+  ],
+  "resultats_isbn_ok": 2,
+  "resultats_tome_ok": 5,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:discordapp.com": {
+  "resultats": 10,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "decitre": {
+  "resultats": 9,
+  "isbn_trouves": [
+   "9782344031759",
+   "9782344074886",
+   "9782505010593",
+   "9782505068723",
+   "9782723448147",
+   "9782723464567",
+   "9791032721216",
+   "9791032724170",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 9,
+  "resultats_tome_ok": 0,
+  "offres_prix": 8,
+  "offres_prix_fiables": 8,
+  "suspects": [
+   "9782344031759 9.99 € écart 9.99 vs prix éditeur BnF 14.95 — https://www.decitre.fr/livres/blame-tome-1-9782344031759.html",
+   "9782505068723 4.02 € écart 4.02 vs prix éditeur BnF 5.45 — https://www.decitre.fr/livres/boruto-naruto-next-generations-tome-2-9782505068723.html",
+   "9791032724170 9.99 € écart 9.99 vs prix éditeur BnF 13.0 — https://www.decitre.fr/livres/frieren-prelude-9791032724170.html"
+  ]
+ },
+ "recyclivre": {
+  "resultats": 10,
+  "isbn_trouves": [
+   "9782344031759",
+   "9782344071137",
+   "9782344074886",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723448147",
+   "9782723478991",
+   "9782723486729",
+   "9782820341280"
+  ],
+  "resultats_isbn_ok": 10,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "bdfugue": {
+  "resultats": 4,
+  "isbn_trouves": [
+   "9782344031759",
+   "9782380714340"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 1,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.wikipedia.org": {
+  "resultats": 21,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:en.wikipedia.org": {
+  "resultats": 12,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:legisocial.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:legalstart.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:droit-travail-france.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:nautiljon.com": {
+  "resultats": 9,
+  "isbn_trouves": [
+   "9782344072226",
+   "9791039121613"
+  ],
+  "resultats_isbn_ok": 2,
+  "resultats_tome_ok": 0,
+  "offres_prix": 2,
+  "offres_prix_fiables": 2,
+  "suspects": []
+ },
+ "autre:zhihu.com": {
+  "resultats": 5,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:shopforgeek.com": {
+  "resultats": 8,
+  "isbn_trouves": [
+   "9782344071137",
+   "9782344074886",
+   "9782380714340",
+   "9782505010593",
+   "9791032721216",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 8,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:livreshebdo.fr": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782344071137"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.audiofanzine.com": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jingyan.baidu.com": {
+  "resultats": 6,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.fnac.ch": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782344071137",
+   "9782344074886",
+   "9791032721216"
+  ],
+  "resultats_isbn_ok": 3,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:nba.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:basketusa.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:espn.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:sports.yahoo.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:store.nba.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:cbssports.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mangaachat.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 3,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:oneconnect.opendigitaleducation.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "leslibraires": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:one-line.com": {
+  "resultats": 6,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:one.com": {
+  "resultats": 6,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:onefitnessclub.fr": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mail.one.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:palais-des-goodies.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 1,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:edifice.io": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mangabase.fr": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782344071137",
+   "9782723478991"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 2,
+  "offres_prix": 1,
+  "offres_prix_fiables": 1,
+  "suspects": []
+ },
+ "autre:onedrive.live.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:one.be": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:steamcommunity.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:help.steampowered.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.vgtimes.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jeuxvideo.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.epicdope.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:youtube.com": {
+  "resultats": 18,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:collectionniste.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 2,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:myanimelist.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:yomushelf.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mangadex.org": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:amazon.com": {
+  "resultats": 13,
+  "isbn_trouves": [
+   "9782344074886",
+   "9782380710243",
+   "9782380714340",
+   "9782505010593",
+   "9782505068723",
+   "9782505117438",
+   "9782723478991",
+   "9782723486729",
+   "9782820341280",
+   "9791032721216",
+   "9791032724170",
+   "9791039121613",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 13,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:leroymerlin.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:but.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:conforama.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:castorama.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ikea.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jjb-thonon.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:sports-et-loisirs.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:localgymsandfitness.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:facebook.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:asso-info.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mma-thonon-absolute-combat-club.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:judoclubthonon.org": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ia-asso.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:crunchyroll.com": {
+  "resultats": 6,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:m6.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:imdb.com": {
+  "resultats": 7,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lalibrairie.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782344074886"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:furansujapon.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:espritpopshop.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:heavy-r.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:pussyspace.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:hypnotube.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:joiporn.tv": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:tubesafari.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lisez.com": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782380710243",
+   "9782380714340",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 3,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:pornhub.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:bedetheque.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782380710243"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 1,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:blowjobit.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:bdsmstreak.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:devforum.roblox.com": {
+  "resultats": 10,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:carrefour.fr": {
+  "resultats": 4,
+  "isbn_trouves": [
+   "9782380710243",
+   "9782380714340",
+   "9782505117438"
+  ],
+  "resultats_isbn_ok": 3,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:finance.yahoo.com": {
+  "resultats": 6,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:tradingview.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ssga.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.finance.yahoo.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:senscritique.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:cinetrafic.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:editioncollector.fr": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782380714340"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:moyenagepassion.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:histoire-pour-tous.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:turf-pronostics.com": {
+  "resultats": 6,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:support.google.com": {
+  "resultats": 9,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:chegg.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:google.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:google.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:search.google": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:auchan.fr": {
+  "resultats": 4,
+  "isbn_trouves": [
+   "9782505010593",
+   "9782723486729",
+   "9791032721216",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 4,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:kana.fr": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782505068723",
+   "9782505117438"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 2,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": [],
+  "montants_exclus": 2
+ },
+ "autre:about.google": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ebay.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782505010593"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:blog.google": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:google.gp": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:forums.commentcamarche.net": {
+  "resultats": 12,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:answers.microsoft.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:monster.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:monsterenergy.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:careers.monster.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:manage.monster.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:20minutes.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:hiring.monster.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:onf.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:proprietes-rurales.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:cessions.immobilier-etat.gouv.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:domaines-forets.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mediatheque-plouarzel.fr": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9782505068723"
+  ],
+  "resultats_isbn_ok": 2,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:barnes-proprietes-chateaux.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:immo.trovit.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:bibliotheques-neuilly-crimolois.fr": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9782505068723",
+   "9782723464567"
+  ],
+  "resultats_isbn_ok": 2,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:proprietesforestieres.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ma-propriete.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr-fr.facebook.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:es.ccm.net": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:zdnet.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "vinted": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9782505068723"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 1,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:naruto.fandom.com": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mangaplus.shueisha.co.jp": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:tf1.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:boruto-france.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:vocalremover.org": {
+  "resultats": 10,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:pexels.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:shutterstock.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:gettyimages.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:istockphoto.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:gettyimages.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:joueclub.fr": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782723448147",
+   "9782820341280",
+   "9791042021870"
+  ],
+  "resultats_isbn_ok": 3,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ici.fr": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:franceinfo.fr": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:france3-regions.franceinfo.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:radiofrance.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:blueradio.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:voxbd.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782723448147"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 1,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:eyrolles.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782723464567"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:bartleby.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:music.youtube.com": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:studio.youtube.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:about.youtube": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:youtubekids.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:tv.youtube.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:blog.youtube": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:play.google.com": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:shop.pichon.fr": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9791032724170"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 1,
+  "offres_prix_fiables": 0,
+  "suspects": [],
+  "montants_exclus": 1
+ },
+ "autre:ravate.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:airdujapon.fr": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9782723464567"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 1,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:pornpics.com": {
+  "resultats": 4,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:nu-bay.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:hdnakedgirls.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fra.xhamster.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.xvideos.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:librairielucioles.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782723478991"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jacquieetmicheltv.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.pornhub.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:toucheporno.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:nudespics.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:linguee.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:dictionnaire.reverso.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ammareal.fr": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9782723478991"
+  ],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 1,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": [],
+  "montants_exclus": 2
+ },
+ "autre:fr.stripchat.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:beaux-mecs.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:beaux-mecs.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:labourseauxlivres.fr": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9782723486729",
+   "9782820341280",
+   "9791032724170"
+  ],
+  "resultats_isbn_ok": 3,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:catalogue.bnf.fr": {
+  "resultats": 2,
+  "isbn_trouves": [
+   "9782723486729",
+   "9791039121613"
+  ],
+  "resultats_isbn_ok": 2,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.pictoa.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:historia.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lemagdesanimaux.ouest-france.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:dragon.nuance.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:wikihow.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:nationalgeographic.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:essentiels.bnf.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.facts.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:momie.fr": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782820341280"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:planeteanimal.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:laculturegenerale.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:brainpickle.app": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:domaine-de-sitare.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jbmangashop.fr": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9782820341280"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fr.infoanimales.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:trustmyscience.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:animalia.bio": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:accounts.google.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:zeturf.fr": {
+  "resultats": 7,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:zeturf.be": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:kazemanga.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 2,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:comixtrip.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mym.fans": {
+  "resultats": 3,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:my-fans.app": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:myfans.se": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:leslibraires.ca": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9791032721216"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:myfanmodels.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:my.fans": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:membre.my-fans.app": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:librairieclub.be": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9791032721216"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:support.mym.fans": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:bing.com": {
+  "resultats": 7,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:www2.bing.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:blogs.bing.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:ki-oon.com": {
+  "resultats": 3,
+  "isbn_trouves": [
+   "9791032724170"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 1,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:frieren.fandom.com": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:genius.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:azlyrics.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:paroles2chansons.lemonde.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:paroles.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:plyric.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lyricsfa.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lyricsbox.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:rerura.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:datachart.500star.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jollibeefoods.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:archives-departementales.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:class.planetonline.co.za": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:messages.google.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jiakaobaodian.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:familytreenow.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:management.reservation.medigle.jp": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:newswire.co.kr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:dsfc.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:librairiesindependantes.com": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9791032724170"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:lalanguefrancaise.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:vitrinelinguistique.oqlf.gouv.qc.ca": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:grammaire.reverso.net": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:francaisavecmarcel.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:librairie-de-paris.fr": {
+  "resultats": 1,
+  "isbn_trouves": [
+   "9791039121613"
+  ],
+  "resultats_isbn_ok": 1,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:progresser-en-francais.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:caminteresse.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:parlez-vous-french.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:eduforge.org": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:xlgaytube.tv": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:machogaytube.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:gaypornhd.xxx": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:gaynetwork.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:onlydudes.tv": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:gayporno.fm": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:gayporn.fm": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:jeune-gay.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:boy18tube.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:machotube.tv": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:limbuscompany.wiki.gg": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:store.steampowered.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:limbuscompany.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:pulps.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:github.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:limbusdeck.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:boxemag.ouest-france.fr": {
+  "resultats": 2,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:fightmag.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:boxingscene.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:mmafighting.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:flashscore.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:dazn.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:cnews.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:sofascore.com": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:badoo.com": {
+  "resultats": 5,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:support.badoo.com": {
+  "resultats": 5,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:geek-collector.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 1,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ },
+ "autre:nippon-doki.fr": {
+  "resultats": 1,
+  "isbn_trouves": [],
+  "resultats_isbn_ok": 0,
+  "resultats_tome_ok": 0,
+  "offres_prix": 0,
+  "offres_prix_fiables": 0,
+  "suspects": []
+ }
+}

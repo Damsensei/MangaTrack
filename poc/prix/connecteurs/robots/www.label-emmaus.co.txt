@@ -1,0 +1,15 @@
+# Website Sitemap
+Sitemap: https://www.label-emmaus.co/fr/sitemap.xml
+
+# Crawlers Setup
+User-agent: *
+Disallow: /fr/shipping_options/
+Disallow: /fr/mon-compte/
+Disallow: /fr/commander/
+Disallow: /fr/catalogue/boutique/*
+
+
+User-agent: AdsBot-Google
+Disallow: /fr/shipping_options/
+Disallow: /fr/mon-compte/
+Disallow: /fr/commander/

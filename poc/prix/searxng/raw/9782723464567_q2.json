@@ -1,0 +1,549 @@
+{
+ "query": "\"9782723464567\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "url": "https://www.youtube.com/",
+   "title": "YouTube",
+   "content": "Explore and share videos, music, and more on YouTube, the leading platform for online video streaming and sharing.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtube.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Code de la construction et de l'habitation : Annoté et ...",
+   "content": "Code de la construction et de l'habitation : Annoté et commenté (édition 2026) par Camille Dreveau, Fanny Garcia, Camille Selighini, Sabine Bertolaso, Alice Fuchs-Cessot aux éditions DALLOZ. L'outil indispensable à tous les acteurs de la co...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-de-la-construction-et-de-l-habitation-2026-annote-et-commente-33e-ed-9782247246731.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-de-la-construction-et-de-l-habitation-2026-annote-et-commente-33e-ed-9782247246731.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.youtube.com/feed/yt+",
+   "title": "YouTube",
+   "content": "Videos you watch may be added to the TV's watch history and influence TV recommendations. To avoid this, cancel and sign in to …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtube.com",
+    "/feed/yt+",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Je comprends ce que tu ressens - Oda, Eiichirô: 9782723464567 ...",
+   "content": "Je comprends ce que tu ressens Oda, Eiichirô Edité par Glénat, 2008 ISBN 10 : 2723464563 / ISBN 13 : 9782723464567 Ancien ou d'occasion / Couverture souple Vendeur : Buchpark, Trebbin, Allemagne (vendeur 5 étoiles)Évaluation du vendeur 5 sur 5 étoiles",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "url": "https://www.abebooks.fr/9782723464567/comprends-ressens-Oda-Eiichir%C3%B4-2723464563/plp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.abebooks.fr",
+    "/9782723464567/comprends-ressens-Oda-Eiichir%C3%B4-2723464563/plp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://music.youtube.com/",
+   "title": "YouTube Music",
+   "content": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "music.youtube.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "One Piece. Vol. 45. Je comprends ce que tu ressens",
+   "content": "10 sept. 2008 · One Piece. Vol. 45. Je comprends ce que tu ressens de Eiichiro Oda aux éditions Glénat d’occasion. Jusqu’à 70 % moins cher. Livraison rapide et gratuite dès 19 € d’achat.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.momox-shop.fr/eiichiro-oda-one-piece-tome-45-je-comprends-ce-que-tu-ressens-taschenbuch-M02723464563.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.momox-shop.fr",
+    "/eiichiro-oda-one-piece-tome-45-je-comprends-ce-que-tu-ressens-taschenbuch-M02723464563.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://studio.youtube.com/",
+   "title": "YouTube",
+   "content": "Share your videos with friends, family, and the world.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "studio.youtube.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac : Informatique, Smartphones, livres, jeux vidéo, photos ...",
+   "content": "Achat en ligne sur Fnac.com : Produits culturels, techniques et électroménager. Retrait gratuit en magasin en 1 heure: DVD, jeux vidéo et jouets enfants, cd , musique, livres, ordinateurs, portables, appareils photo, enceintes connectées et bien plus encore !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.fnac.com/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://music.youtube.com/explore",
+   "title": "YouTube Music",
+   "content": "Explore trending music and find your next favorite song. Discover the latest releases from new artists, plus enjoy new music videos …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "music.youtube.com",
+    "/explore",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Livre : nouveautés, meilleures ventes, coup de cœurs - Cultura",
+   "content": "Achetez vos livres sur Cultura.com : romans, BD, mangas, jeunesse, scolaire, essais et beaux livres. ️Livraison rapide ️Retours sous 30 jours ️Réservez en ligne ️Retrait en magasin",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.cultura.com/livre.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/livre.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://about.youtube/",
+   "title": "About YouTube - YouTube",
+   "content": "YouTube's mission is to give everyone a voice and show them the world. Learn about our brand, community, careers and more.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "about.youtube",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac Livre : bien plus que des millions de livres",
+   "content": "Des conseils pour bien choisir, des idées cadeaux, des petits prix, une livraison rapide... Retrouvez à la Fnac toutes les nouveautés de vos auteurs préférés !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.fnac.com/livre.asp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/livre.asp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.youtubekids.com/",
+   "title": "YouTube Kids",
+   "content": "YouTube Kids provides a more contained environment for kids to explore YouTube and makes it easier for parents and caregivers to …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtubekids.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "momox shop - Achat de livres, DVD, jeux-vidéo & CD d'occasion",
+   "content": "Livres CD DVD et jeux vidéo d'occasion à acheter. Plus de 4 millions d'articles Qualité contrôlée Site de vente en ligne de livres d'occasion",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.momox-shop.fr/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.momox-shop.fr",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://tv.youtube.com/start",
+   "title": "Sign in - Google Accounts",
+   "content": "Enter the code displayed on your device Enter code",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "tv.youtube.com",
+    "/start",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://blog.youtube/",
+   "title": "YouTube Insider for the Latest YouTube News & Insights",
+   "content": "9 déc. 2026 · Come to YouTube Insider for the latest news about YouTube, creator and artist profiles, culture and trends analyses, …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "blog.youtube",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://play.google.com/store/apps/details?id=com.google.android.apps.youtube.producer&hl=en-US",
+   "title": "YouTube Create: Video editor - Apps on Google Play",
+   "content": "Official Video Maker from YouTube. Add music, captions, filters and more.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "play.google.com",
+    "/store/apps/details",
+    "",
+    "id=com.google.android.apps.youtube.producer&hl=en-US",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782723464567",
+  "requete": 2,
+  "q": "\"9782723464567\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 513,
+  "date": "2026-12-26T02:09:27+00:00"
+ }
+}

@@ -1,0 +1,551 @@
+{
+ "query": "\"9782820341280\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "template": "default.html",
+   "title": "Chainsaw Man T11 - FUJIMOTO-T: 9782820341280 - AbeBooks",
+   "content": "Chainsaw Man T11 Fujimoto, Tatsuki Edité par CRUNCHYROLL, 2021 ISBN 10 : 2820341284 / ISBN 13 : 9782820341280 Ancien ou d'occasion / Couverture souple Vendeur : Buchpark, Trebbin, Allemagne (vendeur 5 étoiles)",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "duckduckgo",
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1,
+    1
+   ],
+   "score": 4.0,
+   "category": "general",
+   "url": "https://www.abebooks.fr/9782820341280/Chainsaw-Man-T11-FUJIMOTO-T-2820341284/plp",
+   "engine": "duckduckgo",
+   "parsed_url": [
+    "https",
+    "www.abebooks.fr",
+    "/9782820341280/Chainsaw-Man-T11-FUJIMOTO-T-2820341284/plp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.youtube.com/?gl=FR&hl=fr",
+   "title": "YouTube",
+   "content": "Profitez des vidéos et de la musique que vous aimez, mettez en ligne des contenus originaux, et partagez-les avec vos amis, vos …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtube.com",
+    "/",
+    "",
+    "gl=FR&hl=fr",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.youtube.com/",
+   "title": "YouTube",
+   "content": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtube.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Chainsaw Man. Vol. 11 de Tatsuki Fujimoto | Recyclivre",
+   "content": "Achetez Chainsaw Man. Vol. 11 de Tatsuki Fujimoto d’occasion sur Recyclivre. Livraison gratuite en point relais et achat responsable parmi plus d’un million de livres disponibles.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "url": "https://www.recyclivre.com/boutique/produit/livre/9782820341280-chainsaw-man-vol-11/9c054a70-d098-4843-b162-e296e22be1c5",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.recyclivre.com",
+    "/boutique/produit/livre/9782820341280-chainsaw-man-vol-11/9c054a70-d098-4843-b162-e296e22be1c5",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://play.google.com/store/apps/details?id=com.google.android.youtube&hl=fr",
+   "title": "YouTube – Applications sur Google Play",
+   "content": "Téléchargez l'application YouTube officielle sur votre téléphone ou tablette Android. Découvrez les contenus regardés partout dans …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "play.google.com",
+    "/store/apps/details",
+    "",
+    "id=com.google.android.youtube&hl=fr",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Chainsaw Man. Vol. 11 de Tatsuki Fujimoto - Poche",
+   "content": "10 nov. 2021 · Chainsaw Man. Vol. 11 de Tatsuki Fujimoto aux éditions KAZE d’occasion. Jusqu’à 70 % moins cher. Livraison rapide et gratuite dès 19 € d’achat.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.momox-shop.fr/tatsuki-fujimoto-chainsaw-man-t11-taschenbuch-M02820341284.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.momox-shop.fr",
+    "/tatsuki-fujimoto-chainsaw-man-t11-taschenbuch-M02820341284.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://play.google.com/store/apps/details?id=com.google.android.apps.youtube.xr&hl=fr",
+   "title": "YouTube – Applications sur Google Play",
+   "content": "À propos de l'application Découvrez vos chaînes, vidéos et créateurs YouTube préférés en réalité étendue.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "play.google.com",
+    "/store/apps/details",
+    "",
+    "id=com.google.android.apps.youtube.xr&hl=fr",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Le code de la route PLN édition 2027-2028 Pour les Nuls",
+   "content": "Le code de la route PLN édition 2027-2028 Pour les Nuls par Permisecole.Com aux éditions POUR LES NULS. Avec les Nuls, je maîtrise les règles de circulation et je réussis l'examen du premier coup. Quelles sont les règles essentielles à connaîtr...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.cultura.com/p-le-code-de-la-route-pln-edition-2027-2028-pour-les-nuls-9782412112861.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-le-code-de-la-route-pln-edition-2027-2028-pour-les-nuls-9782412112861.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://about.youtube/",
+   "title": "About YouTube - YouTube",
+   "content": "YouTube's mission is to give everyone a voice and show them the world. Learn about our brand, community, careers and more.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "about.youtube",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Concours Caporal Sapeur-pompier professionnel 2027-2028 ...",
+   "content": "Concours Caporal Sapeur-pompier professionnel 2027-2028 - Tout-en-un par François Lavedan aux éditions VUIBERT. Tout pour réussir les concours externes de caporal sapeur-pompier professionnel 2027-2028 ! Ce livre s'adresse aux candidats du...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.cultura.com/p-concours-caporal-sapeur-pompier-professionnel-2027-2028-tout-en-un-9782311225426.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-concours-caporal-sapeur-pompier-professionnel-2027-2028-tout-en-un-9782311225426.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://accounts.google.com/InteractiveLogin?service=youtube",
+   "title": "YouTube - Google Accounts",
+   "content": "Share your videos with friends, family, and the world.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "accounts.google.com",
+    "/InteractiveLogin",
+    "",
+    "service=youtube",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac Livre : bien plus que des millions de livres",
+   "content": "Des conseils pour bien choisir, des idées cadeaux, des petits prix, une livraison rapide... Retrouvez à la Fnac toutes les nouveautés de vos auteurs préférés !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.fnac.com/livre.asp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/livre.asp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://fr.wikipedia.org/wiki/YouTube",
+   "title": "YouTube — Wikipédia",
+   "content": "Si YouTube juge une vidéo non appropriée pour le jeune public, YouTube peut demander à l'utilisateur de se connecter afin de …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "fr.wikipedia.org",
+    "/wiki/YouTube",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac : Informatique, Smartphones, livres, jeux vidéo, photos ...",
+   "content": "Achat en ligne sur Fnac.com : Produits culturels, techniques et électroménager. Retrait gratuit en magasin en 1 heure: DVD, jeux vidéo et jouets enfants, cd , musique, livres, ordinateurs, portables, appareils photo, enceintes connectées et bien plus encore !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.fnac.com/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.youtube.com/@YouTube/fr-fr",
+   "title": "YouTube - YouTube",
+   "content": "From what really went down at early VidCon afterparties to finally answering the question of where men get the audacity, Lilly spills …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtube.com",
+    "/@YouTube/fr-fr",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.youtube.com/m/home",
+   "title": "m - YouTube",
+   "content": "Share your videos with friends, family, and the world",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.youtube.com",
+    "/m/home",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://music.youtube.com/?lang=fr",
+   "title": "YouTube Music",
+   "content": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "music.youtube.com",
+    "/",
+    "",
+    "lang=fr",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782820341280",
+  "requete": 2,
+  "q": "\"9782820341280\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 543,
+  "date": "2026-12-26T02:11:03+00:00"
+ }
+}

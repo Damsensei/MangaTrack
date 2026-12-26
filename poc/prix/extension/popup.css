@@ -1,0 +1,6 @@
+body { font: 14px system-ui, sans-serif; width: 300px; margin: 12px; }
+h1 { font-size: 15px; margin: 0 0 8px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; }
+dt { color: #555; } dd { margin: 0; font-weight: 600; word-break: break-all; }
+button { width: 100%; padding: 8px; font-weight: 600; cursor: pointer; }
+.aide { color: #666; font-size: 12px; }

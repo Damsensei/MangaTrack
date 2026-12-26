@@ -1,0 +1,181 @@
+{
+ "fnac": {
+  "recherches": 20,
+  "reussies": 20,
+  "isbn_trouves": 17,
+  "offres": 21,
+  "offres_fiables": 21,
+  "prix": 17,
+  "ecartes": 0,
+  "faux_positifs": 0,
+  "http": {
+   "200": 20
+  },
+  "resultats": {
+   "ok": 17,
+   "vide": 3
+  },
+  "par_isbn": {
+   "9782505117438": {
+    "resultat": "ok",
+    "prix": [
+     7.3
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782505068723": {
+    "resultat": "ok",
+    "prix": [
+     7.3
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782344071137": {
+    "resultat": "ok",
+    "prix": [
+     7.2,
+     24.62
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782723464567": {
+    "resultat": "vide",
+    "prix": [],
+    "brut": null,
+    "raisons": null
+   },
+   "9782723478991": {
+    "resultat": "ok",
+    "prix": [
+     23.08
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9791042021870": {
+    "resultat": "ok",
+    "prix": [
+     7.3,
+     24.62
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782380710243": {
+    "resultat": "ok",
+    "prix": [
+     7.3
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782380714340": {
+    "resultat": "ok",
+    "prix": [
+     39.95,
+     118.99
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9791032721216": {
+    "resultat": "ok",
+    "prix": [
+     7.95
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9791032724170": {
+    "resultat": "vide",
+    "prix": [],
+    "brut": null,
+    "raisons": null
+   },
+   "9782820341280": {
+    "resultat": "ok",
+    "prix": [
+     7.29
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782344012406": {
+    "resultat": "ok",
+    "prix": [
+     14.95
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782344074886": {
+    "resultat": "ok",
+    "prix": [
+     19.9
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782723448147": {
+    "resultat": "ok",
+    "prix": [
+     7.2
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782505010593": {
+    "resultat": "ok",
+    "prix": [
+     15.9
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782344031759": {
+    "resultat": "ok",
+    "prix": [
+     50.99
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782723486729": {
+    "resultat": "ok",
+    "prix": [
+     10.95
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782344072226": {
+    "resultat": "ok",
+    "prix": [
+     7.9
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9791039121613": {
+    "resultat": "ok",
+    "prix": [
+     14.58,
+     40.95
+    ],
+    "brut": null,
+    "raisons": null
+   },
+   "9782300016929": {
+    "resultat": "vide",
+    "prix": [],
+    "brut": null,
+    "raisons": null
+   }
+  },
+  "duree_moy_ms": 839,
+  "bloquee": false
+ }
+}

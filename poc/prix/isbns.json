@@ -1,0 +1,22 @@
+[
+ {"isbn": "9782505117438", "serie": "Boruto - Naruto Next Generations", "tome": 18, "editeur": "Kana", "bnf_prix": 7.10, "categorie": "récent"},
+ {"isbn": "9782505068723", "serie": "Boruto - Naruto Next Generations", "tome": 2, "editeur": "Kana", "bnf_prix": 5.45, "categorie": "récent (prix de lancement)"},
+ {"isbn": "9782344071137", "serie": "One Piece", "tome": 114, "editeur": "Glénat", "bnf_prix": 7.20, "categorie": "récent, série longue"},
+ {"isbn": "9782723464567", "serie": "One Piece", "tome": 45, "editeur": "Glénat", "bnf_prix": 6.50, "categorie": "ancien, toujours vendu"},
+ {"isbn": "9782723478991", "serie": "One Piece", "tome": 56, "editeur": "Glénat", "bnf_prix": 6.90, "categorie": "ancien"},
+ {"isbn": "9791042021870", "serie": "Spy x Family", "tome": 17, "editeur": "Kurokawa", "bnf_prix": 7.30, "categorie": "récent, ISBN 979"},
+ {"isbn": "9782380710243", "serie": "Spy x Family", "tome": 1, "editeur": "Kurokawa", "bnf_prix": 6.90, "categorie": "best-seller"},
+ {"isbn": "9782380714340", "serie": "Spy x Family", "tome": 11, "editeur": "Kurokawa", "bnf_prix": 39.95, "categorie": "édition collector (coffret)"},
+ {"isbn": "9791032721216", "serie": "Frieren", "tome": 15, "editeur": "Ki-oon", "bnf_prix": 7.95, "categorie": "récent, ISBN 979"},
+ {"isbn": "9791032724170", "serie": "Frieren - Prélude", "tome": null, "editeur": "Ki-oon", "bnf_prix": 13.00, "categorie": "hors-série, ISBN 979"},
+ {"isbn": "9782820341280", "serie": "Chainsaw Man", "tome": null, "editeur": "Kazé", "bnf_prix": 7.29, "categorie": "récent (titre de tome seulement)"},
+ {"isbn": "9782344012406", "serie": "Akira", "tome": 1, "editeur": "Glénat", "bnf_prix": 14.95, "categorie": "réédition grand format"},
+ {"isbn": "9782344074886", "serie": "Berserk", "tome": 43, "editeur": "Glénat", "bnf_prix": 19.90, "categorie": "édition spéciale"},
+ {"isbn": "9782723448147", "serie": "Berserk", "tome": 2, "editeur": "Glénat", "bnf_prix": null, "categorie": "ancien, épuisé (sans prix BnF)"},
+ {"isbn": "9782505010593", "serie": "Monster", "tome": 3, "editeur": "Kana", "bnf_prix": 15.90, "categorie": "édition deluxe, épuisée ?"},
+ {"isbn": "9782344031759", "serie": "Blame!", "tome": 1, "editeur": "Glénat", "bnf_prix": 14.95, "categorie": "deluxe, rare"},
+ {"isbn": "9782723486729", "serie": "Dragon Ball (Perfect Edition)", "tome": 21, "editeur": "Glénat", "bnf_prix": 10.75, "categorie": "perfect edition"},
+ {"isbn": "9782344072226", "serie": "Gunnm (édition originale)", "tome": 11, "editeur": "Glénat", "bnf_prix": 7.90, "categorie": "réédition"},
+ {"isbn": "9791039121613", "serie": "Shut Hell", "tome": "1 & 2", "editeur": "Vega", "bnf_prix": 14.58, "categorie": "coffret / double, ISBN 979"},
+ {"isbn": "9782300016929", "serie": "Tokyopop manga créateur", "tome": null, "editeur": "Tokyopop", "bnf_prix": 29.95, "categorie": "collector rare"}
+]

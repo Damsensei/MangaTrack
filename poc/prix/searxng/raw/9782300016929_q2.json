@@ -1,0 +1,549 @@
+{
+ "query": "\"9782300016929\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "url": "https://www.leboncoin.fr/",
+   "title": "leboncoin - Achetez et vendez : immobilier, voitures et bien plus",
+   "content": "Avec leboncoin, trouvez la bonne affaire, réalisez la bonne vente pour votre voiture, immobilier, emploi, location de vacances, …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Vermis - Tome 1 - Vermis Volume 1 - Donjons Oubliés & Forêts ...",
+   "content": "14 mai 2025 · Vermis, Tome 1, Vermis Volume 1 - Donjons Oubliés & Forêts Interdites, Plastiboo, Baptiste Neveux, Huber. Des milliers de livres avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction .",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.fnac.com/a21270804/Vermis-Tome-1-Donjons-Oublies-et-Forets-Interdites-Plastiboo",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/a21270804/Vermis-Tome-1-Donjons-Oublies-et-Forets-Interdites-Plastiboo",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.leboncoin.fr/l/dp_charente",
+   "title": "Charente (16) - leboncoin",
+   "content": "Toutes nos annonces gratuites Charente (16). Consultez nos 475420 annonces de particuliers et professionnels sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/l/dp_charente",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac : Informatique, Smartphones, livres, jeux vidéo, photos ...",
+   "content": "Achat en ligne sur Fnac.com : Produits culturels, techniques et électroménager. Retrait gratuit en magasin en 1 heure: DVD, jeux vidéo et jouets enfants, cd , musique, livres, ordinateurs, portables, appareils photo, enceintes connectées et bien plus encore !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "url": "https://www.fnac.com/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://immobilierneuf.leboncoin.fr/immobilier-neuf/appartement+maison+terrain/a/bordeaux-33/",
+   "title": "Immobilier neuf Bordeaux (33) | leboncoin Immobilier Neuf",
+   "content": "Décembre 2026 - Avec leboncoin, découvrez 50 programmes immobiliers pour habiter, investir ou défiscaliser à Bordeaux (33).",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "immobilierneuf.leboncoin.fr",
+    "/immobilier-neuf/appartement+maison+terrain/a/bordeaux-33/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Livre : nouveautés, meilleures ventes, coup de cœurs - Cultura",
+   "content": "Achetez vos livres sur Cultura.com : romans, BD, mangas, jeunesse, scolaire, essais et beaux livres. ️Livraison rapide ️Retours sous 30 jours ️Réservez en ligne ️Retrait en magasin",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.cultura.com/livre.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/livre.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://immobilierneuf.leboncoin.fr/immobilier-neuf/appartement+maison+terrain/a/rhone-alpes/",
+   "title": "Immobilier neuf Rhône Alpes",
+   "content": "Décembre 2026 - Avec leboncoin, découvrez 1155 programmes immobiliers pour habiter, investir ou défiscaliser dans la région …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "immobilierneuf.leboncoin.fr",
+    "/immobilier-neuf/appartement+maison+terrain/a/rhone-alpes/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Minecraft : Voyage au bout du monde Tome 1 - Cultura",
+   "content": "Minecraft : Voyage au bout du monde Tome 1 par Kazuyoshi Seto aux éditions NOBI NOBI. Nico White ne rêve que d’une chose : pouvoir un jour marcher sur les traces de son père, un grand aventurier parti explorer le vaste monde de",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.cultura.com/p-minecraft-le-manga-officiel-voyage-au-bout-du-monde-t01-9782384963621.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-minecraft-le-manga-officiel-voyage-au-bout-du-monde-t01-9782384963621.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.leboncoin.fr/l/dp_loire",
+   "title": "Loire (42) - leboncoin",
+   "content": "Toutes nos annonces gratuites Loire (42). Consultez nos 1070653 annonces de particuliers et professionnels sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/l/dp_loire",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac Livre : bien plus que des millions de livres",
+   "content": "Des conseils pour bien choisir, des idées cadeaux, des petits prix, une livraison rapide... Retrouvez à la Fnac toutes les nouveautés de vos auteurs préférés !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.fnac.com/livre.asp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/livre.asp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.leboncoin.fr/l/dp_lot",
+   "title": "Lot (46) - leboncoin",
+   "content": "Toutes nos annonces gratuites Lot (46). Consultez nos 245818 annonces de particuliers et professionnels sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/l/dp_lot",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "La Menteuse - broché - Sophie Stava, Séverine Quelet - Fnac",
+   "content": "9 oct. 2025 · La Menteuse, Sophie Stava, Séverine Quelet, Les Escales. Des milliers de livres avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction ou téléchargez la version eBook.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.fnac.com/a21711400/Sophie-Stava-La-Menteuse",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/a21711400/Sophie-Stava-La-Menteuse",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.leboncoin.fr/l/dp_haute-garonne",
+   "title": "Haute-Garonne (31) - leboncoin",
+   "content": "Toutes nos annonces gratuites Haute-Garonne (31). Consultez nos 2333945 annonces de particuliers et professionnels sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/l/dp_haute-garonne",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "- achat top prix | fnac",
+   "content": "La Fnac vous propose plus de 196978 références , avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction. Retrouvez tous nos produits ou d’autres produits de notre univers Livres, BD, Ebooks",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.fnac.com/p1/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/p1/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.leboncoin.fr/ck/jardin_plantes/tracteur-tondeuse",
+   "title": "Tracteur tondeuse d'occasion - Jardin & Plantes - leboncoin",
+   "content": "Consultez nos annonces de tracteur tondeuse d'occasion. Trouvez toutes nos annonces de Jardin & Plantes sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/ck/jardin_plantes/tracteur-tondeuse",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.leboncoin.fr/l/rp_reunion",
+   "title": "Réunion - leboncoin",
+   "content": "Toutes nos annonces gratuites Réunion. Consultez nos 300374 annonces de particuliers et professionnels sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/l/rp_reunion",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.leboncoin.fr/l/dp_gers",
+   "title": "Gers (32) - leboncoin",
+   "content": "Toutes nos annonces gratuites Gers (32). Consultez nos 233712 annonces de particuliers et professionnels sur leboncoin",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.leboncoin.fr",
+    "/l/dp_gers",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782300016929",
+  "requete": 2,
+  "q": "\"9782300016929\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 529,
+  "date": "2026-12-26T02:13:06+00:00"
+ }
+}

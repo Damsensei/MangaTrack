@@ -1,0 +1,29 @@
+use_default_settings:
+  engines:
+    keep_only: [duckduckgo, bing, brave, qwant, google, mojeek, yahoo]
+general:
+  debug: false
+  instance_name: "MangaTrack POC"
+search:
+  formats: [html, json]
+  safe_search: 0
+  default_lang: "fr-FR"
+server:
+  port: 8890
+  bind_address: "127.0.0.1"
+  secret_key: "CHANGER_MOI"  # ou variable SEARXNG_SECRET
+  limiter: false
+  public_instance: false
+  image_proxy: false
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 10.0
+  useragent_suffix: "MangaTrack-POC/0.1 (comparaison de prix personnelle, a la demande)"
+engines:
+  - {name: duckduckgo, disabled: false, impersonate: none}
+  - {name: bing, disabled: false, impersonate: none}
+  - {name: brave, disabled: true, impersonate: none}
+  - {name: qwant, disabled: true, impersonate: none}
+  - {name: google, disabled: true, impersonate: none}
+  - {name: mojeek, disabled: true, inactive: false, impersonate: none}
+  - {name: yahoo, disabled: false, impersonate: none}

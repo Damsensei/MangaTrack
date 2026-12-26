@@ -1,0 +1,549 @@
+{
+ "query": "\"9782344074886\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "url": "https://www.jjb-thonon.com/",
+   "title": "House of Jiu Jitsu thonon",
+   "content": "House of Jiu Jitsu, l'académie référence de jiu jitsu brésilien en haute-savoie basée à Thonon-les-Bains. Cours pour tous niveaux, …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.jjb-thonon.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Berserk Tome 43 . Edition collector - Kentaro Miura | Decitre",
+   "content": "Berserk Tome 43 . Edition collector de Kentaro Miura. Disponible à partir de 19,90 €. Livraison rapide chez Decitre.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.decitre.fr/livres/berserk-tome-43-9782344074886.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.decitre.fr",
+    "/livres/berserk-tome-43-9782344074886.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.jjb-thonon.com/programmes",
+   "title": "House of Jiu Jitsu Thonon | Programmes",
+   "content": "L’un des avantages principaux du jiu-jitsu brésilien est la possibilité de contrôler un adversaire sans le frapper, tout en ayant la …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.jjb-thonon.com",
+    "/programmes",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Berserk. Vol. 43 de Studio Gaga | Recyclivre",
+   "content": "Achetez Berserk. Vol. 43 de Studio Gaga d’occasion sur Recyclivre. Livraison gratuite en point relais et achat responsable parmi plus d’un million de livres disponibles.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "url": "https://www.recyclivre.com/boutique/produit/livre/9782344074886-berserk-vol-43/01a03a3e-88d5-7307-b47a-692a523ef92f",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.recyclivre.com",
+    "/boutique/produit/livre/9782344074886-berserk-vol-43/01a03a3e-88d5-7307-b47a-692a523ef92f",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.sports-et-loisirs.fr/clubs-cours/fiche-house+of+jiu+jitsu+thonon+les+bains-42407.php",
+   "title": "HOUSE OF JIU JITSU THONON LES BAINS - Thonon-les-Bains (74200) - Ju-jitsu",
+   "content": "28 mai 2024 · Notre club associatif propose la découverte et la pratique du Jiu Jitsu Brésilien dans une ambiance conviviale et …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.sports-et-loisirs.fr",
+    "/clubs-cours/fiche-house+of+jiu+jitsu+thonon+les+bains-42407.php",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Berserk Tome 43 : Kentarô Miura, Studio Gaga - Seinen | Cultura",
+   "content": "Berserk Tome 43 par Studio Gaga, Kentarô Miura aux éditions GLENAT EDITIONS. Sur Elf Helm, face à Griffith, Guts s’abandonne à la colère et brandit son épée géante. Cependant, sa frappe ne porte pas et son ennemi enlève",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.cultura.com/p-berserk-tome-43-collector-9782344074886.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-berserk-tome-43-collector-9782344074886.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.sports-et-loisirs.fr/thonon+les+bains-30902-1/dis-ju+jitsu-50/clubs-cours/",
+   "title": "Clubs et cours de Ju-jitsu à Thonon-les-Bains - Sports et loisirs",
+   "content": "Bienvenue à la House of Jiu Jitsu Thonon les Bains ! Notre club associatif propose la découverte et la pratique du Jiu Jitsu Brésilien …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.sports-et-loisirs.fr",
+    "/thonon+les+bains-30902-1/dis-ju+jitsu-50/clubs-cours/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Berserk - Tome 43 collector - Miura, Kentaro; Studio Gaga ...",
+   "content": "Sur Elf Helm, face à Griffith, Guts s?abandonne à la colère et brandit son épée géante. Cependant, sa frappe ne porte pas et son ennemi enlève même Casca ! Désespéré, Guts embarque avec ses compagnons et s?éloigne de l?île en train de s?effondrer. À leur insu, leur vaisseau pénètre dans les eaux ...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.abebooks.fr/9782344074886/Berserk-Tome-43-collector-Miura-2344074880/plp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.abebooks.fr",
+    "/9782344074886/Berserk-Tome-43-collector-Miura-2344074880/plp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.localgymsandfitness.com/FR/Thonon-les-Bains/250018642313262/House-of-Jiu-Jitsu",
+   "title": "House of Jiu Jitsu, 16 Avenue d'Evian, Thonon-les-Bains (2026)",
+   "content": "25 juil. 2026 · House of Jiu Jitsu est un club associatif de Jiu Jitsu Brésilien à Thonon-les-bains. Team WAO.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.localgymsandfitness.com",
+    "/FR/Thonon-les-Bains/250018642313262/House-of-Jiu-Jitsu",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Livre : nouveautés, meilleures ventes, coup de cœurs - Cultura",
+   "content": "Achetez vos livres sur Cultura.com : romans, BD, mangas, jeunesse, scolaire, essais et beaux livres. ️Livraison rapide ️Retours sous 30 jours ️Réservez en ligne ️Retrait en magasin",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.cultura.com/livre.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/livre.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.facebook.com/Houseofjiujitsuthonon/",
+   "title": "House of Jiu Jitsu | Thonon-les-Bains - Facebook",
+   "content": "14 oct. 2026 · Ce matin, nous avons eu le plaisir de participer à un stage autour de la gestion du stress, suivi d’une initiation au bain …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.facebook.com",
+    "/Houseofjiujitsuthonon/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac : Informatique, Smartphones, livres, jeux vidéo, photos ...",
+   "content": "Achat en ligne sur Fnac.com : Produits culturels, techniques et électroménager. Retrait gratuit en magasin en 1 heure: DVD, jeux vidéo et jouets enfants, cd , musique, livres, ordinateurs, portables, appareils photo, enceintes connectées et bien plus encore !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.fnac.com/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://asso-info.fr/centre-technique-jiu-jitsu-bresilien",
+   "title": "Association CENTRE TECHNIQUE JIU-JITSU BRÉSILIEN",
+   "content": "Retrouvez toutes les informations legales sur l'Association CENTRE TECHNIQUE JIU-JITSU BRÉSILIEN situee a Thonon-les-Bains …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "asso-info.fr",
+    "/centre-technique-jiu-jitsu-bresilien",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "La Correspondante - broché - Virginia Evans, Leïla Colombier ...",
+   "content": "8 janv. 2026 · La Correspondante, Virginia Evans, Leïla Colombier, Quai Voltaire Eds. Des milliers de livres avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction ou téléchargez la version eBook.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.fnac.com/a22006218/Virginia-Evans-La-Correspondante",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/a22006218/Virginia-Evans-La-Correspondante",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.mma-thonon-absolute-combat-club.fr/",
+   "title": "Absolute Combat Club",
+   "content": "Notre head coach David possède une longue expérience dans les arts de combat et dans la sécurité, son approche pédagogique …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.mma-thonon-absolute-combat-club.fr",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://judoclubthonon.org/en-savoir-plus/ju-jitsu-155846",
+   "title": "JU-JITSU - Judo Club Thonon",
+   "content": "22 juil. 2024 · Jujitsu loisir, self-défense ou Jujitsu combat/compétition, chacun pourra y trouver sa propre voie! Né au temps des …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "judoclubthonon.org",
+    "/en-savoir-plus/ju-jitsu-155846",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://ia-asso.fr/associations/W744007700",
+   "title": "Centre Technique Jiu-Jitsu… - Thonon-les-Bains (74) | IA-Asso.fr",
+   "content": "24 oct. 2026 · Centre Technique Jiu-Jitsu Brésilien (Thonon-les-Bains, 74) : enseignement du jiujitsu bresilien.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "ia-asso.fr",
+    "/associations/W744007700",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782344074886",
+  "requete": 2,
+  "q": "\"9782344074886\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 554,
+  "date": "2026-12-26T02:11:30+00:00"
+ }
+}

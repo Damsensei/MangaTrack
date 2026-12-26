@@ -1,0 +1,66 @@
+# robots.txt pour catalogue.bnf.fr
+Sitemap: https://catalogue.bnf.fr/sitemap.xml
+
+# Règles pour Googlebot
+User-agent: Googlebot
+Disallow: /Connecter
+Crawl-delay: 10
+
+# Règles pour Bingbot
+User-agent: Bingbot
+Disallow: /env.jsp
+Disallow: /nom.html
+Disallow: /Connecter
+Crawl-delay: 10
+
+User-agent: Qwantbot
+Disallow: /Connecter
+Crawl-delay: 5
+
+# Règles pour tous les autres robots
+User-agent: *
+Disallow: /Connecter
+Crawl-delay: 5
+
+# Bloquer les bots indésirables
+User-agent: baiduspider
+Disallow: /
+
+User-agent: yisouspider
+Disallow: /
+
+User-agent: ahrefs
+Disallow: /
+
+User-agent: mj12bot
+Disallow: /
+
+User-agent: semrush
+Disallow: /
+
+User-agent: amazonbot
+Disallow: /
+
+User-agent: Sogou
+Disallow: /
+
+User-agent: Yandex
+Disallow: /
+
+User-agent: DataForSeoBot
+Disallow: /
+
+User-agent: OAI-SearchBot
+Disallow: /
+
+User-agent: archive.org_bot
+Disallow: /
+
+User-agent: petalbot
+Disallow: /
+
+User-agent: dotbot
+Disallow: /
+
+User-agent: bytespider
+Disallow: /

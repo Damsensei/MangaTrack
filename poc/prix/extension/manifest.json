@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "MangaTrack — Envoyer le prix (POC)",
+  "version": "0.1.0",
+  "description": "Envoie à votre MangaTrack le prix de la page produit que vous consultez. Agit seulement quand vous cliquez.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": { "default_title": "Envoyer le prix à MangaTrack", "default_popup": "popup.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "browser_specific_settings": { "gecko": { "id": "poc-prix@mangatrack.local", "strict_min_version": "121.0" } }
+}

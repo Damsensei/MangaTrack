@@ -1,0 +1,29 @@
+# FNAC.COM
+
+# Disallow
+User-agent: *
+Disallow: /Account/
+Disallow: /account/
+Disallow: /MyAccount/
+Disallow: /myaccount/
+Disallow: /identity/gateway/
+Disallow: /OrderPipe/
+Disallow: /orderpipe/
+Disallow: /orderpipe
+Disallow: /LastUndeliveredOrder.aspx
+Disallow: /Comments/Share/
+Disallow: /mobile/Basket/*
+Disallow: /basket/add
+Disallow: /basket/oneclick
+Disallow: /basket/delete
+Disallow: /SearchResult/ResultList.aspx*SFilt=*
+Disallow: /SearchResult/ResultList.aspx*PageIndex=*
+
+Noindex: /api/*
+
+# Sitemap
+Sitemap: https://www.fnac.com/sitemapindex-master-old.xml
+Sitemap: https://www.fnac.com/sitemapindex-master.xml
+
+User-agent: Mediapartners-Google
+Disallow:

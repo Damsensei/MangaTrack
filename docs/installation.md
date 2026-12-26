@@ -65,6 +65,7 @@ l'assistant et les Réglages, et y apparaissent comme « défini par le déploie
 | `MANGATRACK_DISCORD_WEBHOOK` | webhook Discord imposé |
 | `MANGATRACK_SMTP_PASSWORD` | mot de passe SMTP (seul moyen de le fournir) |
 | `MANGATRACK_BRAVE_API_KEY` | clé Brave Search imposée (repli de recherche des boutiques bloquées ; sinon saisie dans Réglages) |
+| `MANGATRACK_GOOGLE_BOOKS_API_KEY` | clé Google Books (gratuite, console Google Cloud) : quota propre au lieu du quota anonyme souvent épuisé |
 
 Une valeur définie est réécrite à chaque déploiement et l'application redémarre. Retirer
 une variable de Semaphore ne vide pas le fichier déjà écrit sur l'hôte.

@@ -1,0 +1,553 @@
+{
+ "query": "\"9782723448147\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "template": "default.html",
+   "title": "Berserk - Tome 02 - Miura, Kentaro: 9782723448147 - AbeBooks",
+   "content": "Kentaro Miura est né le 11 juillet 1966 à Chiba, Japon et décédé le 6 mai 2021 à l'âge de 54 ans. Il est particulièrement connu pour sa série médiévale-fantastique Berserk, commencée en 1989 et toujours en cours de parution. Il a également collaboré avec le scénariste Buronson pour créer les trois mangas JAPAN, Oh-Ro et Oh-Ro Den.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo",
+    "duckduckgo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2,
+    1
+   ],
+   "score": 3.0,
+   "category": "general",
+   "url": "https://www.abebooks.fr/9782723448147/Berserk-Tome-02-Miura-Kentaro-2723448142/plp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.abebooks.fr",
+    "/9782723448147/Berserk-Tome-02-Miura-Kentaro-2723448142/plp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "template": "default.html",
+   "title": "Amazon.fr : 9782723448147",
+   "content": "Amazon.fr: 9782723448147 Résultats En apprendre plus sur ces résultats. Consultez la page de chaque produit pour connaître les autres options d'achat.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo",
+    "duckduckgo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6,
+    2
+   ],
+   "score": 1.3333333333333333,
+   "category": "general",
+   "url": "https://www.amazon.fr/9782723448147/s?k=9782723448147",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.amazon.fr",
+    "/9782723448147/s",
+    "",
+    "k=9782723448147",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.ici.fr/infos",
+   "title": "Infos – Actualité et info sur ICI - ici par France Bleu et France 3",
+   "content": "L'animateur corrézien Patrick Sébastien annonce qu'il soutient David Lisnard, maire de Cannes et Limougeaud de naissance, pour …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.ici.fr",
+    "/infos",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Code général des collectivités territoriales 2027, annoté et ...",
+   "content": "Code général des collectivités territoriales 2027, annoté et commenté. 30e éd. par Olivier Didriche, Laetitia Janicot, Alain Pariente, Frédéric Allaire aux éditions DALLOZ. Un outil complet pour accompagner les décideurs et praticiens territoriaux ...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.franceinfo.fr/redaction/la-redaction-de-france-bleu/",
+   "title": "avec France Bleu - Actualité, infos et vidéos en direct",
+   "content": "Suivez en direct toute l'actualité 'avec France Bleu' : vivez l'info en live, en images et en vidéos. Participez, commentez et partager …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.franceinfo.fr",
+    "/redaction/la-redaction-de-france-bleu/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.ici.fr/infos/faits-divers-justice",
+   "title": "Faits divers - Justice – Actualité et info sur ICI",
+   "content": "Un trentenaire est suspecté d'avoir proféré des injures racistes contre des enfants noirs et d'avoir tenté de les renverser en voiture, à …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.ici.fr",
+    "/infos/faits-divers-justice",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Les anges gardiens du désir de Kentaro Miura - Decitre",
+   "content": "Achetez Les anges gardiens du désir de Kentaro Miura à partir de 4,99 €. Livraison sous 48 heures. Les meilleurs Livres du rayon Mangas seinen sont chez Decitre et Furet du Nord !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.decitre.fr/livres/berserk-tome-2-les-anges-gardiens-du-desir-9782723448147.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.decitre.fr",
+    "/livres/berserk-tome-2-les-anges-gardiens-du-desir-9782723448147.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.franceinfo.fr/",
+   "title": "franceinfo - Actualités en temps réel et info en direct",
+   "content": "Pour savoir ce qui se passe maintenant - Toutes les infos livrées minute par minute par la rédaction de franceinfo. Photos, vidéos, …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.franceinfo.fr",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Berserk. Vol. 2 de KentarÅo Miura - Poche",
+   "content": "26 nov. 2004 · Berserk. Vol. 2 de KentarÅo Miura aux éditions Glénat d’occasion. Jusqu’à 70 % moins cher. Livraison rapide et gratuite dès 19 € d’achat.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.momox-shop.fr/kentarao-miura-berserk-tome-2-les-anges-gardiens-du-desir-b-d-japonnaise-taschenbuch-M02723448142.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.momox-shop.fr",
+    "/kentarao-miura-berserk-tome-2-les-anges-gardiens-du-desir-b-d-japonnaise-taschenbuch-M02723448142.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://france3-regions.franceinfo.fr/",
+   "title": "Actualités - France 3 Régions",
+   "content": "France 3 Régions : toute l'actualité proche de chez vous, les infos en temps réel de toutes les régions, les reportages, les émissions, …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "france3-regions.franceinfo.fr",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Berserk. Vol. 2 de Kentaro Miura | Recyclivre",
+   "content": "Achetez Berserk. Vol. 2 de Kentaro Miura d’occasion sur Recyclivre. Livraison gratuite en point relais et achat responsable parmi plus d’un million de livres disponibles.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.recyclivre.com/boutique/produit/livre/9782723448147-berserk-vol-2/3797513e-81b8-4190-83ba-a29dedc9cb1a",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.recyclivre.com",
+    "/boutique/produit/livre/9782723448147-berserk-vol-2/3797513e-81b8-4190-83ba-a29dedc9cb1a",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.radiofrance.fr/ici",
+   "title": "Écouter ici, votre radio locale en direct et podcasts – Radio France",
+   "content": "Toute la vie des régions est sur votre radio locale ici : écoutez les infos locales, reportages, initiatives, événements, idées de sorties …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.radiofrance.fr",
+    "/ici",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://blueradio.fr/",
+   "title": "Blue Radio® — Actualités nationales et locales, radio et télévision",
+   "content": "Il y a 1 jour · Suivez les actualités en France, dans le monde et près de chez vous, les reportages, les interviews et les radios en …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "blueradio.fr",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "CODE DE L'ENVIRONNEMENT 2027. ANNOTE & COMMENTE. 30E ED.",
+   "content": "Date de commercialisation : 2027-03-25 00:00:00 Editeur : DALLOZ EAN : 9782247254217 Poids du produit packagé en kg : 0.333 Hauteur du produit packagé en cm : 1.736 Largeur du produit packagé en cm : 13.329",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-de-l-environnement-2027-annote-and-commente-30e-ed-9782247254217.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-de-l-environnement-2027-annote-and-commente-30e-ed-9782247254217.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.radiofrance.fr/franceinfo",
+   "title": "Écouter franceinfo en direct, la radio d'info de Radio France",
+   "content": "En direct et replay, écoutez franceinfo sur le site et l'application mobile Radio France. Toute l'actualité, dernières infos et archives en …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.radiofrance.fr",
+    "/franceinfo",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.ici.fr/",
+   "title": "ICI, le média de la vie locale : actualités en direct",
+   "content": "L'actualité en direct, pour vous et près de chez vous avec ICI : info locale et nationale, sports, vie quotidienne, culture. Écoutez, …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.ici.fr",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.franceinfo.fr/en-direct/tv.html",
+   "title": "Direct TV : Toute l'info en direct, vidéos, replay – franceinfo",
+   "content": "Retrouvez le direct TV de franceinfo. Toute l'info en direct et les meilleures vidéos en streaming et replay. Suivez l'actualité France et …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.franceinfo.fr",
+    "/en-direct/tv.html",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782723448147",
+  "requete": 2,
+  "q": "\"9782723448147\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 521,
+  "date": "2026-12-26T02:11:44+00:00"
+ }
+}

@@ -1,0 +1,549 @@
+{
+ "query": "\"9791042021870\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "url": "https://badoo.com/",
+   "title": "Best Free Online Dating Site & App - Friends, Chat, Flirt | Badoo",
+   "content": "Join Badoo’s community - the best free online dating app. Chat before you match, meet & date people in your area or make new …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "badoo.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Spy x Family - tome 17 - Tatsuya Endo | Decitre",
+   "content": "12 nov. 2026 · Spy x Family - tome 17 de Tatsuya Endo. Disponible à partir de 7,30 €. Livraison rapide chez Decitre.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.decitre.fr/livres/spy-x-family-tome-17-9791042021870.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.decitre.fr",
+    "/livres/spy-x-family-tome-17-9791042021870.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://badoo.com/fr/signin/",
+   "title": "Les meilleurs site et appli de rencontre en ligne gratuit - Badoo",
+   "content": "Rejoignez la communauté de Badoo, la meilleure appli de rencontres en ligne gratuite. Discutez avant de matcher, faites des …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "badoo.com",
+    "/fr/signin/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "CODE DE L'ENVIRONNEMENT 2027. ANNOTE & COMMENTE. 30E ED.",
+   "content": "Date de commercialisation : 2027-03-25 00:00:00 Editeur : DALLOZ EAN : 9782247254217 Poids du produit packagé en kg : 0.333 Hauteur du produit packagé en cm : 1.736 Largeur du produit packagé en cm : 13.329",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-de-l-environnement-2027-annote-and-commente-30e-ed-9782247254217.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-de-l-environnement-2027-annote-and-commente-30e-ed-9782247254217.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://badoo.com/fr/rencontre/belgium/",
+   "title": "Rencontre des hommes et femmes en ligne en Belgique | Badoo",
+   "content": "Rencontres en ligne en Belgique. Fais de nouvelles connaissances en Belgique. Plus de 0M membres recherchent l'amour sur Badoo !",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "badoo.com",
+    "/fr/rencontre/belgium/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Code général des collectivités territoriales 2027, annoté et ...",
+   "content": "Code général des collectivités territoriales 2027, annoté et commenté. 30e éd. par Olivier Didriche, Laetitia Janicot, Alain Pariente, Frédéric Allaire aux éditions DALLOZ. Un outil complet pour accompagner les décideurs et praticiens territoriaux ...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://support.badoo.com/hc/fr/articles/32091368450205-S-inscrire-et-se-connecter",
+   "title": "S’inscrire et se connecter – Badoo Support",
+   "content": "S’inscrire sur Badoo est simple et rapide ! Sur l’application ou sur badoo.com, vous pouvez vous inscrire avec votre numéro de …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "support.badoo.com",
+    "/hc/fr/articles/32091368450205-S-inscrire-et-se-connecter",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Guinness World Records 2027 Vous aussi, entrez dans l ... - Fnac",
+   "content": "2 sept. 2026 · Vous aussi, entrez dans l'histoire !, Guinness World Records 2027, Guinness World Records, Hachette Pratique. Des milliers de livres avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction .",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.fnac.com/a23087148/Guinness-World-Records-Guinness-World-Records-2027",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/a23087148/Guinness-World-Records-Guinness-World-Records-2027",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://support.badoo.com/hc/fr/articles/32093139407773-Bloquer-quelqu-un",
+   "title": "Bloquer quelqu’un – Badoo Support",
+   "content": "Vous verrez à nouveau la discussion dans vos messages, même si vous n'envoyez pas de nouveau message après le déblocage. …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "support.badoo.com",
+    "/hc/fr/articles/32093139407773-Bloquer-quelqu-un",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Guinness World Records 2026 - relié - Fnac",
+   "content": "27 août 2025 · Guinness World Records 2026, Guinness World Records, Hachette Pratique. Des milliers de livres avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction .",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.fnac.com/a21666563/Guinness-World-Records-Guinness-World-Records-2026",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/a21666563/Guinness-World-Records-Guinness-World-Records-2026",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://support.badoo.com/hc/fr/articles/32091792049821-Conseils-sur-la-r%C3%A9solution-de-probl%C3%A8mes-et-bogues-en-cours",
+   "title": "Conseils sur la résolution de problèmes et bogues en cours",
+   "content": "Les problèmes en cours dont nous avons connaissance 💡Conseil : maintenez à jour votre application pour prévenir la plupart des …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "support.badoo.com",
+    "/hc/fr/articles/32091792049821-Conseils-sur-la-r%C3%A9solution-de-probl%C3%A8mes-et-bogues-en-cours",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Les Bardos et l'entraînement de l'esprit - Cultura",
+   "content": "Les Bardos et l'entraînement de l'esprit par Péma Wangyal aux éditions PADMAKARA. Du lendemain ou de la vie suivante, qu’est-ce qui viendra en premier ? Nous n’en savons rien, c’est pourquoi nous devons entraîner notre esprit avec diligence e",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.cultura.com/p-les-bardos-et-l-entrainement-de-l-esprit-9782370411877.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-les-bardos-et-l-entrainement-de-l-esprit-9782370411877.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://badoo.com/pt/signin/",
+   "title": "Melhor Site & App de Encontros Grátis - Amizades, Conversas",
+   "content": "Junte-se à comunidade do Badoo, o melhor app de encontros online gratuito. Converse antes de se conectar com alguém e …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "badoo.com",
+    "/pt/signin/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Concours Caporal Sapeur-pompier professionnel 2027-2028 ...",
+   "content": "Concours Caporal Sapeur-pompier professionnel 2027-2028 - Tout-en-un par François Lavedan aux éditions VUIBERT. Tout pour réussir les concours externes de caporal sapeur-pompier professionnel 2027-2028 ! Ce livre s'adresse aux candidats du...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.cultura.com/p-concours-caporal-sapeur-pompier-professionnel-2027-2028-tout-en-un-9782311225426.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-concours-caporal-sapeur-pompier-professionnel-2027-2028-tout-en-un-9782311225426.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://badoo.com/fr/rencontre/canada/quebec/quebec/",
+   "title": "Rencontre en ligne à Québec | Rencontres des hommes et femmes",
+   "content": "Rencontre en ligne à Québec, Canada. Plus de 0 millions de membres cherchent l'amour sur Badoo, tu as toutes les chances de …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "badoo.com",
+    "/fr/rencontre/canada/quebec/quebec/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://support.badoo.com/hc/fr/articles/32092580745629-Supprimer-votre-compte",
+   "title": "Supprimer votre compte – Badoo Support",
+   "content": "Nous vous enverrons un nouveau lien de vérification par e-mail dans quelques minutes ; il vous suffit de suivre les instructions …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "support.badoo.com",
+    "/hc/fr/articles/32092580745629-Supprimer-votre-compte",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://support.badoo.com/hc/cs/articles/32089681830301-Zru%C5%A1en%C3%AD-p%C5%99edplatn%C3%A9ho",
+   "title": "Zrušení předplatného – Badoo Support",
+   "content": "Jak zrušíte své předplatné Badoo, závisí na tom, jak jste jej aktivovali. Po zrušení si ponecháte své placené výhody až do konce …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "support.badoo.com",
+    "/hc/cs/articles/32089681830301-Zru%C5%A1en%C3%AD-p%C5%99edplatn%C3%A9ho",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9791042021870",
+  "requete": 2,
+  "q": "\"9791042021870\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 504,
+  "date": "2026-12-26T02:09:55+00:00"
+ }
+}

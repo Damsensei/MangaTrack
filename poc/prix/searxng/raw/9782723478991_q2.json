@@ -1,0 +1,521 @@
+{
+ "query": "\"9782723478991\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "url": "https://translate.google.com/?hl=fr",
+   "title": "Google Traduction",
+   "content": "Le service sans frais de Google traduit instantanément des mots, des expressions et des pages Web entre le français et plus de 100 …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "translate.google.com",
+    "/",
+    "",
+    "hl=fr",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "One Piece. Vol. 56. Merci de Eiichiro Oda | Recyclivre",
+   "content": "Achetez One Piece. Vol. 56. Merci de Eiichiro Oda d’occasion sur Recyclivre. Livraison gratuite en point relais et achat responsable parmi plus d’un million de livres disponibles.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.recyclivre.com/boutique/produit/livre/9782723478991-one-piece-vol-56-merci/aaadea7d-ea8e-4ecd-99ba-2564c40b4ab6",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.recyclivre.com",
+    "/boutique/produit/livre/9782723478991-one-piece-vol-56-merci/aaadea7d-ea8e-4ecd-99ba-2564c40b4ab6",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.deepl.com/fr/translator/l/fr/en",
+   "title": "DeepL Traducteur français > anglais",
+   "content": "Votre texte ou votre document est en français ? Traduisez-le instantanément en anglais à l'aide du meilleur traducteur automatique …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.deepl.com",
+    "/fr/translator/l/fr/en",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "One Piece. Vol. 56. Merci de Eiichiro Oda - Poche",
+   "content": "5 janv. 2011 · One Piece. Vol. 56. Merci de Eiichiro Oda aux éditions Glénat d’occasion. Jusqu’à 70 % moins cher. Livraison rapide et gratuite dès 19 € d’achat.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "url": "https://www.momox-shop.fr/eiichiro-oda-one-piece-tome-56-merci-taschenbuch-M02723478998.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.momox-shop.fr",
+    "/eiichiro-oda-one-piece-tome-56-merci-taschenbuch-M02723478998.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.reverso.net/traduction-texte",
+   "title": "Reverso | Traduction gratuite, dictionnaire",
+   "content": "Le service de traduction en ligne gratuit de Reverso qui traduit vos textes de l'anglais vers le français, l'espagnol, l'italien, l'allemand, …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.reverso.net",
+    "/traduction-texte",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Un palais d'épines et de roses (ACOTAR) Tome 1 - Cultura",
+   "content": "Un palais d'épines et de roses (ACOTAR) Tome 1 par Sarah J. Maas aux éditions LA MARTINIERE FICTIONS. En chassant dans les bois enneigés, Feyre voulait seulement nourrir sa famille. Mais elle a commis l'irréparable en tuant un Fae, et la voici emmen...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.cultura.com/p-un-palais-d-epines-et-de-roses-9782732472300.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-un-palais-d-epines-et-de-roses-9782732472300.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.deepl.com/en/translator/l/en/fr",
+   "title": "Translate from English to French with DeepL",
+   "content": "Translate texts & files instantly from English to French with the world’s most accurate translator. Millions translate with DeepL every day.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.deepl.com",
+    "/en/translator/l/en/fr",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Code général des collectivités territoriales 2027, annoté et ...",
+   "content": "Code général des collectivités territoriales 2027, annoté et commenté. 30e éd. par Olivier Didriche, Laetitia Janicot, Alain Pariente, Frédéric Allaire aux éditions DALLOZ. Un outil complet pour accompagner les décideurs et praticiens territoriaux ...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.linguee.fr/francais-anglais/traduction/traduction+anglais+fran%C3%A7ais.html",
+   "title": "traduction anglais français - Traduction anglaise – Linguee",
+   "content": "De très nombreux exemples de phrases traduites contenant \"traduction anglais français\" – Dictionnaire anglais-français et moteur de …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.linguee.fr",
+    "/francais-anglais/traduction/traduction+anglais+fran%C3%A7ais.html",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac : Informatique, Smartphones, livres, jeux vidéo, photos ...",
+   "content": "Achat en ligne sur Fnac.com : Produits culturels, techniques et électroménager. Retrait gratuit en magasin en 1 heure: DVD, jeux vidéo et jouets enfants, cd , musique, livres, ordinateurs, portables, appareils photo, enceintes connectées et bien plus encore !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.fnac.com/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.linguee.fr/francais-anglais/traduction/anglais+fran%c3%a7ais.html",
+   "title": "anglais français - Traduction anglaise – Linguee",
+   "content": "De très nombreux exemples de phrases traduites contenant \"anglais français\" – Dictionnaire anglais-français et moteur de recherche …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.linguee.fr",
+    "/francais-anglais/traduction/anglais+fran%c3%a7ais.html",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac Livre : bien plus que des millions de livres",
+   "content": "Des conseils pour bien choisir, des idées cadeaux, des petits prix, une livraison rapide... Retrouvez à la Fnac toutes les nouveautés de vos auteurs préférés !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.fnac.com/livre.asp",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/livre.asp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://translate.google.fr/details",
+   "title": "Google Traduction",
+   "content": "Certaines phrases peuvent contenir des alternatives tenant compte du genre grammatical. Cliquez sur une phrase pour voir les …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "translate.google.fr",
+    "/details",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Place des Libraires - réservation de livres papier et numériques",
+   "content": "Réservez votre livre parmi plus d'1 million de titres : romans, jeunesse, BD, manga, scolaire, bestseller, polars beaux-arts, sciences humaines... Et n'hésitez pas à passer nous demander conseil.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.placedeslibraires.fr/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.placedeslibraires.fr",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.wordreference.com/fr/",
+   "title": "Dictionnaire anglais - WordReference.com",
+   "content": "Dictionnaires bilingues en ligne gratuits. Français-Anglais : plus de 300 000 traductions, et la réponse à plus de 500 000 questions …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.wordreference.com",
+    "/fr/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://dictionnaire.reverso.net/anglais-francais/",
+   "title": "Dictionnaire anglais-français | Traduction français | Reverso",
+   "content": "Dictionnaire Reverso anglais-français : des millions de mots et expressions en anglais avec leur traductions en français, exemples …",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "dictionnaire.reverso.net",
+    "/anglais-francais/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782723478991",
+  "requete": 2,
+  "q": "\"9782723478991\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 552,
+  "date": "2026-12-26T02:09:41+00:00"
+ }
+}

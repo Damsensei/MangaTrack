@@ -1,0 +1,557 @@
+{
+ "query": "\"9782344071137\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+ "results": [
+  {
+   "template": "default.html",
+   "title": "One Piece - Édition originale - Tome 114 - Oda, Eiichiro: 9782344071137 ...",
+   "content": "En décembre 2014, One Piece est entré dans le livre des records comme la série dessinée par un seul auteur la plus imprimée au monde (320 866 000 exemplaires). Et, en 2021, ce sont plus de 490 millions de mangas One Piece qui ont déjà été imprimés à travers le monde, chaque nouveau volume étant distribué au Japon à plus de 3 millions d'exemplaires.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "duckduckgo",
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1,
+    2
+   ],
+   "score": 3.0,
+   "category": "general",
+   "url": "https://www.abebooks.fr/9782344071137/Piece-%C3%89dition-originale-Tome-114-234407113X/plp",
+   "engine": "duckduckgo",
+   "parsed_url": [
+    "https",
+    "www.abebooks.fr",
+    "/9782344071137/Piece-%C3%89dition-originale-Tome-114-234407113X/plp",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.nba.com/",
+   "title": "The official site of the NBA for the latest NBA Scores, Stats & News ...",
+   "content": "Follow the action on NBA scores, schedules, stats, news, teams, and players. Buy tickets or watch the games anywhere with NBA …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.nba.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "One Piece. Vol. 114. L'incident de God Valley",
+   "content": "Achetez One Piece. Vol. 114. L'incident de God Valley de Eiichiro Oda d’occasion sur Recyclivre. Livraison gratuite en point relais et achat responsable parmi plus d’un million de livres disponibles.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    1
+   ],
+   "score": 1.0,
+   "category": "general",
+   "url": "https://www.recyclivre.com/boutique/produit/livre/9782344071137-one-piece-vol-114-l-incident-de-god-valley/01a2796b-6483-7651-9323-81247203e4a5",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.recyclivre.com",
+    "/boutique/produit/livre/9782344071137-one-piece-vol-114-l-incident-de-god-valley/01a2796b-6483-7651-9323-81247203e4a5",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.basketusa.com/",
+   "title": "Basket USA | Toute l'actualité de la NBA",
+   "content": "Toute l'actualité de la NBA : news, résultats, stats, vidéos, transferts, rumeurs, analyses, live, interviews...Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.basketusa.com",
+    "/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    2
+   ],
+   "score": 0.5,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.espn.com/nba/",
+   "title": "NBA on ESPN - Scores, Stats and Highlights",
+   "content": "Visit ESPN for NBA live scores, video highlights and latest news. Stream games on ESPN and play Fantasy Basketball.",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.espn.com",
+    "/nba/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Code de la construction et de l'habitation : Annoté et ...",
+   "content": "Code de la construction et de l'habitation : Annoté et commenté (édition 2026) par Camille Dreveau, Fanny Garcia, Camille Selighini, Sabine Bertolaso, Alice Fuchs-Cessot aux éditions DALLOZ. L'outil indispensable à tous les acteurs de la co...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    3
+   ],
+   "score": 0.3333333333333333,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-de-la-construction-et-de-l-habitation-2026-annote-et-commente-33e-ed-9782247246731.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-de-la-construction-et-de-l-habitation-2026-annote-et-commente-33e-ed-9782247246731.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.nba.com/games?lang=fr",
+   "title": "NBA Games - All NBA matchups | NBA.com",
+   "content": "Each vote enters you for a chance to win a trip to NBA All-Star in Phoenix. (NPN. Tap for rules/entry)",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.nba.com",
+    "/games",
+    "",
+    "lang=fr",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Code général des collectivités territoriales 2027, annoté et ...",
+   "content": "Code général des collectivités territoriales 2027, annoté et commenté. 30e éd. par Olivier Didriche, Laetitia Janicot, Alain Pariente, Frédéric Allaire aux éditions DALLOZ. Un outil complet pour accompagner les décideurs et praticiens territoriaux ...",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    4
+   ],
+   "score": 0.25,
+   "category": "general",
+   "url": "https://www.cultura.com/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.cultura.com",
+    "/p-code-general-des-collectivites-territoriales-2027-annote-et-commente-30e-ed-9782247247219.html",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://fr.wikipedia.org/wiki/National_Basketball_Association",
+   "title": "National Basketball Association — Wikipédia",
+   "content": "La National Basketball Association (NBA) est une ligue professionnelle nord-américaine de basket-ball. Créée le 6 juin 1946 sous le …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "fr.wikipedia.org",
+    "/wiki/National_Basketball_Association",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Les irresponsables Qui a porté Hitler au pouvoir ? - broché ...",
+   "content": "6 févr. 2025 · Qui a porté Hitler au pouvoir ?, Les irresponsables, Johann Chapoutot, Gallimard. Des milliers de livres avec la livraison chez vous en 1 jour ou en magasin avec -5% de réduction ou téléchargez la version eBook.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    5
+   ],
+   "score": 0.2,
+   "category": "general",
+   "url": "https://www.fnac.com/a20906121/Johann-Chapoutot-Les-Irresponsables",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/a20906121/Johann-Chapoutot-Les-Irresponsables",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://www.basketusa.com/resultats-nba/",
+   "title": "Résultats NBA → NBA | Basket USA",
+   "content": "Retrouvez sur cette page tous les résultats de la nuit en NBA. Vous trouverez également le calendrier complet de la saison en cours …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.basketusa.com",
+    "/resultats-nba/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Fnac : Informatique, Smartphones, livres, jeux vidéo, photos ...",
+   "content": "Achat en ligne sur Fnac.com : Produits culturels, techniques et électroménager. Retrait gratuit en magasin en 1 heure: DVD, jeux vidéo et jouets enfants, cd , musique, livres, ordinateurs, portables, appareils photo, enceintes connectées et bien plus encore !",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    6
+   ],
+   "score": 0.16666666666666666,
+   "category": "general",
+   "url": "https://www.fnac.com/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.fnac.com",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://sports.yahoo.com/nba/",
+   "title": "NBA News, Scores, Standings, Schedules, Videos and more - Yahoo …",
+   "content": "Celtics throttle Heat by 46 points for the NBA's biggest Christmas blowout since 1960",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "sports.yahoo.com",
+    "/nba/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "template": "default.html",
+   "title": "Place des Libraires - réservation de livres papier et numériques",
+   "content": "Réservez votre livre parmi plus d'1 million de titres : romans, jeunesse, BD, manga, scolaire, bestseller, polars beaux-arts, sciences humaines... Et n'hésitez pas à passer nous demander conseil.",
+   "img_src": "",
+   "iframe_src": "",
+   "audio_src": "",
+   "thumbnail": "",
+   "publishedDate": null,
+   "pubdate": "",
+   "length": null,
+   "views": "",
+   "author": "",
+   "metadata": "",
+   "priority": "",
+   "engines": [
+    "yahoo"
+   ],
+   "open_group": false,
+   "close_group": false,
+   "positions": [
+    7
+   ],
+   "score": 0.14285714285714285,
+   "category": "general",
+   "url": "https://www.placedeslibraires.fr/",
+   "engine": "yahoo",
+   "parsed_url": [
+    "https",
+    "www.placedeslibraires.fr",
+    "/",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "url": "https://store.nba.com/fr/",
+   "title": "NBA Store - The Official Online Outfitter of the NBA",
+   "content": "Welcome to NBA Store, the official home for basketball jerseys, team apparel, and fan gear for all 30 teams. Gear up for the 2026-27 …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "store.nba.com",
+    "/fr/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    8
+   ],
+   "score": 0.125,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.espn.com/nba/scoreboard",
+   "title": "NBA Scores, 2026-27 Season - ESPN",
+   "content": "Il y a 4 jours · Live scores for every 2026-27 NBA season game on ESPN. Includes box scores, video highlights, play breakdowns …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.espn.com",
+    "/nba/scoreboard",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    9
+   ],
+   "score": 0.1111111111111111,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  },
+  {
+   "url": "https://www.cbssports.com/nba/",
+   "title": "NBA News, Scores, Stats, Standings and Rumors - National Basketball ...",
+   "content": "CBS Sports has the latest NBA news, live scores, player stats, standings, fantasy games and projections on the National Basketball …Lire la suite",
+   "engine": "bing",
+   "template": "default.html",
+   "parsed_url": [
+    "https",
+    "www.cbssports.com",
+    "/nba/",
+    "",
+    "",
+    ""
+   ],
+   "img_src": "",
+   "thumbnail": "",
+   "priority": "",
+   "engines": [
+    "bing"
+   ],
+   "positions": [
+    10
+   ],
+   "score": 0.1,
+   "category": "general",
+   "publishedDate": null,
+   "iframe_src": null
+  }
+ ],
+ "answers": [],
+ "corrections": [],
+ "infoboxes": [],
+ "suggestions": [
+  "manga one piece dernier tome",
+  "one piece dernier manga",
+  "eiichiro oda one piece",
+  "one piece dernier livre",
+  "one piece sortie manga"
+ ],
+ "unresponsive_engines": [],
+ "_poc": {
+  "isbn": "9782344071137",
+  "requete": 2,
+  "q": "\"9782344071137\" site:amazon.fr OR site:fnac.com OR site:cultura.com OR site:bdfugue.com OR site:decitre.fr OR site:momox-shop.fr OR site:rakuten.com OR site:recyclivre.com OR site:vinted.fr OR site:leboncoin.fr OR site:bazardumanga.com OR site:abebooks.fr OR site:leslibraires.fr OR site:placedeslibraires.fr",
+  "duree_ms": 552,
+  "date": "2026-12-26T02:09:14+00:00"
+ }
+}

@@ -1,0 +1,335 @@
+{
+ "bnf": {
+  "recherches": 20,
+  "reussies": 20,
+  "isbn_trouves": 19,
+  "offres": 19,
+  "offres_fiables": 19,
+  "prix": 19,
+  "ecartes": 0,
+  "faux_positifs": 0,
+  "http": {
+   "200": 20
+  },
+  "resultats": {
+   "ok": 19,
+   "vide": 1
+  },
+  "duree_moy_ms": 2141,
+  "bloquee": false,
+  "isbn_avec_prix": 19,
+  "offres_isbn_verifie": 19,
+  "faible": 0,
+  "neuf": 19,
+  "occasion": 0,
+  "avec_port": 0
+ },
+ "openlibrary": {
+  "recherches": 20,
+  "reussies": 20,
+  "isbn_trouves": 5,
+  "offres": 0,
+  "offres_fiables": 0,
+  "prix": 0,
+  "ecartes": 0,
+  "faux_positifs": 0,
+  "http": {
+   "404": 15,
+   "200": 5
+  },
+  "resultats": {
+   "vide": 20
+  },
+  "duree_moy_ms": 705,
+  "bloquee": false,
+  "isbn_avec_prix": 0,
+  "offres_isbn_verifie": 0,
+  "faible": 0,
+  "neuf": 0,
+  "occasion": 0,
+  "avec_port": 0
+ },
+ "googlebooks": {
+  "recherches": 1,
+  "reussies": 0,
+  "isbn_trouves": 0,
+  "offres": 0,
+  "offres_fiables": 0,
+  "prix": 0,
+  "ecartes": 0,
+  "faux_positifs": 0,
+  "http": {
+   "429": 1
+  },
+  "resultats": {
+   "bloque": 1
+  },
+  "duree_moy_ms": 567,
+  "bloquee": true,
+  "isbn_avec_prix": 0,
+  "offres_isbn_verifie": 0,
+  "faible": 0,
+  "neuf": 0,
+  "occasion": 0,
+  "avec_port": 0
+ },
+ "amazon": {
+  "recherches": 20,
+  "reussies": 20,
+  "isbn_trouves": 13,
+  "offres": 13,
+  "offres_fiables": 13,
+  "prix": 13,
+  "ecartes": 8,
+  "faux_positifs": 0,
+  "http": {
+   "200": 20
+  },
+  "resultats": {
+   "ok": 13,
+   "vide": 7
+  },
+  "duree_moy_ms": 703,
+  "bloquee": false,
+  "isbn_avec_prix": 13,
+  "offres_isbn_verifie": 13,
+  "faible": 0,
+  "neuf": 13,
+  "occasion": 0,
+  "avec_port": 0
+ },
+ "fnac": {
+  "recherches": 20,
+  "reussies": 20,
+  "isbn_trouves": 17,
+  "offres": 21,
+  "offres_fiables": 21,
+  "prix": 17,
+  "ecartes": 0,
+  "faux_positifs": 0,
+  "http": {
+   "200": 20
+  },
+  "resultats": {
+   "ok": 17,
+   "vide": 3
+  },
+  "duree_moy_ms": 839,
+  "bloquee": false,
+  "isbn_avec_prix": 17,
+  "offres_isbn_verifie": 21,
+  "faible": 0,
+  "neuf": 15,
+  "occasion": 6,
+  "avec_port": 2
+ },
+ "abebooks": {
+  "recherches": 20,
+  "reussies": 19,
+  "isbn_trouves": 16,
+  "offres": 93,
+  "offres_fiables": 93,
+  "prix": 16,
+  "ecartes": 0,
+  "faux_positifs": 0,
+  "http": {
+   "200": 19
+  },
+  "resultats": {
+   "ok": 16,
+   "vide": 3,
+   "refus_robots": 1
+  },
+  "duree_moy_ms": 436,
+  "bloquee": false,
+  "isbn_avec_prix": 16,
+  "offres_isbn_verifie": 93,
+  "faible": 0,
+  "neuf": 9,
+  "occasion": 84,
+  "avec_port": 93
+ },
+ "vinted": {
+  "recherches": 20,
+  "reussies": 20,
+  "isbn_trouves": 0,
+  "offres": 54,
+  "offres_fiables": 51,
+  "prix": 13,
+  "ecartes": 107,
+  "faux_positifs": 0,
+  "http": {
+   "200": 20
+  },
+  "resultats": {
+   "ok": 13,
+   "vide": 7
+  },
+  "duree_moy_ms": 437,
+  "bloquee": false,
+  "isbn_avec_prix": 12,
+  "offres_isbn_verifie": 0,
+  "faible": 3,
+  "neuf": 23,
+  "occasion": 28,
+  "avec_port": 51
+ },
+ "_ecarts_neuf_vs_bnf": [
+  [
+   "amazon",
+   "9782505117438",
+   7.1,
+   7.3
+  ],
+  [
+   "amazon",
+   "9782505068723",
+   5.45,
+   7.3
+  ],
+  [
+   "amazon",
+   "9782344071137",
+   7.2,
+   7.2
+  ],
+  [
+   "amazon",
+   "9782380710243",
+   6.9,
+   7.3
+  ],
+  [
+   "amazon",
+   "9782380714340",
+   39.95,
+   39.95
+  ],
+  [
+   "amazon",
+   "9782820341280",
+   7.29,
+   7.29
+  ],
+  [
+   "amazon",
+   "9782344012406",
+   14.95,
+   14.95
+  ],
+  [
+   "amazon",
+   "9782344074886",
+   19.9,
+   19.9
+  ],
+  [
+   "amazon",
+   "9782505010593",
+   15.9,
+   15.9
+  ],
+  [
+   "amazon",
+   "9782344031759",
+   14.95,
+   14.95
+  ],
+  [
+   "amazon",
+   "9782723486729",
+   10.75,
+   10.95
+  ],
+  [
+   "amazon",
+   "9782344072226",
+   7.9,
+   7.9
+  ],
+  [
+   "fnac",
+   "9782505117438",
+   7.1,
+   7.3
+  ],
+  [
+   "fnac",
+   "9782505068723",
+   5.45,
+   7.3
+  ],
+  [
+   "fnac",
+   "9782344071137",
+   7.2,
+   7.2
+  ],
+  [
+   "fnac",
+   "9791042021870",
+   7.3,
+   7.3
+  ],
+  [
+   "fnac",
+   "9782380710243",
+   6.9,
+   7.3
+  ],
+  [
+   "fnac",
+   "9782380714340",
+   39.95,
+   39.95
+  ],
+  [
+   "fnac",
+   "9791032721216",
+   7.95,
+   7.95
+  ],
+  [
+   "fnac",
+   "9782820341280",
+   7.29,
+   7.29
+  ],
+  [
+   "fnac",
+   "9782344012406",
+   14.95,
+   14.95
+  ],
+  [
+   "fnac",
+   "9782344074886",
+   19.9,
+   19.9
+  ],
+  [
+   "fnac",
+   "9782505010593",
+   15.9,
+   15.9
+  ],
+  [
+   "fnac",
+   "9782723486729",
+   10.75,
+   10.95
+  ],
+  [
+   "fnac",
+   "9782344072226",
+   7.9,
+   7.9
+  ],
+  [
+   "fnac",
+   "9791039121613",
+   14.58,
+   14.58
+  ]
+ ]
+}

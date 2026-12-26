@@ -1,0 +1,18 @@
+user-agent: Googlebot
+user-agent: bingbot
+user-agent: Mediapartners-Google
+user-agent: Yahoo! Slurp
+user-agent: Slurp
+user-agent: Qwantify
+user-agent: DuckDuckGo
+user-agent: facebot
+user-agent: Applebot
+allow: /
+sitemap: https://www.lalibrairie.com/sitemap.xml
+
+user-agent: *
+disallow: /
+
+
+
+

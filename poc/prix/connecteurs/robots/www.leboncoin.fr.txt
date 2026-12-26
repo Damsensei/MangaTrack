@@ -1,0 +1,244 @@
+## It's forbidden to use search robots or other automatic methods to access Leboncoin.fr.
+## Access is only permitted with special permission from Leboncoin.fr.
+## Bots friendly
+User-agent: Googlebot
+User-agent: Googlebot-Mobile
+User-agent: GoogleOther
+User-agent: Yahoo! Slurp
+User-agent: Slurp
+User-agent: slurp
+User-agent: msnbot
+User-agent: bingbot
+User-agent: ia_archiver
+Disallow: /ai
+Disallow: /cp
+Disallow: /support
+Disallow: /account
+Disallow: /api/*
+Disallow: /account/index.html
+Disallow: /dc/decisions_de_justice
+Disallow: /dc/accessibilite
+# Pages
+Disallow: /*souscrire*
+Disallow: /*recherche?*
+Disallow: /*reply*
+Disallow: /*payment*
+Disallow: /*recommandation*
+Disallow: /*consumer-goods*
+Disallow: /*prolonger?*
+Disallow: /*paiement?*
+Disallow: /*direct_purchase*
+Disallow: /annonce*
+Disallow: /compte*
+Disallow: /account*
+# Paramètres d'URL
+Disallow: /*?*
+# Adviews
+Disallow: /classified/latest/
+Disallow: /vi/*
+Disallow: /li
+Disallow: /*/*.htm
+Disallow: /ad/animaux/*
+Disallow: /ad/animaux_perdus/*
+Disallow: /ad/autres/*
+# Holidays calendar pages
+Disallow: /*/vacancier/
+# Bloquage des Demandes
+Disallow: /*/demandes
+# all
+Disallow: /*th=0
+Disallow: /aw
+Disallow: /st
+Disallow: /maintenance.html
+Disallow: /pub
+Disallow: /report-abuse
+Disallow: /profile/
+Disallow: /oauth2callback
+Disallow: /discovery/*
+# Blocage des /Recherche (Rav)
+Disallow: /recherche
+Disallow: /visual_similar_ads/*
+Disallow: /annonces_similaires/*
+Disallow: /ad/*/lp/*
+Disallow: /boutique/*/*print=0
+Disallow: /boutique/*.htm?*ca=*_k&*
+Disallow: /popup_siege_social.htm
+Disallow: /dc/popup_siege_social
+Disallow: /*_mediametrie
+#on autorise boutiques (.htm)
+Allow: /boutique*
+#on autorise les html
+Allow: /*/*.html
+Disallow: /*/bonnes_affaires
+#Partners
+Disallow: /partners/*
+Allow: /partners/sofinco*
+#Messaging
+Disallow: /messages/*
+Allow: /*
+
+## AdsBot-Google and AdsBot-Google-Mobile and OAI-AdsBot
+User-agent: AdsBot-Google
+User-agent: AdsBot-Google-Mobile
+User-agent: OAI-AdsBot
+# friendly exceptions
+Allow: /recherche?category=2&*
+Allow: /recherche?category=9&*
+Allow: /recherche?category=10&*
+Allow: /recherche?category=11&*
+Allow: /recherche?category=13&*
+Allow: /aide.htm
+Allow: /aide_pro.htm
+# www2 only
+Allow: /livres
+Allow: /linge_de_maison
+Disallow: /ai
+Disallow: /cp
+Disallow: /support
+Disallow: /account
+Disallow: /account/index.html
+Disallow: /dc/decisions_de_justice
+Disallow: /dc/accessibilite
+# Adviews
+Disallow: /annonce
+Disallow: /classified/latest/
+Allow: /annonces
+Disallow: /vi/*.htm
+Disallow: /li
+# Holidays calendar pages
+Disallow: /*/vacancier/
+# Bloquage des Demandes
+Disallow: /*/demandes
+# all
+Disallow: /*th=0
+Disallow: /aw
+Disallow: /st
+Disallow: /maintenance.html
+Disallow: /pub
+Disallow: /report-abuse
+Disallow: /profile/
+Disallow: /oauth2callback
+Disallow: /boutique/*/*print=0
+Disallow: /boutique/*.htm?*ca=*_k&*
+Disallow: /popup_siege_social.htm
+Disallow: /dc/popup_siege_social
+Disallow: /*_mediametrie
+Disallow: /discovery/*
+#on autorise boutiques (.htm)
+Allow: /boutique*
+#on autorise les html
+Allow: /*/*.html
+#on bloque les annonces avec et sans parametres
+Disallow: /*/*.htm
+Disallow: /*/bonnes_affaires/
+Disallow: /f/*
+Allow: /*
+
+# Allow specific Ads Googlebot to access all our pages
+User-agent: Mediapartners-Google
+Allow: /*
+
+# Allow proximic to access all our pages
+User-agent: proximic
+Disallow:
+
+# LLMs / AI SEARCH / RETRIEVAL bots
+User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+User-agent: Claude-SearchBot
+User-agent: Applebot
+User-agent: DuckAssistBot
+User-agent: MistralAI-Index
+User-agent: ChatGPT-User
+User-agent: Perplexity-User
+User-agent: Claude-User
+User-agent: MistralAI-User
+Disallow: /account
+Disallow: /messages/
+Disallow: /profile/
+Disallow: /oauth2callback
+Disallow: /support
+Disallow: /report-abuse
+Disallow: /pub
+Disallow: /partners/
+Disallow: /discovery/
+Disallow: /recherche
+Disallow: /*/demandes
+Disallow: /*/vacancier/
+Disallow: /visual_similar_ads/*
+Disallow: /annonces_similaires/*
+Disallow: /api/*
+Disallow: /ad/
+Disallow: /ad/voitures/lp/
+Disallow: /ad/motos/lp/
+Disallow: /ad/caravaning/lp/
+Disallow: /ad/utilitaires/lp/
+Disallow: /ad/nautisme/lp/
+Disallow: /ad/ventes_immobilieres/lp/
+Disallow: /ad/locations/lp/
+Disallow: /ad/colocations/lp/
+Disallow: /ad/bureaux_commerces/lp/
+Allow: /ad/voitures/
+Allow: /ad/motos/
+Allow: /ad/caravaning/
+Allow: /ad/utilitaires/
+Allow: /ad/nautisme/
+Allow: /ad/ventes_immobilieres/
+Allow: /ad/locations/
+Allow: /ad/colocations/
+Allow: /ad/bureaux_commerces/
+Allow: /
+
+# LLMs / AI TRAINING
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Disallow: /account
+Disallow: /messages/
+Disallow: /profile/
+Disallow: /oauth2callback
+Disallow: /support
+Disallow: /report-abuse
+Disallow: /pub
+Disallow: /partners/
+Disallow: /discovery/
+Disallow: /recherche
+Disallow: /*/demandes
+Disallow: /*/vacancier/
+Disallow: /visual_similar_ads/*
+Disallow: /annonces_similaires/*
+Disallow: /api/*
+Disallow: /ad/
+Disallow: /ad/voitures/lp/
+Disallow: /ad/motos/lp/
+Disallow: /ad/caravaning/lp/
+Disallow: /ad/utilitaires/lp/
+Disallow: /ad/nautisme/lp/
+Disallow: /ad/ventes_immobilieres/lp/
+Disallow: /ad/locations/lp/
+Disallow: /ad/colocations/lp/
+Disallow: /ad/bureaux_commerces/lp/
+Allow: /ad/voitures/
+Allow: /ad/motos/
+Allow: /ad/caravaning/
+Allow: /ad/utilitaires/
+Allow: /ad/nautisme/
+Allow: /ad/ventes_immobilieres/
+Allow: /ad/locations/
+Allow: /ad/colocations/
+Allow: /ad/bureaux_commerces/
+Allow: /
+
+User-agent: Bytespider
+Disallow: /
+
+# Link to the sitemap index file
+Sitemap: https://www.leboncoin.fr/auto-main.xml
+
+# Allow Meta's crawler for Instagram feature
+User-agent: facebookexternalhit
+Allow: /dc/cookies
+Disallow: /*
